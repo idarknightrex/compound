@@ -14,3 +14,7 @@ AutoSleep-*
 node_modules/
 __pycache__/
 *.pyc
+
+# your own notes and settings belong beside your exports, never in the repo
+compound-notes.csv
+compound-settings.json

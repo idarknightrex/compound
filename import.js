@@ -43,13 +43,14 @@
     }).finally(() => w.terminate());
     await CompoundStore.add(result.records, result.nights, result.done);
     if (result.settings) CompoundSettings.write(result.settings);
+    if (result.notes) { try { localStorage.setItem('compound-notes-v1', JSON.stringify(result.notes)); } catch (e) {} }
     // ask the browser to keep this site's storage rather than clear it when space runs low or after a quiet week
     try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch (e) {}
     const k = kind => result.records.filter(r => r.kind === kind).length;
     const lines = [
       'Read ' + result.done.length + ' of ' + fresh.length + ' new files: ' + k('run') + ' runs, ' + k('swim') + ' swims, ' +
         (result.records.length - k('run') - k('swim')) + ' other sessions, ' + result.nights.length + ' sleep records' +
-        (result.settings ? ', and your settings file' : '') + '. The same session found in several files is counted once.'
+        (result.settings ? ', your settings file' : '') + (result.notes ? ', and ' + result.notes.length + ' session notes' : '') + '. The same session found in several files is counted once.'
     ];
     if (result.skipped.length) lines.push('Skipped ' + result.skipped.length + ': ' + result.skipped.slice(0, 4).join('; ') + (result.skipped.length > 4 ? '; …' : ''));
     if (result.failed.length) lines.push('Could not read ' + result.failed.length + ': ' + result.failed.slice(0, 3).join('; '));
@@ -105,7 +106,7 @@
     });
     dlg.append(el('div', {},
       el('h2', {id: 'imp-title'}, 'Import'),
-      el('p', {class: 'note'}, 'Reads per-workout CSV files, Health Export Kit JSON and Markdown exports, and zips of those. Your files never leave this computer.'),
+      el('p', {class: 'note'}, 'Reads per-workout CSV files, Health Export Kit JSON and Markdown exports, zips of those, and your own compound-notes.csv and compound-settings.json. Your files never leave this computer.'),
       drop, input, bar, status,
       el('div', {class: 'set-actions'}, clearBtn, el('span', {class: 'grow'}), el('button', {type: 'button', onclick: () => dlg.close()}, 'Close'), showBtn)));
     dlg.addEventListener('close', () => dlg.remove());

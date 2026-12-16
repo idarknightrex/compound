@@ -44,8 +44,9 @@ Read today:
 - Health Export Kit exports, JSON or Markdown: workouts and sleep sessions
 - zip files containing any of the above
 - `compound-settings.json`, if you keep a copy of your settings beside your exports
+- `compound-notes.csv`, your own notes per session: shoe, lane, corrected heart rate or temperature (see `docs/schemas.md`)
 
-The same session found in several files (or recorded by two apps) is counted once. Planned next: FIT and GPX files, shoe and lane notes per session, and a lowest-data mode (time, elevation and temperature, no heart rate) so the app is still useful without a watch.
+The same session found in several files (or recorded by two apps) is counted once. Planned next: FIT and GPX files, adding notes from inside the app, and a lowest-data mode (time, elevation and temperature, no heart rate) so the app is still useful without a watch.
 
 ## Installing it
 
@@ -67,7 +68,7 @@ Local-first. There is no backend and no account. Imported files are read in the 
 
 ## Roadmap
 
-- Shoe and lane notes per session.
+- Adding shoe and lane notes from inside the app (today they come from `compound-notes.csv`).
 - FIT and GPX import.
 - A native iOS app reading HealthKit directly, with a watch complication and a Home Screen widget.
 - Support for other watch brands as first-class sources (Garmin, Suunto and others), starting from FIT files.

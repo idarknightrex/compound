@@ -4,6 +4,8 @@
      - per-workout CSV (second-by-second; e.g. "2026-09-10-051128-Outdoor_Running-<device>.csv")
      - Health Export Kit JSON and Markdown exports (workouts and sleep sessions)
      - zip files holding any of the above
+     - compound-notes.csv (your own notes per session: shoe, lane, corrected HR or temperature)
+     - compound-settings.json (a saved copy of your settings)
    Everything here is computed in memory; nothing leaves the browser. */
 'use strict';
 
@@ -316,6 +318,10 @@ async function handle(name, getText, getBuf){
     if (!/^# Health Data Export/.test(text)) return [{skip: name + ': not a health export'}];
     return [fromHealthMD(text)];
   }
+  if (/^compound-notes\.csv$/i.test(name)){
+    const rows = parseCSV(await getText()), head = rows.shift() || [];
+    return [{notes: rows.filter(r => r.length > 1).map(r => Object.fromEntries(head.map((h, i) => [h.trim(), (r[i] || '').trim()])))}];
+  }
   if (/\.csv$/i.test(name)){
     if (!NAME_RE.test(name)) return [{skip: name + ': CSV not recognised'}];
     return [fromWorkoutCSV(name, await getText())];
@@ -325,7 +331,7 @@ async function handle(name, getText, getBuf){
 
 self.onmessage = async ev => {
   const files = ev.data.files || [];
-  const out = {records: [], nights: [], settings: null, done: [], skipped: [], failed: []};
+  const out = {records: [], nights: [], settings: null, notes: null, done: [], skipped: [], failed: []};
   for (let i = 0; i < files.length; i++){
     const f = files[i];
     self.postMessage({progress: i, total: files.length, name: f.name});
@@ -334,6 +340,7 @@ self.onmessage = async ev => {
       res.forEach(r => {
         if (r.skip){ out.skipped.push(r.skip); return; }
         if (r.settings){ out.settings = r.settings; return; }
+        if (r.notes){ out.notes = r.notes; return; }
         ['records', 'nights'].forEach(k => { if (r[k]) out[k].push(...r[k]); });
       });
       out.done.push(f.key);

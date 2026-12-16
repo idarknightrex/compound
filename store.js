@@ -41,6 +41,7 @@
     });
   }
   async function clear(){
+    try { localStorage.removeItem('compound-notes-v1'); } catch (e) {}
     return tx(['records', 'nights', 'files'], 'readwrite', t => { ['records', 'nights', 'files'].forEach(n => t.objectStore(n).clear()); });
   }
   async function counts(){
@@ -86,19 +87,32 @@
     });
   }
 
-  function tables(records, nights, annotations){
-    const A = annotations || {};
+  /* Your own notes per session (compound-notes.csv): matched on date and kind, and on start time
+     (HH:MM) when the note gives one. */
+  function noteFinder(notes){
+    const exact = {}, byDay = {};
+    (notes || []).forEach(n => {
+      const kind = String(n.kind || '').toLowerCase(), date = n.date;
+      if (!date || !kind) return;
+      if (n.start) exact[date + '|' + kind + '|' + n.start.slice(0, 5)] = n; else byDay[date + '|' + kind] = n;
+    });
+    return r => exact[r.date + '|' + r.kind + '|' + String(r.start || '').slice(11, 16)] || byDay[r.date + '|' + r.kind] || {};
+  }
+  const pick = (note, v) => note !== '' && note != null ? note : v;
+
+  function tables(records, nights, notes){
+    const A = noteFinder(notes);
     const recs = dedupe(records);
     const runs = [], peaks = [], swims = [], strokes = [], swimPeaks = [], other = [];
     recs.forEach(r => {
-      const a = A[r.start] || {};
+      const a = A(r);
       if (r.kind === 'run'){
-        runs.push({date: r.date, distance_km: r.distance_km, pace_s_per_km: r.pace_s_per_km, avg_hr_bpm: r.avg_hr_bpm,
-          avg_power_w: r.avg_power_w, cadence_spm: r.cadence_spm, shoe: a.shoe || r.shoe || '', temp_c: r.temp_c});
+        runs.push({date: r.date, distance_km: r.distance_km, pace_s_per_km: r.pace_s_per_km, avg_hr_bpm: pick(a.avg_hr_bpm, r.avg_hr_bpm),
+          avg_power_w: r.avg_power_w, cadence_spm: r.cadence_spm, shoe: pick(a.shoe, r.shoe || ''), temp_c: pick(a.temp_c, r.temp_c)});
         if (r.peak) peaks.push(r.peak);
       } else if (r.kind === 'swim'){
-        swims.push({date: r.date, distance_m: r.distance_m, avg_swolf: r.avg_swolf, avg_hr_bpm: r.avg_hr_bpm, lane: a.lane || r.lane || '',
-          duration_min: r.duration_min, breast_len: r.breast_len, free_len: r.free_len, clear_pct: r.clear_pct, lane_seq: r.lane_seq});
+        swims.push({date: r.date, distance_m: r.distance_m, avg_swolf: r.avg_swolf, avg_hr_bpm: r.avg_hr_bpm, lane: pick(a.lane, r.lane || ''),
+          duration_min: r.duration_min, breast_len: r.breast_len, free_len: r.free_len, clear_pct: pick(a.clear_pct, r.clear_pct), lane_seq: pick(a.lane_seq, r.lane_seq)});
         (r.strokes || []).forEach(s => strokes.push(s));
         if (r.swimPeak) swimPeaks.push(Object.assign({}, r.swimPeak, {lane: a.lane || ''}));
       } else {
@@ -113,10 +127,11 @@
     };
   }
 
-  async function load(annotations){
+  function readNotes(){ try { return JSON.parse(localStorage.getItem('compound-notes-v1') || '[]'); } catch (e) { return []; } }
+  async function load(){
     const [records, nights] = await Promise.all([all('records'), all('nights')]);
     if (!records.length && !nights.length) return null;
-    return tables(records, nights, annotations);
+    return tables(records, nights, readNotes());
   }
 
   window.CompoundStore = {add, clear, counts, load, keys: () => keys('files'), _tables: tables};

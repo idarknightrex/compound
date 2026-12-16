@@ -56,3 +56,12 @@ Kept beside the data, never in code. Every field is optional.
 - `hrMax`, `hrRest`: used for heart-rate-weighted load. Defaults 185 and 60.
 - `blocks`: `type` is one of `recovery`, `building`, `maintaining`, `injured`. A block without `to` runs until the next one starts. The latest block is the "current block" the page compares against; injured blocks are shaded on the peak charts. With no blocks, the current block is the last 8 weeks.
 - `shoes`: colours by shoe name. Shoes without one get a colour automatically.
+
+## compound-notes.csv — your notes per session
+What no export records: the shoe, the lane, a corrected heart rate or temperature, a short note. Keep it beside your exports; it is read on import, and an edited copy is read again.
+
+`date, start, kind, shoe, lane, clear_pct, lane_seq, temp_c, avg_hr_bpm, note`
+
+- `kind` is `run` or `swim`. `start` (HH:MM) is optional; give it only when there are two sessions of that kind on one day.
+- Any column left blank keeps what the files say. A filled column wins over the files.
+- Lanes as in swims.csv: `clear`, `shared` or `busy`, with `clear_pct` and `lane_seq` when the lane changed during the swim.
