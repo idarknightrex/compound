@@ -70,4 +70,9 @@
     window.startApp();
   };
   document.addEventListener('DOMContentLoaded', () => Compound.boot());
+
+  /* Offline copy of the app itself (not your data). Only on http(s); a file:// page cannot have one. */
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+    window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(e => console.warn('offline copy unavailable', e)); });
+  }
 })();

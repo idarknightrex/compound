@@ -43,6 +43,8 @@
     }).finally(() => w.terminate());
     await CompoundStore.add(result.records, result.nights, result.done);
     if (result.settings) CompoundSettings.write(result.settings);
+    // ask the browser to keep this site's storage rather than clear it when space runs low or after a quiet week
+    try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch (e) {}
     const k = kind => result.records.filter(r => r.kind === kind).length;
     const lines = [
       'Read ' + result.done.length + ' of ' + fresh.length + ' new files: ' + k('run') + ' runs, ' + k('swim') + ' swims, ' +

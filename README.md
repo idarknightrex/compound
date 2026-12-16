@@ -25,6 +25,7 @@ Early. The views run in the browser on the synthetic sample data. Importing your
 | `data.js` | Where the tables come from: your imported data, or `sample-data/` |
 | `import.js`, `import-worker.js`, `store.js` | Reading export files, and keeping the result in the browser |
 | `settings.js` | The settings panel |
+| `sw.js`, `manifest.webmanifest`, `icons/` | What makes it installable and able to open offline |
 | `runtime.js` | The small layer the views draw through |
 | `vendor/` | d3, bundled so the app works offline, with its licence |
 | `docs/design.md` | The decisions behind the views: stance, load and recovery, ranks, colour, data-quality rules |
@@ -46,6 +47,10 @@ Read today:
 
 The same session found in several files (or recorded by two apps) is counted once. Planned next: FIT and GPX files, shoe and lane notes per session, and a lowest-data mode (time, elevation and temperature, no heart rate) so the app is still useful without a watch.
 
+## Installing it
+
+Once it is online, open the page in Safari and choose **File → Add to Dock** (on iPhone or iPad: **Share → Add to Home Screen**). It then opens like an app and works offline. Chrome and Edge offer an install button in the address bar.
+
 ## Running it locally (for development)
 
 The page must be served, not opened as a file:
@@ -62,7 +67,8 @@ Local-first. There is no backend and no account. Imported files are read in the 
 
 ## Roadmap
 
-- Settings panel: max and resting heart rate, shoes, training blocks, distance classes, time zone.
+- Shoe and lane notes per session.
+- FIT and GPX import.
 - A native iOS app reading HealthKit directly, with a watch complication and a Home Screen widget.
 - Support for other watch brands as first-class sources (Garmin, Suunto and others), starting from FIT files.
 
