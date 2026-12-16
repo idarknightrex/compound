@@ -180,6 +180,12 @@ function swimFromCSV(rows, meta){
     const sw = num(row[iSW]);
     if (sw > 0){ lengths.push({stroke: String(row[iSt] || '').toLowerCase(), strokes: num(row[iSC]), swolf: sw, time: t - prevT}); prevT = t; }
   }
+  // The time between length markers includes any rest at the wall. SWOLF is swim time plus strokes,
+  // so swolf - strokes is the time actually swimming; the usual turn adds a couple of seconds on top.
+  // A length that took much longer than that had a rest in it, and the rest is left out.
+  const extra = lengths.map(l => l.time - (l.swolf - l.strokes)).filter(x => Number.isFinite(x) && x >= 0 && x <= 8).sort((a, b) => a - b);
+  const turn = extra.length ? extra[Math.floor(extra.length / 2)] : 2.5;
+  lengths.forEach(l => { const active = l.swolf - l.strokes; if (Number.isFinite(active) && active > 0) l.time = Math.min(l.time, active + turn + 4); });
   if (!dist && lengths.length && pool > 0) dist = lengths.length * pool;
   const name = s => /breast/.test(s) ? 'breast' : /free/.test(s) ? 'free' : /back/.test(s) ? 'back' : /fly|butter/.test(s) ? 'fly' : 'mixed';
   const swim = {

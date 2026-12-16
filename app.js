@@ -70,11 +70,15 @@ dash.calc('leadStats',{title:'Power after a swim',description:'Average power of 
  const a=sh.filter(r=>r.swimPrev),b=sh.filter(r=>!r.swimPrev),ma=m(a),mb=m(b);
  return [{n:sh.length,nS:a.length,nN:b.length,mS:ma,mN:mb,diff:ma!=null&&mb!=null?Math.round((ma-mb)*10)/10:null}];}});
 dash.calc('strokeRows',{title:'Strokes per swim',description:'Per-stroke averages for each swim with a raw length file.',inputs:['strokes'],fn:(s)=>s.map(r=>({date:r.date,stroke:r.stroke,n:+r.lengths,swolf:+r.swolf,time:+r.time_s,strokes:+r.strokes,inMaster:r.in_master==='yes'}))});
-dash.calc('strokeText',{title:'Free-length pace by volume',description:'Seconds per freestyle length against how many freestyle lengths were swum.',inputs:['strokeRows'],fn:(R)=>{
- const F=R.filter(r=>r.stroke==='free').sort((a,b)=>a.n-b.n||a.time-b.time),B=R.filter(r=>r.stroke==='breast');
- if(F.length<2||!B.length)return [];
- const bt=B.map(r=>r.time);
- return [{freeLine:F.map(r=>r.n+' at '+r.time+' s').join(', '),breastLo:Math.min(...bt),breastHi:Math.max(...bt),rise:Math.round((F[F.length-1].time-F[0].time)*10)/10,nSwims:new Set(R.map(r=>r.date)).size}];}});
+dash.calc('strokeText',{title:'Free-length pace by volume',description:'Seconds per freestyle length, grouped by how many freestyle lengths were swum.',inputs:['strokeRows'],fn:(R)=>{
+ const med=a=>{a=a.filter(Number.isFinite).sort((x,y)=>x-y);const n=a.length;return n?(n%2?a[(n-1)/2]:(a[n/2-1]+a[n/2])/2):null};
+ const q=(a,p)=>{a=a.filter(Number.isFinite).sort((x,y)=>x-y);return a.length?a[Math.min(a.length-1,Math.floor(p*(a.length-1)+.5))]:null};
+ const F=R.filter(r=>r.stroke==='free'&&r.n>0&&r.time>0),B=R.filter(r=>r.stroke==='breast'&&r.time>0);
+ if(F.length<3||!B.length)return [];
+ const bands=[[1,4,'1 to 4'],[5,10,'5 to 10'],[11,1e9,'11 or more']].map(([lo,hi,l])=>{const g=F.filter(r=>r.n>=lo&&r.n<=hi);return {label:l,n:g.length,t:g.length?Math.round(med(g.map(r=>r.time))*10)/10:null}}).filter(b=>b.n);
+ const bt=B.map(r=>r.time),r1=x=>x==null?null:Math.round(x*10)/10;
+ const first=bands[0],last=bands[bands.length-1];
+ return [{bands,breastMed:r1(med(bt)),breastLo:r1(q(bt,.1)),breastHi:r1(q(bt,.9)),rise:bands.length>1?r1(last.t-first.t):null,nSwims:new Set(R.map(r=>r.date)).size}];}});
 dash.calc('peakRank',{title:'Burst peaks',description:'Best 1-minute power and pace of each run with second-by-second data, ranked against every run in the log that has that data.',inputs:['peaks'],fn:(pk)=>{
  const P=pk.map(r=>({date:r.date,km:+r.km,ap:+r.avg_power_w,apace:+r.avg_pace_s_per_km,p60:+r.p60_w,pace60:+r.pace60_s_per_km})).filter(r=>r.p60>0&&r.pace60>0&&r.ap>0);
  const n=P.length,pc=(k,s)=>r=>n<5?null:Math.round(P.filter(x=>s*x[k]<s*r[k]).length/(n-1)*100)/100;
@@ -601,6 +605,10 @@ window.rt.strokeChart=(el,rows,key,label,fmt)=>{
 dash.draw('stime',el=>{if(!need(el,'strokeRows'))return;rt.strokeChart(el,rt.W(dash.data('strokeRows').data),'time','Seconds per length by stroke for each swim',v=>v.toFixed(1))});
 dash.draw('scount',el=>{if(!need(el,'strokeRows'))return;rt.strokeChart(el,rt.W(dash.data('strokeRows').data),'strokes','Strokes per length by stroke for each swim',v=>v.toFixed(1))});
 dash.draw('stroketxt',el=>{const g=dash.data('strokeText');if(g.status!=='ok'||!g.data||!g.data[0]){el.textContent='—';return}const s=g.data[0];
- el.textContent='Seconds per freestyle length against how many free lengths were swum: '+s.freeLine+'. Breaststroke lengths ran '+s.breastLo+' to '+s.breastHi+' s. '+(s.rise>5?'Free is quick in short bursts and slows as the volume grows, so a glide-heavy free costs more when it is sustained.':'Free pace does not slow much as the volume grows.')+' That is '+s.nSwims+' swims, so a pattern to watch.'});
+ const tile=(lab,big,unit,sub)=>{const t=mk('div','tile');const bg=mk('div','big',big);if(unit)bg.append(' ',mk('span','unit',unit));t.append(mk('div','lab',lab),bg,mk('div','sub',sub));return t};
+ const w=mk('div','strip');
+ s.bands.forEach(b=>w.append(tile('Free, '+b.label+' lengths in the swim',String(b.t),'s',b.n+(b.n===1?' swim':' swims')+' · median per length')));
+ w.append(tile('Breaststroke',String(s.breastMed),'s','most lengths '+s.breastLo+' to '+s.breastHi+' s'));
+ el.replaceChildren(w)});
 
 };
