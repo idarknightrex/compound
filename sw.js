@@ -2,7 +2,7 @@
    It only ever touches files from this site. It never sees or stores your imported data,
    which lives in the browser's own storage, not in this cache. */
 'use strict';
-const VERSION = 'compound-0.8.0-2026-12-16T2247';
+const VERSION = 'compound-0.8.1-2026-12-16T2250';
 const SHELL = [
   './', 'index.html', 'version.js', 'app.css', 'app.js', 'data.js', 'runtime.js', 'settings.js', 'store.js',
   'import.js', 'import-worker.js', 'notes.js', 'vendor/d3.min.js', 'manifest.webmanifest',
@@ -13,7 +13,7 @@ const SHELL = [
 ];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL.map(u => new Request(u, {cache: 'reload'})))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim()));
@@ -23,7 +23,8 @@ self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
   e.respondWith(
-    fetch(req).then(res => {
+    // no-cache: always ask the server whether the file changed, so a new version shows on the next load
+    fetch(req, {cache: 'no-cache'}).then(res => {
       if (res.ok) { const copy = res.clone(); caches.open(VERSION).then(c => c.put(req, copy)); }
       return res;
     }).catch(() => caches.match(req, {ignoreSearch: true}).then(r => r || caches.match('index.html')))
