@@ -30,7 +30,7 @@
     const seen = new Set(await CompoundStore.keys());
     const fresh = files.filter(f => !seen.has(f.key));
     setFolder({name: folderName || (getFolder() || {}).name || '', at: new Date().toISOString()});
-    if (!fresh.length){ ui.status('No new files in ' + (folderName || 'that folder') + '. ' + files.length + ' already imported.'); return; }
+    if (!fresh.length){ ui.status('No new files ' + (folderName ? 'in ' + folderName : 'there') + '. ' + files.length + ' already imported.'); return; }
     ui.status('Reading ' + fresh.length + ' new file' + (fresh.length === 1 ? '' : 's') + '…');
     const w = new Worker('import-worker.js');
     const result = await new Promise((res, rej) => {
@@ -79,10 +79,15 @@
     const status = el('p', {class: 'set-msg', role: 'status'});
     const bar = el('progress', {max: 1, value: 0, hidden: ''});
     const input = el('input', {type: 'file', webkitdirectory: '', multiple: '', hidden: ''});
+    /* iPhone and iPad cannot pick a folder, so files can be picked too */
+    const pick = el('input', {type: 'file', multiple: '', hidden: ''});
     const drop = el('div', {class: 'imp-drop', tabindex: '0'},
-      el('strong', {}, 'Drop your exports folder here'),
+      el('strong', {}, 'Drop your exports folder or files here'),
       el('span', {}, 'or'),
-      el('button', {type: 'button', onclick: () => input.click()}, f && f.name ? 'Choose “' + f.name + '” again' : 'Choose a folder'));
+      el('div', {class: 'imp-btns'},
+        el('button', {type: 'button', onclick: () => input.click()}, f && f.name ? 'Choose “' + f.name + '” again' : 'Choose a folder'),
+        el('button', {type: 'button', onclick: () => pick.click()}, 'Choose files')),
+      el('span', {class: 'note'}, 'On an iPhone or iPad, use Choose files: open your exports folder, tap Select and pick the files (or Select All).'));
     const showBtn = el('button', {type: 'button', class: 'primary', hidden: '', onclick: async () => {
       dlg.close();
       const asked = window.CompoundNotes && showBtn._fresh && showBtn._fresh.length ? await CompoundNotes.open({onlyNew: showBtn._fresh}) : false;
@@ -103,6 +108,11 @@
       const list = Array.from(input.files).map(file => ({file, path: file.webkitRelativePath || file.name}));
       const name = (list[0] && list[0].path.split('/')[0]) || '';
       go(list, name);
+      input.value = '';
+    });
+    pick.addEventListener('change', () => {
+      go(Array.from(pick.files).map(file => ({file, path: file.name})), '');
+      pick.value = '';
     });
     drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('on'); });
     drop.addEventListener('dragleave', () => drop.classList.remove('on'));
@@ -121,12 +131,12 @@
 
     CompoundStore.counts().then(c => {
       const last = f && f.at ? new Date(f.at).toLocaleString() : null;
-      ui.status(c.files ? c.files + ' files imported so far' + (last ? ', last on ' + last : '') + '. Choose the folder again and only new files are read.'
-        : 'Pick the folder your watch or health exports land in. Files are read here, in this browser, and stay here.');
+      ui.status(c.files ? c.files + ' files imported so far' + (last ? ', last on ' + last : '') + '. Choose the folder or files again and only new ones are read.'
+        : 'Pick the folder your watch or health exports land in, or the files themselves. Files are read here, in this browser, and stay here.');
     });
     dlg.append(el('div', {},
       el('h2', {id: 'imp-title'}, 'Import'),
-      el('p', {class: 'note'}, 'Your files are read here and never leave this computer.'),
+      el('p', {class: 'note'}, 'Your files are read here and never leave this device.'),
       el('details', {class: 'imp-help'}, el('summary', {}, 'Which files work?'),
         el('ul', {},
           el('li', {}, el('strong', {}, 'Health Export Kit'), ' (recommended): its JSON or Markdown exports, with verbose on. One app covers workouts, second-by-second runs and sleep.'),
@@ -136,7 +146,7 @@
           el('li', {}, 'Your own ', el('code', {}, 'compound-notes.csv'), ' and ', el('code', {}, 'compound-settings.json'), ', if you keep them with your exports.'),
           el('li', {}, el('strong', {}, 'Not yet'), ': Apple Health\u2019s own export (export.zip) and AutoSleep\u2019s CSV.')),
         el('p', {class: 'note'}, 'Mix them freely: the same session found in several files is counted once, keeping the most detailed copy.')),
-      drop, input, bar, status,
+      drop, input, pick, bar, status,
       el('div', {class: 'set-actions'}, clearBtn, el('span', {class: 'grow'}), el('button', {type: 'button', onclick: () => dlg.close()}, 'Close'), showBtn)));
     dlg.addEventListener('close', () => dlg.remove());
     document.body.append(dlg); dlg.showModal();
