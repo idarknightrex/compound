@@ -352,12 +352,12 @@ async function handle(name, getText, getBuf){
   if (/^compound-settings\.json$/i.test(name)) return [{settings: JSON.parse(await getText())}];
   if (/\.json$/i.test(name)){
     const obj = JSON.parse(await getText());
-    if (!obj || !obj.meta || !(obj.activity || obj.sleep)) return [{skip: name + ': not a health export'}];
+    if (!obj || !obj.meta || !(obj.activity || obj.sleep)) return [{skip: name, why: 'json'}];
     return [fromHealthJSON(obj)];
   }
   if (/\.md$/i.test(name)){
     const text = await getText();
-    if (!/^# Health Data Export/.test(text)) return [{skip: name + ': not a health export'}];
+    if (!/^# Health Data Export/.test(text)) return [{skip: name, why: 'md'}];
     return [fromHealthMD(text)];
   }
   if (/^compound-notes\.csv$/i.test(name)){
@@ -365,10 +365,10 @@ async function handle(name, getText, getBuf){
     return [{notes: rows.filter(r => r.length > 1).map(r => Object.fromEntries(head.map((h, i) => [h.trim(), (r[i] || '').trim()])))}];
   }
   if (/\.csv$/i.test(name)){
-    if (!NAME_RE.test(name)) return [{skip: name + ': CSV not recognised'}];
+    if (!NAME_RE.test(name)) return [{skip: name, why: /^autosleep/i.test(name) ? 'autosleep' : 'csv'}];
     return [fromWorkoutCSV(name, await getText())];
   }
-  return [{skip: name + ': format not supported yet'}];
+  return [{skip: name, why: 'other'}];
 }
 
 self.onmessage = async ev => {
@@ -380,7 +380,7 @@ self.onmessage = async ev => {
     try {
       const res = await handle(f.name, () => f.file.text(), () => f.file.arrayBuffer());
       res.forEach(r => {
-        if (r.skip){ out.skipped.push(r.skip); return; }
+        if (r.skip){ out.skipped.push({name: r.skip, why: r.why || 'other'}); return; }
         if (r.settings){ out.settings = r.settings; return; }
         if (r.notes){ out.notes = r.notes; return; }
         ['records', 'nights'].forEach(k => { if (r[k]) out[k].push(...r[k]); });

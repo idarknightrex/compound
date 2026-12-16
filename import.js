@@ -52,8 +52,22 @@
         (result.settings ? ', including your settings file' : '') + (result.notes ? (result.settings ? ' and ' : ', including ') + result.notes.length + ' session notes' : '') + '.',
       'You now have ' + n('runs') + ' runs, ' + n('swims') + ' swims, ' + n('other') + ' other sessions and ' + n('nights') + ' nights. A session that appears in several files is counted once.'
     ];
-    if (result.skipped.length) lines.push('Skipped ' + result.skipped.length + ': ' + result.skipped.slice(0, 4).join('; ') + (result.skipped.length > 4 ? '; …' : ''));
-    if (result.failed.length) lines.push('Could not read ' + result.failed.length + ': ' + result.failed.slice(0, 3).join('; '));
+    const WHY = {
+      autosleep: 'AutoSleep\u2019s own CSV export is not read yet. Your health exports already carry the same nights, so nothing is missing.',
+      csv: 'These CSVs are not per-workout files (the name does not start with a date and time, then the activity), so they were left alone.',
+      json: 'These JSON files are not Health Export Kit exports, so they were left alone.',
+      md: 'These Markdown files are not Health Export Kit exports, so they were left alone.',
+      other: 'These file types are not read yet.'
+    };
+    const groups = {};
+    result.skipped.forEach(x => (groups[x.why] = groups[x.why] || []).push(x.name));
+    Object.entries(groups).forEach(([why, names]) => lines.push(el('details', {class: 'imp-skip'},
+      el('summary', {}, 'Skipped ' + names.length + (names.length === 1 ? ' file. ' : ' files. ') + (WHY[why] || WHY.other) + ' Show the files'),
+      el('ul', {}, names.sort().map(n => el('li', {}, n))))));
+    if (result.failed.length) lines.push(el('details', {class: 'imp-skip', open: ''},
+      el('summary', {}, 'Could not read ' + result.failed.length + (result.failed.length === 1 ? ' file' : ' files') + '. The rest of the import is fine. Show the files and the reason'),
+      el('ul', {}, result.failed.map(n => el('li', {}, n)))));
+    lines.push('Next: Show my data closes this. If any new runs or swims from the last two weeks have no shoe or lane yet, it asks about those first, then shows the page with your data.');
     ui.done(lines, result.records.filter(r => r.kind === 'run' || r.kind === 'swim').map(r => r.start + '|' + r.kind));
   }
 
@@ -76,7 +90,7 @@
     const ui = {
       status: t => { status.textContent = t; },
       progress: (i, n, name) => { bar.hidden = false; bar.max = n; bar.value = i; status.textContent = 'Reading ' + (i + 1) + ' of ' + n + ': ' + name; },
-      done: (lines, fresh) => { bar.hidden = true; status.replaceChildren(...lines.map(l => el('span', {class: 'imp-line'}, l))); showBtn.hidden = false; showBtn._fresh = fresh; }
+      done: (lines, fresh) => { bar.hidden = true; status.replaceChildren(...lines.map(l => typeof l === 'string' ? el('span', {class: 'imp-line'}, l) : l)); showBtn.hidden = false; showBtn._fresh = fresh; }
     };
     const go = async (list, name) => {
       if (busy) return; busy = true;
