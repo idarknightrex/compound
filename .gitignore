@@ -1,0 +1,16 @@
+# Personal data never goes in this repo. Keep exports in a folder outside it,
+# or in one of these ignored names.
+my-data/
+exports/
+workout-dumps/
+health-export-*
+AutoSleep-*
+*.fit
+*.gpx
+*.zip
+*.json.zip
+# tools and OS noise
+.DS_Store
+node_modules/
+__pycache__/
+*.pyc

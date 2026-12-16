@@ -1,0 +1,88 @@
+#!/usr/bin/env python3
+"""Generate synthetic sample data for Compound.
+
+Everything here is invented from a seeded random generator. It has the same
+columns as the real tables (see docs/schemas.md) so the app can be developed
+and demoed without anyone's health data.
+
+    python3 tools/make_sample_data.py            # writes ./sample-data/*.csv
+    python3 tools/make_sample_data.py --seed 7   # a different but repeatable set
+"""
+import argparse, csv, datetime as dt, math, os, random
+
+p = argparse.ArgumentParser()
+p.add_argument("--seed", type=int, default=2025)
+p.add_argument("--out", default=os.path.join(os.path.dirname(__file__), "..", "sample-data"))
+p.add_argument("--days", type=int, default=140)
+a = p.parse_args()
+rnd = random.Random(a.seed)
+os.makedirs(a.out, exist_ok=True)
+start = dt.date(2025, 3, 3)
+
+def write(name, header, rows):
+    with open(os.path.join(a.out, name), "w", newline="") as f:
+        w = csv.writer(f); w.writerow(header); w.writerows(rows)
+
+SHOES = ["Road trainer A", "Road trainer B", "Trail shoe"]
+runs, peaks, swims, swimpeaks, strokes, nights, sleep, other = [], [], [], [], [], [], [], []
+fitness = 0.0
+for i in range(a.days):
+    d = start + dt.timedelta(days=i)
+    ds = d.isoformat()
+    dow = d.weekday()
+    fitness += 0.012                       # slow drift upward
+    # sleep: every night, with a dip after hard days
+    base_hrv = 62 + 6 * math.sin(i / 9) + rnd.gauss(0, 5)
+    base_hr = 52 + 2 * math.sin(i / 13) + rnd.gauss(0, 1.2)
+    nights.append([ds, round(base_hr), round(base_hrv, 1)])
+    sleep.append([ds, round(base_hr, 1), round(base_hr - rnd.uniform(5, 9)), round(base_hrv, 1)])
+    # run on most days except two rest days
+    if dow in (2, 6) and rnd.random() < 0.8:
+        pass                                # rest day
+    elif rnd.random() < 0.85:
+        km = rnd.choice([5.0, 5.2, 6.1, 7.0, 8.2, 10.1, 12.4, 15.0]) + rnd.uniform(-.2, .2)
+        pace = 372 - 6 * fitness + rnd.gauss(0, 9) + (14 if km > 10 else 0)
+        power = 212 + 4 * fitness + rnd.gauss(0, 8)
+        hr = 132 + rnd.gauss(0, 6) + (4 if km > 10 else 0)
+        cad = 160 + rnd.gauss(0, 3)
+        temp = round(8 + 12 * math.sin((i - 40) / 55) + rnd.gauss(0, 3), 1)
+        runs.append([ds, round(km, 2), round(pace), round(hr), round(power), round(cad),
+                     rnd.choice(SHOES), temp])
+        p60 = power * rnd.uniform(1.08, 1.2); p300 = power * rnd.uniform(1.03, 1.09)
+        low = power * rnd.uniform(.62, .85)
+        peaks.append([ds, round(km, 2), round(power), round(pace), round(p60, 1), round(p300, 1),
+                      round(pace * rnd.uniform(.9, .96)), round(pace * rnd.uniform(.94, .99)),
+                      round(low, 1), round(pace * rnd.uniform(1.05, 1.35)),
+                      round(rnd.gauss(-3, 4), 1), round(rnd.gauss(7, 4), 1)])
+    # swim two or three mornings a week
+    if dow in (0, 3) and rnd.random() < .9:
+        lane = rnd.choices(["clear", "shared", "busy"], [.5, .35, .15])[0]
+        lengths = 40
+        bs = round(lengths * rnd.uniform(.7, 1.0))
+        fr = lengths - bs
+        swolf = 50 - 0.5 * fitness + {"clear": 0, "shared": 1.5, "busy": 3.5}[lane] + rnd.gauss(0, .8)
+        clear = {"clear": 100, "shared": rnd.randint(40, 70), "busy": rnd.randint(0, 30)}[lane]
+        c = round(lengths * clear / 100)
+        seq = "C%d,S%d" % (c, lengths - c) if 0 < c < lengths else ("C%d" % lengths if c else "S%d" % lengths)
+        swims.append([ds, 1000, round(swolf, 1), round(126 + rnd.gauss(0, 4), 1), lane,
+                      round(24 + rnd.gauss(0, 1.2), 1), bs, fr, clear, seq])
+        swimpeaks.append([ds, 1000, round(swolf - rnd.uniform(8, 14)), round(swolf + rnd.uniform(5, 10)),
+                          round(rnd.uniform(24, 30), 1), round(rnd.uniform(38, 44), 1), lane])
+        strokes.append([ds, "breast", bs, round(swolf + 1, 1), round(rnd.uniform(37, 40), 1), round(rnd.uniform(14, 15.5), 1), "yes"])
+        if fr:
+            strokes.append([ds, "free", fr, round(swolf - 8, 1), round(rnd.uniform(29, 32), 1), round(rnd.uniform(12.5, 14.5), 1), "yes"])
+    # a mobility or walking session now and then
+    if rnd.random() < .22:
+        other.append([ds, "mob", round(rnd.uniform(40, 90), 1), rnd.choice(["Yoga", "Rolling"])])
+    elif rnd.random() < .12:
+        other.append([ds, "walk", round(rnd.uniform(20, 70), 1), "Walk"])
+
+write("runs.csv", "date,distance_km,pace_s_per_km,avg_hr_bpm,avg_power_w,cadence_spm,shoe,temp_c".split(","), runs)
+write("peaks.csv", "date,km,avg_power_w,avg_pace_s_per_km,p60_w,p300_w,pace60_s_per_km,pace300_s_per_km,low60_w,lowpace60_s_per_km,hold_pct,hr_drift_bpm".split(","), peaks)
+write("swims.csv", "date,distance_m,avg_swolf,avg_hr_bpm,lane,duration_min,breast_len,free_len,clear_pct,lane_seq".split(","), swims)
+write("swimpeaks.csv", "date,dist_m,best_swolf,worst_swolf,fastest_lap_s,slowest_lap_s,lane".split(","), swimpeaks)
+write("strokes.csv", "date,stroke,lengths,swolf,time_s,strokes,in_master".split(","), strokes)
+write("nights.csv", "date,sleep_hr,hrv".split(","), nights)
+write("sleep.csv", "date,sleep_hr_avg,sleep_hr_floor,hrv_ms".split(","), sleep)
+write("other.csv", "date,kind,minutes,type".split(","), other)
+print("wrote", a.out, {"runs": len(runs), "swims": len(swims), "nights": len(nights), "other": len(other)})

@@ -1,0 +1,47 @@
+# Design notes
+
+These are the decisions behind the views, so the reasoning survives the code.
+
+## Stance
+- **Descriptive, not prescriptive.** The app reads history and shows what is in it. It does not issue plans or push workouts to a watch.
+- **Rest is celebrated.** Good recovery is never shown as a lack. No "unproductive" label, no red for a day off.
+- **Look inside the numbers.** The aim is the composition behind a headline figure: the gaps, how a build happened, what one session did to the next.
+- **Audience:** people who train most days. The native Fitness or Workout app is plenty for a weekend runner. This is for the person who wants more than "graph goes up, good".
+
+## The mosaic
+A calendar-like field of hexagonal tiles. Runs are the large patches. Swims, walks and mobility sessions sit inside or beside them. Rest fills the rest.
+- **Glow = overnight charge.** A warm glow is how much the night gave back, from sleep heart rate and HRV against the athlete's own window.
+- **Drain = what the day used.** Training load, shown as a share of that charge, so you see charge, use and what was left.
+- **Thin spots.** When recovery was low, the tile shows a hole in the fabric. It describes the night. It does not scold.
+- Tapping a tile opens the day with its numbers in plain words.
+
+## Load
+Heart-rate-weighted load (Banister TRIMP) is used instead of minutes. Minutes alone over-count long, easy sessions: a 90-minute yoga day looked bigger than a hard 40-minute run. Maximum and resting heart rate are settings, not constants. METs are a fallback only for sessions with no heart rate.
+
+## Ranks
+- Runs are ranked against runs of a similar length (a distance class), on power, cadence and watts per heartbeat. Class edges are settings.
+- Pace is ranked only for longer runs. Short runs are effort and feel runs, so no pace comparisons or targets.
+- Swim comparisons are only fair when the lane was comparable. Lane density is recorded per length. Compare clear-lane lengths across sessions.
+
+## Peaks and valleys
+For each run: the best minute, the best five minutes, and the weakest running minute. The gap between best and weakest, as a share of the run's average power, compares execution with intent. It is not good or bad.
+
+## Data quality
+- **Optical heart rate can lock onto cadence**, especially in the cold or on a loose strap. A heart rate within a few beats of cadence (in steps per minute) is treated as lock and excluded, along with the first minute of a run.
+- **Weather is a snapshot, not a step.** Hourly observations are points on a drifting curve. Interpolate between them and label the source: observed station, or watch-reported.
+- **Say what is missing.** A blank is shown as blank. A figure computed on a different rule is not mixed in.
+
+## Colour
+- Rank scale runs from deep navy through blue to a bright green at the top.
+- Yellow marks peaks.
+- Red is for warnings only (one exception: red is a clear lane on swim bands).
+- No blue text on grey.
+
+## Blocks and goals
+Athletes define training blocks (recovery, building, maintaining, injured). A block re-baselines comparisons, and the app can prompt for a new block when a trend starts. One slot holds a goal: a metric by a date, or "maintain", with planned exceptions declared so a goal can drift instead of failing. Any estimate shown, such as a chance of hitting a goal, is back-tested as new data arrives.
+
+## Settings
+Maximum and resting heart rate, shoes, blocks, distance classes, time zone, units. Defaults are sensible; nothing personal is baked in.
+
+## Privacy
+Local-first. No backend, no account.
