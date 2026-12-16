@@ -29,6 +29,32 @@ function parseCSV(text){
   return rows;
 }
 
+/* ---------- time zones ----------
+   Exports do not agree on a zone: one may write times in America/Resolute, the next in
+   America/Edmonton. Every session gets t, its true moment (UTC ms), which is what duplicates are
+   matched on, and a start/date in the zone the session itself was recorded in. */
+const fmtCache = {};
+function wallParts(utc, tz){
+  const f = fmtCache[tz] || (fmtCache[tz] = new Intl.DateTimeFormat('en-CA', {timeZone: tz, hourCycle: 'h23',
+    year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit'}));
+  const o = {}; f.formatToParts(new Date(utc)).forEach(p => { o[p.type] = p.value; });
+  return o;
+}
+function utcToWall(utc, tz){
+  try { const o = wallParts(utc, tz); return o.year + '-' + o.month + '-' + o.day + 'T' + o.hour + ':' + o.minute + ':' + o.second; }
+  catch (e) { return new Date(utc).toISOString().slice(0, 19); }
+}
+function wallToUTC(wall, tz){
+  const base = Date.parse(wall.slice(0, 19) + 'Z');
+  if (!tz) return base;
+  try {
+    let utc = base;
+    for (let i = 0; i < 2; i++){ const w = Date.parse(utcToWall(utc, tz) + 'Z'); utc += base - w; }
+    return utc;
+  } catch (e) { return base; }
+}
+const validTZ = tz => { if (!tz) return null; try { Intl.DateTimeFormat('en', {timeZone: tz}); return tz; } catch (e) { return null; } };
+
 /* activity type -> kind used by the views */
 function kindOf(type){
   const t = String(type || '').toLowerCase();
@@ -85,7 +111,7 @@ function runFromCSV(rows, meta){
   for (let t = 0; t < g.N; t++){ if (hrOK(t)) hrs.push(g.HR[t]); if (moving(t)){ pw.push(Pc[t]); cad.push(g.C[t]); } }
   const km = g.dist / 1000;
   const run = {
-    date: meta.date, start: meta.start, kind: 'run', type: meta.type, src: 'csv',
+    date: meta.date, start: meta.start, t: meta.t, kind: 'run', type: meta.type, src: 'csv',
     distance_km: km > 0 ? Math.round(km * 100) / 100 : '',
     pace_s_per_km: km > 0.2 ? r0(g.dur / km) : '',
     avg_hr_bpm: r0(mean(hrs)), avg_power_w: r0(mean(pw)), cadence_spm: r0(mean(cad)),
@@ -157,7 +183,7 @@ function swimFromCSV(rows, meta){
   if (!dist && lengths.length && pool > 0) dist = lengths.length * pool;
   const name = s => /breast/.test(s) ? 'breast' : /free/.test(s) ? 'free' : /back/.test(s) ? 'back' : /fly|butter/.test(s) ? 'fly' : 'mixed';
   const swim = {
-    date: meta.date, start: meta.start, kind: 'swim', type: meta.type, src: 'csv',
+    date: meta.date, start: meta.start, t: meta.t, kind: 'swim', type: meta.type, src: 'csv',
     distance_m: r0(dist), avg_swolf: r1(mean(lengths.map(l => l.swolf))), avg_hr_bpm: r1(mean(hrs)),
     lane: '', duration_min: r1(dur / 60),
     breast_len: lengths.filter(l => name(l.stroke) === 'breast').length,
@@ -179,17 +205,20 @@ function fromWorkoutCSV(name, text){
   const m = NAME_RE.exec(name);
   if (!m) return null;
   const date = m[1] + '-' + m[2] + '-' + m[3], start = date + 'T' + m[4] + ':' + m[5] + ':' + m[6];
+  // the file name is the local wall clock; the ISO8601 column carries its offset
+  const off = (text.match(/\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?([+-])(\d\d):?(\d\d)/) || []);
+  const t = off[1] ? Date.parse(start + 'Z') - (off[1] === '-' ? -1 : 1) * ((+off[2]) * 60 + (+off[3])) * 60e3 : Date.parse(start + 'Z');
   const typeRaw = m[7].replace(/-[^-]*$/, '') === m[7] ? m[7] : m[7];
   const type = prettyType(typeRaw.split('-')[0]);
   const kind = kindOf(typeRaw);
   const rows = parseCSV(text);
   if (rows.length < 3) return {records: [], note: 'empty'};
-  const meta = {date, start, type};
+  const meta = {date, start, type, t};
   if (kind === 'run'){ const {run, peak} = runFromCSV(rows, meta); if (peak) run.peak = peak; return {records: [run]}; }
   if (kind === 'swim'){ const {swim, strokes, swimPeak} = swimFromCSV(rows, meta); swim.strokes = strokes; if (swimPeak) swim.swimPeak = swimPeak; return {records: [swim]}; }
   // other sessions: minutes and average heart rate
   const g = perSecond(rows), hrs = []; for (let t = 0; t < g.N; t++) if (Number.isFinite(g.HR[t])) hrs.push(g.HR[t]);
-  return {records: [{date, start, kind, type, src: 'csv', minutes: r1(g.dur / 60), avg_hr_bpm: r0(mean(hrs))}]};
+  return {records: [{date, start, t, kind, type, src: 'csv', minutes: r1(g.dur / 60), avg_hr_bpm: r0(mean(hrs))}]};
 }
 
 /* ---------- Health Export Kit: shared date handling ---------- */
@@ -206,10 +235,12 @@ function yearResolver(anchorYear, rangeStart, rangeEnd){
   };
 }
 
-function nightFromSession(s, endIso, src){
+function nightFromSession(s, endIso, src, fileTZ){
   const v = s.vitals || {}, hr = v.heartRate || {}, hv = v.hrvSDNN || {};
   if (!(hr.avg > 0)) return null;
-  return {date: endIso.slice(0, 10), source: src, asleepSec: s.asleepSec || 0,
+  const own = validTZ(s.timeZone) || fileTZ;
+  const wake = fileTZ && own && own !== fileTZ ? utcToWall(wallToUTC(endIso, fileTZ), own) : endIso;
+  return {date: wake.slice(0, 10), source: src, asleepSec: s.asleepSec || 0,
     sleep_hr: hr.avg, sleep_floor: hr.min, hrv: hv.avg != null ? hv.avg : ''};
 }
 
@@ -218,10 +249,13 @@ function fromHealthJSON(obj){
   const anchorTxt = (obj.sleep && obj.sleep.streams && obj.sleep.streams.anchor) || (meta.notes || '').match(/anchored at (\d{4})-/)?.[0] || '';
   const ay = +((anchorTxt.match(/(\d{4})-/) || [])[1]) || +(String(meta.rangeStart || '').slice(0, 4)) || new Date().getFullYear();
   const Y = yearResolver(ay, meta.rangeStart, meta.rangeEnd);
+  const fileTZ = validTZ(meta.timeZone) || validTZ((anchorTxt.match(/\(([^)]+)\)/) || [])[1]) || validTZ(obj.activity && obj.activity.timeZone);
   const records = [], nights = [];
   ((obj.activity && obj.activity.workouts) || []).forEach(w => {
-    const start = Y(w.start), date = start.slice(0, 10), kind = kindOf(w.type), type = prettyType(w.type);
-    const base = {date, start, kind, type, src: 'json', source: w.source || '', minutes: r1((w.durationSec || 0) / 60), avg_hr_bpm: r0(w.averageHeartRateBpm)};
+    const wall = Y(w.start), t = wallToUTC(wall, fileTZ), own = validTZ(w.timeZone) || fileTZ;
+    const start = own && own !== fileTZ ? utcToWall(t, own) : wall;
+    const date = start.slice(0, 10), kind = kindOf(w.type), type = prettyType(w.type);
+    const base = {date, start, t, kind, type, src: 'json', source: w.source || '', minutes: r1((w.durationSec || 0) / 60), avg_hr_bpm: r0(w.averageHeartRateBpm)};
     if (kind === 'run') records.push(Object.assign(base, {
       distance_km: w.distanceKm != null ? Math.round(w.distanceKm * 100) / 100 : '',
       pace_s_per_km: r0(w.averagePaceSecPerKm != null ? w.averagePaceSecPerKm : (w.distanceKm > 0.2 ? w.durationSec / w.distanceKm : NaN)),
@@ -232,7 +266,7 @@ function fromHealthJSON(obj){
     else records.push(base);
   });
   ((obj.sleep && obj.sleep.sessions) || []).forEach(s => {
-    const n = nightFromSession(s, Y(s.end), s.source || ''); if (n) nights.push(n);
+    const n = nightFromSession(s, Y(s.end), s.source || '', fileTZ); if (n) nights.push(n);
   });
   return {records, nights};
 }
@@ -241,6 +275,7 @@ function fromHealthMD(text){
   const anchor = +((text.match(/anchored at (\d{4})-/) || [])[1]) || new Date().getFullYear();
   const range = text.match(/- range: (\d{4}-\d\d-\d\d) \d\d:\d\d → (\d{4}-\d\d-\d\d)/);
   const Y = yearResolver(anchor, range && range[1] + 'T00:00:00Z', range && range[2] + 'T23:59:59Z');
+  const fileTZ = validTZ((text.match(/\n- timezone: ([^\s]+)/) || [])[1]);
   const records = [], nights = [];
   // sleep sessions
   const sess = text.split(/\n(?=## Session \d+ — )/).slice(1);
@@ -261,7 +296,8 @@ function fromHealthMD(text){
     const start = g(/\n- start: (\d{4}-\d\d-\d\d \d\d:\d\d)/); if (!start) return;
     const secs = (+(hd[2] || 0)) * 3600 + (+hd[3]) * 60 + (+hd[4]);
     const kind = kindOf(hd[1]), type = prettyType(hd[1]);
-    const base = {date: start.slice(0, 10), start: start.replace(' ', 'T') + ':00', kind, type, src: 'md', source: (g(/\n- source: (.+)/) || '').trim(),
+    const wall = start.replace(' ', 'T') + ':00';
+    const base = {date: wall.slice(0, 10), start: wall, t: wallToUTC(wall, fileTZ), kind, type, src: 'md', source: (g(/\n- source: (.+)/) || '').trim(),
       minutes: r1(secs / 60), avg_hr_bpm: r0(num(g(/heart rate: avg (\d+)/)))};
     const km = num(g(/\n- distance: ([\d.]+) km/)), m = num(g(/\n- distance: ([\d.]+) m\b/));
     if (kind === 'run'){

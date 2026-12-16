@@ -28,7 +28,7 @@
   const all = store => tx([store], 'readonly', t => new Promise(r => { const q = t.objectStore(store).getAll(); q.onsuccess = () => r(q.result); }));
   const keys = store => tx([store], 'readonly', t => new Promise(r => { const q = t.objectStore(store).getAllKeys(); q.onsuccess = () => r(q.result); }));
 
-  const recKey = r => [r.src, r.source || '', r.kind, r.type || '', r.start].join('|');
+  const recKey = r => [r.src, r.source || '', r.kind, r.type || '', Number.isFinite(r.t) ? r.t : r.start].join('|');
   const nightKey = n => [n.date, n.source || '', n.asleepSec || 0].join('|');
 
   async function add(records, nights, fileKeys){
@@ -53,16 +53,17 @@
   const filled = v => v !== '' && v != null && !(typeof v === 'number' && Number.isNaN(v));
   const score = r => (r.src === 'csv' ? 100 : 0) + Object.values(r).filter(filled).length;
   const T = s => Date.parse(s + 'Z');
+  const when = r => Number.isFinite(r.t) ? r.t : T(r.start);   // true moment; older imports lack t
 
   function dedupe(records){
     // the same session can arrive as a per-workout file, in a JSON export, in a Markdown export,
     // and from a second app (e.g. Garmin Connect). Same kind, starts within 10 minutes: one session.
     const groupKey = r => r.kind === 'mob' ? 'mob' : r.kind;
-    const sorted = records.slice().sort((a, b) => a.start < b.start ? -1 : 1), out = [];
+    const sorted = records.slice().sort((a, b) => when(a) - when(b)), out = [];
     const open = {};
     sorted.forEach(r => {
       const g = groupKey(r), cur = open[g];
-      if (cur && Math.abs(T(r.start) - T(cur[0].start)) <= 10 * 60e3) cur.push(r);
+      if (cur && Math.abs(when(r) - when(cur[0])) <= 10 * 60e3) cur.push(r);
       else { if (cur) out.push(cur); open[g] = [r]; }
     });
     Object.values(open).forEach(c => out.push(c));
@@ -71,7 +72,7 @@
       const best = Object.assign({}, group[0]);
       group.slice(1).forEach(o => Object.keys(o).forEach(k => { if (!filled(best[k]) && filled(o[k])) best[k] = o[k]; }));
       return best;
-    }).sort((a, b) => a.start < b.start ? -1 : 1);
+    }).sort((a, b) => when(a) - when(b));
   }
 
   function pickNights(nights){

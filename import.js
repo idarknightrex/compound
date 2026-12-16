@@ -46,11 +46,11 @@
     if (result.notes) { try { localStorage.setItem('compound-notes-v1', JSON.stringify(result.notes)); } catch (e) {} }
     // ask the browser to keep this site's storage rather than clear it when space runs low or after a quiet week
     try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch (e) {}
-    const k = kind => result.records.filter(r => r.kind === kind).length;
+    const merged = await CompoundStore.load(), n = key => merged ? (merged[key] || []).length : 0;
     const lines = [
-      'Read ' + result.done.length + ' of ' + fresh.length + ' new files: ' + k('run') + ' runs, ' + k('swim') + ' swims, ' +
-        (result.records.length - k('run') - k('swim')) + ' other sessions, ' + result.nights.length + ' sleep records' +
-        (result.settings ? ', your settings file' : '') + (result.notes ? ', and ' + result.notes.length + ' session notes' : '') + '. The same session found in several files is counted once.'
+      'Read ' + result.done.length + ' of ' + fresh.length + ' new files' +
+        (result.settings ? ', including your settings file' : '') + (result.notes ? (result.settings ? ' and ' : ', including ') + result.notes.length + ' session notes' : '') + '.',
+      'You now have ' + n('runs') + ' runs, ' + n('swims') + ' swims, ' + n('other') + ' other sessions and ' + n('nights') + ' nights. A session that appears in several files is counted once.'
     ];
     if (result.skipped.length) lines.push('Skipped ' + result.skipped.length + ': ' + result.skipped.slice(0, 4).join('; ') + (result.skipped.length > 4 ? '; …' : ''));
     if (result.failed.length) lines.push('Could not read ' + result.failed.length + ': ' + result.failed.slice(0, 3).join('; '));
