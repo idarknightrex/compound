@@ -38,7 +38,7 @@
   };
   const field = (label, input, hint) => el('label', {class: 'set-f'}, el('span', {class: 'set-l'}, label), input, hint ? el('span', {class: 'set-h'}, hint) : '');
 
-  function open(current, shoesInData){
+  function open(current, shoesInData, typesInData){
     const s = JSON.parse(JSON.stringify(current || {}));
     s.blocks = Array.isArray(s.blocks) ? s.blocks : [];
     s.shoes = s.shoes || {};
@@ -73,9 +73,20 @@
       shoeRows.append(row);
     });
 
+    /* main activities: runs and swims always; any other activity in your data can join them */
+    const mainSet = new Set(Array.isArray(s.main) ? s.main : []);
+    const types = Array.from(new Set((typesInData || []).concat(Array.from(mainSet)))).filter(t => t && t !== 'Session');
+    const mainBoxes = types.map(t => {
+      const b = el('input', {type: 'checkbox', value: t});
+      b.checked = mainSet.has(t);
+      return el('label', {class: 'set-chk'}, b, ' ' + t);
+    });
+
     const msg = el('p', {class: 'set-msg', role: 'status'});
     const collect = () => {
+      // keep anything this panel does not edit (for example a start date from compound-settings.json)
       const out = {};
+      ['start'].forEach(k => { if (s[k] != null) out[k] = s[k]; });
       if (who.value.trim()) out.name = who.value.trim();
       if (+hrMax.value) out.hrMax = +hrMax.value;
       if (+hrRest.value) out.hrRest = +hrRest.value;
@@ -84,6 +95,7 @@
       if (e.length) out.classEdges = e.sort((a, b) => a - b);
       out.blocks = Array.from(blockRows.children).map(r => r._get()).filter(b => b.from);
       out.shoes = Object.fromEntries(Array.from(shoeRows.children).map(r => r._get()));
+      out.main = mainBoxes.map(l => l.querySelector('input')).filter(b => b.checked).map(b => b.value);
       return out;
     };
     const check = o => {
@@ -125,6 +137,9 @@
           el('div', {class: 'set-grid'},
             field('Time zone', tz, 'Session times are read in this zone.'),
             field('Distance classes', edges, 'Edges in km. Runs are ranked against their class.'))),
+        el('fieldset', {}, el('legend', {}, 'Main activities'),
+          el('p', {class: 'set-h'}, 'Runs and swims are always main. Tick any other activity to give it its own button, its own section with weekly totals, and a place in Recent sessions.'),
+          types.length ? el('div', {class: 'set-chks'}, mainBoxes) : el('p', {class: 'set-h'}, 'Other activities appear here once they are imported.')),
         el('fieldset', {}, el('legend', {}, 'Training blocks'),
           el('p', {class: 'set-h'}, 'The latest block is the one the page compares against. Injured blocks are shaded on the peak charts. Leave the end empty and a block runs until the next one starts.'),
           blockRows,

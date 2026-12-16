@@ -80,7 +80,9 @@
       hrRest: +s.hrRest > 0 ? +s.hrRest : 60,
       name: s.name || '',
       timeZone: s.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone,
-      start, asof, cut, blocks, shoeColors
+      start, asof, cut, blocks, shoeColors,
+      // activities you have promoted next to runs and swims (Settings, Main activities)
+      main: (Array.isArray(s.main) ? s.main : []).map(String).filter(Boolean)
     };
   }
 

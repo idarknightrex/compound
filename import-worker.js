@@ -68,6 +68,8 @@ function prettyType(type){
   const t = String(type || '').replace(/_/g, ' ').replace(/^(Outdoor|Indoor|Pool|Open Water) /, '').trim();
   if (/^workout$/i.test(t) || /^other$/i.test(t)) return 'Session';
   if (/strength/i.test(t)) return 'Strength';
+  const same = {walk: 'Walking', hike: 'Hiking', ride: 'Cycling', biking: 'Cycling', bike: 'Cycling', row: 'Rowing'}[t.toLowerCase()];
+  if (same) return same;
   return t ? t[0].toUpperCase() + t.slice(1) : 'Session';
 }
 
@@ -239,7 +241,8 @@ function fromWorkoutCSV(name, text){
   if (kind === 'swim'){ const {swim, strokes, swimPeak} = swimFromCSV(rows, meta); swim.strokes = strokes; if (swimPeak) swim.swimPeak = swimPeak; return {records: [swim]}; }
   // other sessions: minutes and average heart rate
   const g = perSecond(rows), hrs = []; for (let t = 0; t < g.N; t++) if (Number.isFinite(g.HR[t])) hrs.push(g.HR[t]);
-  return {records: [{date, start, t, kind, type, src: 'csv', minutes: r1(g.dur / 60), avg_hr_bpm: r0(mean(hrs))}]};
+  return {records: [{date, start, t, kind, type, src: 'csv', minutes: r1(g.dur / 60), avg_hr_bpm: r0(mean(hrs)),
+    distance_km: g.dist > 0 ? Math.round(g.dist / 10) / 100 : ''}]};
 }
 
 /* Minimal FIT decoder: reads record (20), session (18), lap (19) and length (101) messages.
@@ -445,7 +448,7 @@ function fromHealthJSON(obj){
     else if (kind === 'swim') records.push(Object.assign(base, {
       distance_m: r0((w.distanceKm || 0) * 1000), avg_swolf: '', lane: '', duration_min: r1((w.durationSec || 0) / 60),
       breast_len: '', free_len: '', clear_pct: '', lane_seq: ''}));
-    else records.push(base);
+    else records.push(Object.assign(base, {distance_km: w.distanceKm > 0 ? Math.round(w.distanceKm * 100) / 100 : ''}));
   });
   ((obj.sleep && obj.sleep.sessions) || []).forEach(s => {
     const n = nightFromSession(s, Y(s.end), s.source || '', fileTZ); if (n) nights.push(n);
@@ -490,7 +493,7 @@ function fromHealthMD(text){
     } else if (kind === 'swim'){
       records.push(Object.assign(base, {distance_m: r0(Number.isFinite(m) ? m : km * 1000), avg_swolf: '', lane: '', duration_min: r1(secs / 60),
         breast_len: '', free_len: '', clear_pct: '', lane_seq: ''}));
-    } else records.push(base);
+    } else records.push(Object.assign(base, {distance_km: Number.isFinite(km) ? km : Number.isFinite(m) ? Math.round(m / 10) / 100 : ''}));
   });
   return {records, nights};
 }

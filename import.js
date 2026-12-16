@@ -3,6 +3,7 @@
 (function(){
   'use strict';
   const FOLDER_KEY = 'compound-folder-v1';
+  const READER = 2, READER_KEY = 'compound-reader';   // 2: distance kept for walks, hikes and other activities
   const WANT = /\.(csv|json|md|zip|gpx|tcx|fit|gz)$/i;
   const el = (tag, attrs, ...kids) => {
     const n = document.createElement(tag);
@@ -27,11 +28,15 @@
   async function run(list, folderName, ui){
     const files = list.filter(x => WANT.test(x.file.name) && !/^\._|^\./.test(x.file.name))
       .map(x => ({name: x.file.name, size: x.file.size, file: x.file, key: x.file.name + '|' + x.file.size}));
-    const seen = new Set(await CompoundStore.keys());
+    /* when a new version reads more from the same files, read them all once more */
+    let reader = 0; try { reader = +localStorage.getItem(READER_KEY) || 0; } catch (e) {}
+    const again = reader < READER;
+    const seen = again ? new Set() : new Set(await CompoundStore.keys());
     const fresh = files.filter(f => !seen.has(f.key));
     setFolder({name: folderName || (getFolder() || {}).name || '', at: new Date().toISOString()});
     if (!fresh.length){ ui.status('No new files ' + (folderName ? 'in ' + folderName : 'there') + '. ' + files.length + ' already imported.'); return; }
-    ui.status('Reading ' + fresh.length + ' new file' + (fresh.length === 1 ? '' : 's') + '…');
+    ui.status(again && seen.size === 0 && reader ? 'This version reads more from your files (distance for walks, hikes and other activities), so all ' + fresh.length + ' are read once more…'
+      : 'Reading ' + fresh.length + ' new file' + (fresh.length === 1 ? '' : 's') + '…');
     const w = new Worker('import-worker.js');
     const result = await new Promise((res, rej) => {
       w.onmessage = ev => {
@@ -43,6 +48,7 @@
       w.postMessage({timeZone: tz, files: fresh.map(f => ({name: f.name, file: f.file, key: f.key}))});
     }).finally(() => w.terminate());
     await CompoundStore.add(result.records, result.nights, result.done);
+    try { localStorage.setItem(READER_KEY, String(READER)); } catch (e) {}
     if (result.settings) CompoundSettings.write(result.settings);
     if (result.notes) { try { localStorage.setItem('compound-notes-v1', JSON.stringify(result.notes)); } catch (e) {} }
     // ask the browser to keep this site's storage rather than clear it when space runs low or after a quiet week

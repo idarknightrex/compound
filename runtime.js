@@ -71,7 +71,8 @@
     const btn = document.getElementById('open-settings');
     if (btn) btn.addEventListener('click', () => {
       const shoes = Array.from(new Set((loaded.tables.runs || []).map(r => r.shoe).filter(Boolean)));
-      CompoundSettings.open(loaded.settings, shoes);
+      const types = Array.from(new Set((loaded.tables.other || []).map(r => r.type).filter(Boolean))).sort();
+      CompoundSettings.open(loaded.settings, shoes, types);
     });
     const imp = document.getElementById('open-import');
     if (imp) imp.addEventListener('click', () => CompoundImport.open());

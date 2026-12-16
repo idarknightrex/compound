@@ -37,7 +37,7 @@ Early. The views run in the browser on the synthetic sample data. Importing your
 
 ## Inputs
 
-Use **Import** and pick (or drop) the folder your exports land in. Only files not seen before are read, so importing again after new workouts is quick.
+Use **Import** and pick (or drop) the folder your exports land in. On an iPhone or iPad, use **Choose files** and select the files instead. Only files not seen before are read, so importing again after new workouts is quick.
 
 Read today:
 - **Health Export Kit** JSON or Markdown exports (recommended; turn verbose on): workouts, second-by-second runs and sleep
@@ -46,6 +46,8 @@ Read today:
 - **Garmin Connect**: Export Original (a zip with a `.fit` file), GPX or TCX
 - zip files containing any of the above
 - your own `compound-notes.csv` and `compound-settings.json`
+
+Runs and swims are the main activities. In **Settings → Main activities** you can tick any other activity found in your data (walking, hiking, cycling, rowing…) to give it its own button, a section with weekly totals and a place in Recent sessions.
 
 The same session found in several files (or recorded by two apps) is counted once. Planned next: Apple Health's own export (export.zip), AutoSleep's CSV, and a lowest-data mode (time, elevation and temperature, no heart rate) so the app is still useful without a watch.
 

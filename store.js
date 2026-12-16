@@ -101,6 +101,9 @@
   }
   const pick = (note, v) => note !== '' && note != null ? note : v;
 
+  /* one name per activity, whichever app it came from */
+  const sameName = t => ({Walk: 'Walking', Hike: 'Hiking', Ride: 'Cycling', Biking: 'Cycling', Bike: 'Cycling', Row: 'Rowing'})[t] || t;
+
   function tables(records, nights, notes){
     const A = noteFinder(notes);
     const recs = dedupe(records);
@@ -117,7 +120,7 @@
         (r.strokes || []).forEach(s => strokes.push(s));
         if (r.swimPeak) swimPeaks.push(Object.assign({}, r.swimPeak, {lane: a.lane || ''}));
       } else {
-        other.push({date: r.date, kind: r.kind === 'walk' ? 'walk' : 'mob', minutes: r.minutes, type: r.type, avg_hr_bpm: r.avg_hr_bpm});
+        other.push({date: r.date, kind: r.kind === 'walk' ? 'walk' : 'mob', minutes: r.minutes, type: sameName(r.type), avg_hr_bpm: r.avg_hr_bpm, distance_km: r.distance_km});
       }
     });
     const N = pickNights(nights);
