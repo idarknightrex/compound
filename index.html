@@ -37,9 +37,9 @@
 
 <div class='acc'><button type='button' data-acc='open'>Expand all</button><button type='button' data-acc='close'>Collapse all</button></div>
 <div class='strip'>
-<div class='tile'><div class='lab'>Last run, average power</div><div class='big'><span data-draw='a1' data-source='summary' data-field='lastPower' data-row='0'>—</span> <span class='unit'>W</span></div><div class='sub' data-draw='a1s' data-source='summary'>—</div></div>
-<div class='tile'><div class='lab'>Load, rolling 7 days vs 28-day weekly average</div><div class='big'><span data-draw='a2' data-source='summary' data-field='ratio' data-row='0'>—</span> <span class='unit'>×</span></div><div class='sub' data-draw='a2s' data-source='summary'>—</div></div>
-<div class='tile'><div class='lab'>Last 1000 m swim, average SWOLF</div><div class='big'><span data-draw='a3' data-source='summary' data-field='swolfLatest' data-row='0'>—</span></div><div class='sub' data-draw='a3s' data-source='summary'>—</div></div>
+<div class='tile' data-sport-only='run'><div class='lab'>Last run, average power</div><div class='big'><span data-draw='a1' data-source='summary' data-field='lastPower' data-row='0'>—</span> <span class='unit'>W</span></div><div class='sub' data-draw='a1s' data-source='summary'>—</div></div>
+<div class='tile' data-sport-only='run'><div class='lab'>Load, rolling 7 days vs 28-day weekly average</div><div class='big'><span data-draw='a2' data-source='summary' data-field='ratio' data-row='0'>—</span> <span class='unit'>×</span></div><div class='sub' data-draw='a2s' data-source='summary'>—</div></div>
+<div class='tile' data-sport-only='swim'><div class='lab'>Last 1000 m swim, average SWOLF</div><div class='big'><span data-draw='a3' data-source='summary' data-field='swolfLatest' data-row='0'>—</span></div><div class='sub' data-draw='a3s' data-source='summary'>—</div></div>
 </div>
 
 <details class='sec' id='sec-sessions' open><summary><h2 id='sessions'>Recent sessions</h2></summary>
@@ -68,7 +68,6 @@
 
 </details>
 <details class='sec' id='sec-peaks' open><summary><h2 id='peaks'>Peaks over time</h2></summary>
-<p class='lede' data-draw='peaktxt' data-source='peakStats'>—</p>
 <p class='note'>Each filled dot is one session's best effort: the best minute of power and pace for runs, and the best SWOLF and fastest length for swims. Hollow navy dots are the other end, the valley: a run's weakest running minute (after the first minute, and only minutes moving at 1.8 m/s or faster, so walk breaks and stops are not counted), and a swim's worst SWOLF and slowest length. The dashed lines are the average peak and the average valley, and higher is better on every panel. The panels under the next heading show the gap between the two. Only runs with second-by-second data appear, since a run with a reading every few minutes has no real best minute. Swim lap times are rounded to whole seconds in most exports. Fastest lengths are mostly freestyle, so they move with how much freestyle was swum. Faded dots are shared-lane swims. Shaded bands are blocks marked as injured in Settings.</p>
 <div class='strip' data-draw='peaktiles' data-source='peakStats'>—</div>
 <div class='pgrid'>
@@ -92,7 +91,7 @@
 </div>
 
 </details>
-<details class='sec' id='sec-weekly-km' open><summary><h2 id='weekly-km'>Weekly run km</h2></summary>
+<details class='sec' id='sec-weekly-km' data-sport-only='run' open><summary><h2 id='weekly-km'>Weekly run km</h2></summary>
 <p class='note'>Calendar weeks, Monday to Sunday. The last bar is the week so far. A blank week means no run files in the master, not a rest week.</p>
 <div class='chart' data-draw='weekly' data-source='weekly summary'>—</div>
 
@@ -102,7 +101,7 @@
 <div class='chart' data-draw='eff' data-source='weekly'>—</div>
 
 </details>
-<details class='sec' id='sec-power-weather' open><summary><h2 id='power-weather'>Power and weather</h2></summary>
+<details class='sec' id='sec-power-weather' data-sport-only='run' open><summary><h2 id='power-weather'>Power and weather</h2></summary>
 <p class='lede' data-draw='pwtxt' data-source='tempStats'>—</p>
 <p class='note'>Each marker is a run, filled with its shoe colour. Only runs with a logged temperature are plotted.</p>
 <p class='note'>Average power by run temperature</p>
@@ -111,7 +110,7 @@
 <div class='chart' data-draw='ew' data-source='powerTemp tempStats'>—</div>
 
 </details>
-<details class='sec' id='sec-five-km' open><summary><h2 id='five-km'>5 km-class runs, pace over time</h2></summary>
+<details class='sec' id='sec-five-km' data-sport-only='run' open><summary><h2 id='five-km'>5 km-class runs, pace over time</h2></summary>
 <p class='note'>Runs of 4.9 to 5.6 km. Faster is higher. Dashed lines are medians before the current block and within it. Conditions and shoes differ, so this is context, not a target.</p>
 <div class='chart' data-draw='five' data-source='five summary'>—</div>
 
