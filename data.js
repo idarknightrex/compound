@@ -1,0 +1,73 @@
+/* Compound data adapter: where the tables come from.
+   The views only ever ask for tables by name (runs, swims, sleep, nights, peaks,
+   strokes, swimPeaks, other). Columns are listed in docs/schemas.md.
+   Today the source is the synthetic set in sample-data/. Imported data replaces it
+   once the importers land. */
+(function(){
+  'use strict';
+  const TABLES = {
+    runs: 'runs.csv', swims: 'swims.csv', sleep: 'sleep.csv', nights: 'nights.csv',
+    peaks: 'peaks.csv', strokes: 'strokes.csv', swimPeaks: 'swimpeaks.csv', other: 'other.csv'
+  };
+  const SHOE_PALETTE = ['#8b5cf6', '#10b981', '#ec4899', '#84cc16', '#f59e0b', '#06b6d4', '#ef4444', '#64748b'];
+  const DAY = 864e5;
+  const iso = t => new Date(t).toISOString().slice(0, 10);
+  const shift = (d, n) => iso(Date.parse(d + 'T00:00:00Z') + n * DAY);
+
+  async function fetchText(url){
+    const r = await fetch(url, {cache: 'no-cache'});
+    if (!r.ok) throw new Error(url + ': ' + r.status);
+    return r.text();
+  }
+
+  async function loadSample(base){
+    const tables = {};
+    await Promise.all(Object.entries(TABLES).map(async ([name, file]) => {
+      try { tables[name] = d3.csvParse(await fetchText(base + file)); }
+      catch (e) { tables[name] = []; }
+    }));
+    let settings = {};
+    try { settings = JSON.parse(await fetchText(base + 'settings.json')); } catch (e) {}
+    return {tables, settings, label: 'Showing the synthetic sample data. None of it is a real person’s.'};
+  }
+
+  /* Turn saved settings plus the data into the constants the views use. */
+  function config(t, s){
+    s = s || {};
+    const dates = k => (t[k] || []).map(r => r.date).filter(Boolean).sort();
+    const all = dates('runs').concat(dates('swims')).sort();
+    const asof = all.length ? all[all.length - 1] : iso(Date.now());
+    const start = s.start || dates('runs')[0] || all[0] || asof;
+
+    const blocks = (Array.isArray(s.blocks) ? s.blocks : [])
+      .filter(b => b && /^\d{4}-\d\d-\d\d$/.test(b.from))
+      .map(b => Object.assign({}, b))
+      .sort((a, b) => a.from < b.from ? -1 : 1);
+    blocks.forEach((b, i) => {
+      b.id = 'blk' + i;
+      b.name = b.name || (b.type ? b.type[0].toUpperCase() + b.type.slice(1) : 'Block ' + (i + 1));
+      if (!b.to && blocks[i + 1]) b.to = shift(blocks[i + 1].from, -1);
+    });
+    const current = blocks.filter(b => b.from <= asof).pop();
+    const cut = current ? current.from : shift(asof, -55);   // no blocks: the last 8 weeks
+
+    const shoeColors = Object.assign({}, s.shoes || {});
+    let n = Object.keys(shoeColors).length;
+    (t.runs || []).forEach(r => {
+      if (r.shoe && !shoeColors[r.shoe]) shoeColors[r.shoe] = SHOE_PALETTE[n++ % SHOE_PALETTE.length];
+    });
+
+    return {
+      hrMax: +s.hrMax > 0 ? +s.hrMax : 185,
+      hrRest: +s.hrRest > 0 ? +s.hrRest : 60,
+      timeZone: s.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone,
+      start, asof, cut, blocks, shoeColors
+    };
+  }
+
+  window.CompoundData = {
+    tables: TABLES,
+    config,
+    async load(){ return loadSample('sample-data/'); }
+  };
+})();

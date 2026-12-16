@@ -15,12 +15,16 @@ A descriptive, not prescriptive, local-first web app (PWA) for people who train 
 
 ## Status
 
-Early. This repo currently holds the design notes, the data schemas, notes on importing real exports, and a synthetic sample data set. The PWA code follows once it has been pulled out of its prototype.
+Early. The views run in the browser on the synthetic sample data. Importing your own files, the settings panel and the installable app are being added now.
 
 ## What is here
 
 | Path | What it holds |
 |---|---|
+| `index.html`, `app.css`, `app.js` | The page, its styling, and the views and calculations |
+| `data.js` | Where the tables come from (today: `sample-data/`) |
+| `runtime.js` | The small layer the views draw through |
+| `vendor/` | d3, bundled so the app works offline, with its licence |
 | `docs/design.md` | The decisions behind the views: stance, load and recovery, ranks, colour, data-quality rules |
 | `docs/schemas.md` | The tables the views read, column by column |
 | `docs/ingest-notes.md` | What real export folders look like and what trips importers up, including Safari limits |
@@ -31,6 +35,16 @@ Early. This repo currently holds the design notes, the data schemas, notes on im
 ## Inputs
 
 Planned, in this order: Apple Health export, CSV, FIT, GPX. A lowest-data mode (time, elevation and temperature, no heart rate) is intended so the app is still useful without a watch.
+
+## Running it locally (for development)
+
+The page must be served, not opened as a file:
+
+```
+python3 -m http.server 8000
+```
+
+then open `http://localhost:8000` in Safari or any other browser.
 
 ## Privacy
 
@@ -44,7 +58,7 @@ Local-first. There is no backend and no account. Imported files are read in the 
 
 ## Credits
 
-- Charts are drawn with [d3](https://d3js.org) (ISC licence); its copyright notice ships with the file when it is bundled.
+- Charts are drawn with [d3](https://d3js.org) 7.9.0 (ISC licence), bundled in `vendor/` with its licence.
 - The images in `images/` were made with an AI image tool. The people in them are not real.
 - Apple, HealthKit, Garmin, Suunto and other names are trademarks of their owners. This project is not affiliated with or endorsed by them.
 

@@ -1,0 +1,10 @@
+{
+  "hrMax": 182,
+  "hrRest": 52,
+  "blocks": [
+    {"name": "Base", "type": "building", "from": "2025-03-03"},
+    {"name": "Niggle", "type": "injured", "from": "2025-05-05", "to": "2025-05-18"},
+    {"name": "Build", "type": "building", "from": "2025-05-19"}
+  ],
+  "shoes": {"Road trainer A": "#8b5cf6", "Road trainer B": "#10b981", "Trail shoe": "#84cc16"}
+}

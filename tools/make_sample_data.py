@@ -68,8 +68,9 @@ for i in range(a.days):
                       round(24 + rnd.gauss(0, 1.2), 1), bs, fr, clear, seq])
         swimpeaks.append([ds, 1000, round(swolf - rnd.uniform(8, 14)), round(swolf + rnd.uniform(5, 10)),
                           round(rnd.uniform(24, 30), 1), round(rnd.uniform(38, 44), 1), lane])
-        strokes.append([ds, "breast", bs, round(swolf + 1, 1), round(rnd.uniform(37, 40), 1), round(rnd.uniform(14, 15.5), 1), "yes"])
-        if fr:
+        if rnd.random() < .35:
+          strokes.append([ds, "breast", bs, round(swolf + 1, 1), round(rnd.uniform(37, 40), 1), round(rnd.uniform(14, 15.5), 1), "yes"])
+          if fr:
             strokes.append([ds, "free", fr, round(swolf - 8, 1), round(rnd.uniform(29, 32), 1), round(rnd.uniform(12.5, 14.5), 1), "yes"])
     # a mobility or walking session now and then
     if rnd.random() < .22:

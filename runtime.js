@@ -1,0 +1,65 @@
+/* Compound runtime.
+   The views were first written for a dashboard host that provided a small `dash` object:
+     dash.calc(id, {inputs, fn})  a derived table, computed from other tables
+     dash.data(id)                -> {status, data} for a raw or derived table
+     dash.draw(id, fn)            render fn(el) into every [data-draw=id] element
+     dash.colors                  series colours
+   This file provides the same four things in a plain page, so the views run unchanged. */
+(function(){
+  'use strict';
+  let tables = {}, calcs = {}, cache = {};
+  const draws = [];
+
+  function runDraw(id, fn){
+    document.querySelectorAll('[data-draw="' + id + '"]').forEach(el => {
+      try { fn(el); } catch (e) { console.error('draw', id, e); el.textContent = '—'; }
+    });
+  }
+
+  const dash = {
+    colors: ['#2f74d0', '#17a05d', '#d97706', '#8b5cf6', '#db2777', '#0891b2'],
+    calc(id, def){ calcs[id] = def; delete cache[id]; },
+    data(id){
+      if (cache[id]) return cache[id];
+      if (Object.prototype.hasOwnProperty.call(tables, id)) return (cache[id] = {status: 'ok', data: tables[id]});
+      const def = calcs[id];
+      if (!def) return {status: 'ok', data: []};
+      cache[id] = {status: 'loading', data: null};           // guards against a cycle
+      try {
+        const ins = (def.inputs || []).map(i => {
+          const g = dash.data(i);
+          if (g.status !== 'ok') throw new Error('input ' + i + ' is ' + g.status);
+          return g.data;
+        });
+        cache[id] = {status: 'ok', data: def.fn(...ins)};
+      } catch (e) {
+        console.error('calc', id, e);
+        cache[id] = {status: 'error', data: null, error: String(e)};
+      }
+      return cache[id];
+    },
+    draw(id, fn){ draws.push([id, fn]); runDraw(id, fn); }
+  };
+
+  function redrawAll(){ draws.forEach(([id, fn]) => runDraw(id, fn)); }
+  let t = null, lastW = window.innerWidth;
+  window.addEventListener('resize', () => {
+    if (Math.abs(window.innerWidth - lastW) < 40) return;  // ignore small jitters
+    clearTimeout(t); t = setTimeout(() => { lastW = window.innerWidth; redrawAll(); }, 250);
+  });
+
+  window.dash = dash;
+  window.Compound = window.Compound || {};
+  Compound.setTables = function(next){ tables = next || {}; cache = {}; };
+  Compound.redraw = redrawAll;
+  Compound.boot = async function(){
+    let loaded;
+    try { loaded = await CompoundData.load(); }
+    catch (e) { console.error(e); document.querySelector('.rt').insertAdjacentHTML('afterbegin', '<p class="note">Could not load data: ' + String(e).replace(/</g, '&lt;') + '</p>'); return; }
+    window.CFG = CompoundData.config(loaded.tables, loaded.settings);
+    Compound.setTables(loaded.tables);
+    const note = document.getElementById('src-note');
+    if (note) note.textContent = loaded.label || '';
+    window.startApp();
+  };
+})();

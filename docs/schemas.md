@@ -38,3 +38,21 @@ One row per stroke per swim: number of lengths, average SWOLF, seconds per lengt
 `date, kind, minutes, type`
 
 `kind` is `mob` (yoga, rolling, mobility) or `walk`; `type` is the label (Yoga, Rolling, Walk). A heart-rate column is a planned addition, since load is heart-rate weighted and a fixed value is assumed for these sessions today.
+
+## settings.json — personal constants
+Kept beside the data, never in code. Every field is optional.
+
+```
+{
+  "hrMax": 182, "hrRest": 52,
+  "timeZone": "America/Toronto",
+  "start": "2025-03-03",
+  "blocks": [ {"name": "Base", "type": "building", "from": "2025-03-03"},
+              {"name": "Niggle", "type": "injured", "from": "2025-05-05", "to": "2025-05-18"} ],
+  "shoes": {"Road trainer A": "#8b5cf6"}
+}
+```
+
+- `hrMax`, `hrRest`: used for heart-rate-weighted load. Defaults 185 and 60.
+- `blocks`: `type` is one of `recovery`, `building`, `maintaining`, `injured`. A block without `to` runs until the next one starts. The latest block is the "current block" the page compares against; injured blocks are shaded on the peak charts. With no blocks, the current block is the last 8 weeks.
+- `shoes`: colours by shoe name. Shoes without one get a colour automatically.

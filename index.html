@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Compound</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+
+<div class='rt'>
+<p class='sup'>Yet another fitness app</p>
+<h1>Compound</h1>
+<div class='topbar'><span class='src' id='src-note'></span></div>
+<p class='lede' data-draw='lede' data-source='summary'>—</p>
+<div class='winbar' data-draw='winbar' data-source='summary'>—</div>
+<div class='sportbar' data-draw='sportbar' data-source='summary'>—</div>
+
+<div class='acc'><button type='button' data-acc='open'>Expand all</button><button type='button' data-acc='close'>Collapse all</button></div>
+<div class='strip'>
+<div class='tile'><div class='lab'>Last run, average power</div><div class='big'><span data-draw='a1' data-source='summary' data-field='lastPower' data-row='0'>—</span> <span class='unit'>W</span></div><div class='sub' data-draw='a1s' data-source='summary'>—</div></div>
+<div class='tile'><div class='lab'>Load, rolling 7 days vs 28-day weekly average</div><div class='big'><span data-draw='a2' data-source='summary' data-field='ratio' data-row='0'>—</span> <span class='unit'>×</span></div><div class='sub' data-draw='a2s' data-source='summary'>—</div></div>
+<div class='tile'><div class='lab'>Last 1000 m swim, average SWOLF</div><div class='big'><span data-draw='a3' data-source='summary' data-field='swolfLatest' data-row='0'>—</span></div><div class='sub' data-draw='a3s' data-source='summary'>—</div></div>
+</div>
+
+<details class='sec' id='sec-sessions' open><summary><h2 id='sessions'>Recent sessions</h2></summary>
+<p class='note'>Left band is the shoe, top edge is the temperature (blue cold, amber warm). Swim bands show lane density from the first length (top) to the last (bottom): red is a clear lane, blue is shared, deep blue is busy, and grey means the lane was not recorded. The right edge ranks the session: colour runs from deep navy (bottom of its class) through blue to bright green (top), and grey means no rank. A yellow edge on a chip marks a peak: the top fifth of its class, or for Best min the top fifth of every run with second-by-second data. Tap a card for the numbers.</p>
+<div class='sessions' data-draw='sessions' data-source='recent tapestry swimRank peakRank'>—</div>
+
+</details>
+<details class='sec' id='sec-insights' open><summary><h2 id='insights'>What stands out</h2></summary>
+<div class='hexes' data-draw='insights' data-source='summary'>—</div>
+
+</details>
+<details class='sec' id='sec-readiness' open><summary><h2 id='readiness'>Readiness signals</h2></summary>
+<p class='note'>Every night in the log: sleep heart rate, its floor and HRV. Each is against the average of the nights logged. There is no combined score, so this shows direction only. Sleep stages are left out because sleep apps and watches disagree on them; only the heart-based markers are used.</p>
+<div class='hexes' data-draw='ready' data-source='sleepStats summary'>—</div>
+
+</details>
+<details class='sec' id='sec-tapestry' open><summary><h2 id='tapestry'>Training mosaic</h2></summary>
+<p class='note'>Every day as one flowing calendar, weeks wrapping like lines of text. Big stones are runs, swims and other sessions sit beside them, and rest days are warm cells. Tap a day for its summary, then Details for the full read. The Sport and Also show buttons at the top of the page choose what is drawn here and in every section below; load and recovery stay beside whichever activity you open. The window buttons set how many weeks show.</p>
+<div class='chart' data-draw='tapestry' data-source='tapestry swims other nights'>—</div>
+
+</details>
+<details class='sec' id='sec-leadin' data-sport-only='run' open><summary><h2 id='leadin'>What came before each run</h2></summary>
+<p class='lede' data-draw='leadtxt' data-source='leadStats'>—</p>
+<p class='note'>Run power in the current block, which is the one number swims and sleep can show up in. Slate columns are swim days. A navy ring marks a run the day after a swim. Marker size is run distance and fill is the shoe. Distance, shoe, surface and the block's own drift are not controlled for, so read this as a pattern to watch, not a result. A yellow edge on a marker flags a peak: cadence, power, pace or watts per bpm in the top fifth of its distance class, or a best minute in the top fifth of every run with second-by-second data.</p>
+<div class='chart' data-draw='lead' data-source='lead swimsTyped tapestry peakRank'>—</div>
+
+</details>
+<details class='sec' id='sec-peaks' open><summary><h2 id='peaks'>Peaks over time</h2></summary>
+<p class='lede' data-draw='peaktxt' data-source='peakStats'>—</p>
+<p class='note'>Each filled dot is one session's best effort: the best minute of power and pace for runs, and the best SWOLF and fastest length for swims. Hollow navy dots are the other end, the valley: a run's weakest running minute (after the first minute, and only minutes moving at 1.8 m/s or faster, so walk breaks and stops are not counted), and a swim's worst SWOLF and slowest length. The dashed lines are the average peak and the average valley, and higher is better on every panel. The panels under the next heading show the gap between the two. Only runs with second-by-second data appear, since a run with a reading every few minutes has no real best minute. Swim lap times are rounded to whole seconds in most exports. Fastest lengths are mostly freestyle, so they move with how much freestyle was swum. Faded dots are shared-lane swims. Shaded bands are blocks marked as injured in Settings.</p>
+<div class='strip' data-draw='peaktiles' data-source='peakStats'>—</div>
+<div class='pgrid'>
+<div data-sport-only='run'><p class='note'>Run: best and weakest minute of power</p><div class='chart' data-draw='pkpow' data-source='peakRuns'>—</div></div>
+<div data-sport-only='run'><p class='note'>Run: best and slowest minute of pace</p><div class='chart' data-draw='pkpace' data-source='peakRuns'>—</div></div>
+<div data-sport-only='swim'><p class='note'>Swim: best SWOLF in a swim</p><div class='chart' data-draw='pkswolf' data-source='swimPeakRows'>—</div></div>
+<div data-sport-only='swim'><p class='note'>Swim: fastest length in a swim</p><div class='chart' data-draw='pklap' data-source='swimPeakRows'>—</div></div>
+</div>
+
+</details>
+<details class='sec' id='sec-gap' open><summary><h2 id='gap'>Peak to valley gap</h2></summary>
+<p class='note'>Each dot is the distance between a session's best and its weakest: watts for run power, seconds per km for run pace, SWOLF points and seconds per length for swims. A wider gap means a more uneven session, whether from pacing, terrain or fatigue. Neither direction is better on its own, so read it against how the session was meant to go. Same sessions and same shaded block as above.</p>
+<div class='strip' data-draw='gaptiles' data-source='peakStats'>—</div>
+<div class='pgrid'>
+<div data-sport-only='run'><p class='note'>Run: power gap, best minute minus weakest</p><div class='chart' data-draw='gpow' data-source='peakRuns'>—</div></div>
+<div data-sport-only='run'><p class='note'>Run: pace gap, seconds per km</p><div class='chart' data-draw='gpace' data-source='peakRuns'>—</div></div>
+<div data-sport-only='swim'><p class='note'>Swim: SWOLF spread, worst minus best</p><div class='chart' data-draw='gswolf' data-source='swimPeakRows'>—</div></div>
+<div data-sport-only='swim'><p class='note'>Swim: length-time spread, seconds</p><div class='chart' data-draw='glap' data-source='swimPeakRows'>—</div></div>
+<div data-sport-only='swim'><p class='note'>Swim: context for the spread. A narrow band around a slow average is a steady swim; a wide band is mixed or sprints. Overall SWOLF:</p><div class='chart' data-draw='ctxswolf' data-source='swimPeakRows'>—</div></div>
+<div data-sport-only='swim'><p class='note'>Swim: overall length time with its fastest-to-slowest range</p><div class='chart' data-draw='ctxlap' data-source='swimPeakRows'>—</div></div>
+</div>
+
+</details>
+<details class='sec' id='sec-weekly-km' open><summary><h2 id='weekly-km'>Weekly run km</h2></summary>
+<p class='note'>Calendar weeks, Monday to Sunday. The last bar is the week so far. A blank week means no run files in the master, not a rest week.</p>
+<div class='chart' data-draw='weekly' data-source='weekly summary'>—</div>
+
+</details>
+<details class='sec' id='sec-efficiency' data-sport-only='run' open><summary><h2 id='efficiency'>Run efficiency, watts per heartbeat</h2></summary>
+<p class='note'>Weekly distance-weighted average power divided by average HR. Higher is better.</p>
+<div class='chart' data-draw='eff' data-source='weekly'>—</div>
+
+</details>
+<details class='sec' id='sec-power-weather' open><summary><h2 id='power-weather'>Power and weather</h2></summary>
+<p class='lede' data-draw='pwtxt' data-source='tempStats'>—</p>
+<p class='note'>Each marker is a run, filled with its shoe colour. Only runs with a logged temperature are plotted.</p>
+<p class='note'>Average power by run temperature</p>
+<div class='chart' data-draw='pw' data-source='powerTemp tempStats'>—</div>
+<p class='note'>Watts per bpm by run temperature (HR is the corrected value)</p>
+<div class='chart' data-draw='ew' data-source='powerTemp tempStats'>—</div>
+
+</details>
+<details class='sec' id='sec-five-km' open><summary><h2 id='five-km'>5 km-class runs, pace over time</h2></summary>
+<p class='note'>Runs of 4.9 to 5.6 km. Faster is higher. Dashed lines are medians before the current block and within it. Conditions and shoes differ, so this is context, not a target.</p>
+<div class='chart' data-draw='five' data-source='five summary'>—</div>
+
+</details>
+<details class='sec' id='sec-strokes' data-sport-only='swim' open><summary><h2 id='strokes'>Stroke by stroke</h2></summary>
+<p class='lede' data-draw='stroketxt' data-source='strokeText'>—</p>
+<p class='note'>Averages per length from the raw swim files, so only swims with a length file appear. Seconds per length is the pace cost and strokes per length is the glide, and SWOLF is the two added together. The number in brackets is how many lengths of that stroke were swum.</p>
+<p class='note'>Seconds per length</p>
+<div class='chart' data-draw='stime' data-source='strokeRows'>—</div>
+<p class='note'>Strokes per length</p>
+<div class='chart' data-draw='scount' data-source='strokeRows'>—</div>
+
+</details>
+<details class='sec' id='sec-swim' data-sport-only='swim' open><summary><h2 id='swim'>Swim SWOLF, 1000 m swims</h2></summary>
+<p class='note'>Lower is better, so better sits higher. Hollow rings are shared lanes (2 swimmers) or busy lanes (3 or more swimmers), where SWOLF comparisons across sessions do not hold.</p>
+<div class='key'><span><i class='f'></i>clear lane</span><span><i></i>shared (2 swimmers) or busy (3+)</span><span><i class='u'></i>lane not recorded</span></div>
+<div class='chart' data-draw='swim' data-source='swimsTyped summary'>—</div>
+
+</details>
+<details id='rules'><summary>Rules this page follows</summary>
+<ul>
+<li>Weeks run Monday to Sunday. A week in progress is labelled as such and is not compared as if it were finished.</li>
+<li>Rolling 7 days ends on the latest logged date. The 28-day figure is total km over 28 days divided by 4.</li>
+<li>Wrist heart rate can lock onto cadence, especially in the cold. Cold-start and cadence-locked stretches should be removed before a run's average HR is logged.</li>
+
+<li>Shared-lane swims are shown but not ranked against clear-lane swims.</li>
+<li>Short runs are effort and feel runs. The 5 km-class chart is context across the whole log, not a target.</li>
+<li>Best-minute power ignores seconds where the watch's power reads more than 1.5 times what the speed supports. That is about 0.1% of seconds, but it was enough to produce 750 W spikes at an easy pace.</li>
+<li>Best-minute figures and their ranks use only runs with second-by-second data. A run with one reading every few minutes would just give a few-minute average.</li>
+<li>A run's valley is its weakest running minute after the first minute, counting only minutes at 1.8 m/s or faster, so walk intervals, stops and the warm-up are left out. The gap is best minute minus weakest minute.</li>
+<li>Shoe colours are set in Settings. Runs with no shoe recorded are grey.</li>
+
+<li>All units are metric.</li>
+</ul></details>
+<p class='foot' data-draw='foot' data-source='summary'>—</p>
+
+</div>
+
+
+<script src="vendor/d3.min.js"></script>
+<script src="data.js"></script>
+<script src="runtime.js"></script>
+<script src="app.js"></script>
+<script>Compound.boot();</script>
+</body>
+</html>

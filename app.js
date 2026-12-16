@@ -1,0 +1,606 @@
+/* Compound: views and the calculations behind them.
+   startApp() runs once the tables and settings are loaded (see data.js and runtime.js). */
+
+(function(){
+ var KEY='rt-acc-v1';
+ function secs(){return Array.prototype.slice.call(document.querySelectorAll('details.sec'))}
+ function save(){try{var o={};secs().forEach(function(d){o[d.id]=d.open?1:0});localStorage.setItem(KEY,JSON.stringify(o))}catch(e){}}
+ function restore(){try{var o=JSON.parse(localStorage.getItem(KEY)||'null');if(!o)return;secs().forEach(function(d){if(o[d.id]===0)d.open=false})}catch(e){}}
+ document.addEventListener('click',function(ev){var b=ev.target.closest&&ev.target.closest('[data-acc]');if(!b)return;var open=b.getAttribute('data-acc')==='open';secs().forEach(function(d){d.open=open});save()});
+ document.addEventListener('toggle',function(ev){if(ev.target.classList&&ev.target.classList.contains('sec'))save()},true);
+ var t=null,done=false,mo=null;
+ function settle(){if(done)return;clearTimeout(t);t=setTimeout(function(){done=true;restore();if(mo)mo.disconnect()},900)}
+ var root=document.querySelector('.rt');
+ if(window.MutationObserver&&root){mo=new MutationObserver(settle);mo.observe(root,{childList:true,subtree:true})}
+ settle();
+ window.addEventListener('hashchange',function(){var h=location.hash.slice(1);if(!h)return;var e=document.getElementById(h);var d=e&&e.closest&&e.closest('details.sec');if(d&&!d.open)d.open=true});
+})();
+
+window.startApp=function(){
+
+dash.calc('swimsTyped',{title:'Swims, typed',description:'Swim master with numbers converted.',inputs:['swims'],fn:(swims)=>swims.map(r=>({date:r.date,dist:+r.distance_m,swolf:r.avg_swolf===''||r.avg_swolf==null?null:+r.avg_swolf,hr:+r.avg_hr_bpm,lane:r.lane}))});
+dash.calc('weekly',{title:'Weekly run km and efficiency',description:'Run km, run count and watts per bpm by Monday-to-Sunday week .',inputs:['runs'],fn:(runs)=>{
+ const day=864e5,D=s=>Date.UTC(+s.slice(0,4),+s.slice(5,7)-1,+s.slice(8,10));
+ const mon=t=>t-((new Date(t).getUTCDay()+6)%7)*day;
+ const R=runs.map(r=>({t:D(r.date),km:+r.distance_km,hr:+r.avg_hr_bpm,p:+r.avg_power_w})).filter(r=>r.t>=D(CFG.start));
+ if(!R.length)return [];
+ const last=Math.max(...R.map(r=>r.t)),endW=mon(last),out=[];
+ for(let w=mon(D(CFG.start));w<=endW;w+=7*day){
+  const sel=R.filter(r=>r.t>=w&&r.t<w+7*day),km=sel.reduce((s,r)=>s+r.km,0);
+  const ok=sel.filter(r=>r.hr>0&&r.p>0),sp=ok.reduce((s,r)=>s+r.km*r.p,0),sh=ok.reduce((s,r)=>s+r.km*r.hr,0);
+  out.push({week:new Date(w).toISOString().slice(0,10),km:Math.round(km*10)/10,runs:sel.length,eff:sh>0?Math.round(sp/sh*100)/100:null,partial:w===endW&&(last-w)<6*day});
+ }
+ return out;}});
+dash.calc('five',{title:'5 km-class runs',description:'Runs between 4.9 and 5.6 km, with pace and power.',inputs:['runs'],fn:(runs)=>{
+ const D=s=>Date.UTC(+s.slice(0,4),+s.slice(5,7)-1,+s.slice(8,10));
+ const F=runs.map(r=>({date:r.date,t:D(r.date),km:+r.distance_km,pace:+r.pace_s_per_km,power:+r.avg_power_w,shoe:r.shoe})).filter(r=>r.km>=4.9&&r.km<=5.6&&r.pace>0);
+ const last=Math.max(...F.map(r=>r.t));
+ return F.sort((a,b)=>a.t-b.t).map(r=>({date:r.date,pace:r.pace,power:r.power,shoe:r.shoe,block:r.t>=D(CFG.cut),latest:r.t===last}));}});
+dash.calc('powerTemp',{title:'Runs with a temperature',description:'Runs with a logged temperature: power, watts per bpm, pace and shoe.',inputs:['runs'],fn:(runs)=>runs.filter(r=>r.temp_c!==''&&r.temp_c!=null&&+r.avg_power_w>0&&+r.avg_hr_bpm>0).map(r=>({date:r.date,temp:+r.temp_c,power:+r.avg_power_w,eff:Math.round(+r.avg_power_w/+r.avg_hr_bpm*100)/100,pace:+r.pace_s_per_km,km:+r.distance_km,shoe:r.shoe}))});
+dash.calc('tempStats',{title:'Temperature relationships',description:'Straight-line fits of power, watts per bpm and pace against run temperature.',inputs:['powerTemp'],fn:(p)=>{
+ const n=p.length;if(n<3)return [];
+ const fit=k=>{const mx=p.reduce((s,r)=>s+r.temp,0)/n,my=p.reduce((s,r)=>s+r[k],0)/n;let sxy=0,sxx=0,syy=0;p.forEach(r=>{sxy+=(r.temp-mx)*(r[k]-my);sxx+=(r.temp-mx)**2;syy+=(r[k]-my)**2});const b=sxy/sxx;return {r:sxy/Math.sqrt(sxx*syy),b:b,a:my-b*mx}};
+ const a=fit('power'),e=fit('eff'),c=fit('pace'),r2=x=>Math.round(x*100)/100;
+ return [{n:n,rPower:r2(a.r),slopePower:r2(a.b),interceptPower:r2(a.a),rEff:r2(e.r),slopeEff:Math.round(e.b*1000)/1000,interceptEff:r2(e.a),rPace:r2(c.r),slopePace:r2(c.b)}];}});
+dash.calc('tapestry',{title:'Tapestry runs',description:'Every run with percentile ranks of power, cadence, pace and watts per bpm, plus shoe and temperature, and hold: the watts-per-bpm change across the middle 80% of the run.',inputs:['runs','peaks'],fn:(runs,pk)=>{
+ const HM={};pk.forEach(q=>{if(q.low60_w!==''&&q.low60_w!=null&&+q.avg_power_w>0&&Number.isFinite(+q.low60_w))HM[q.date]=Math.round((+q.p60_w-+q.low60_w)/+q.avg_power_w*1000)/10});const hv=Object.values(HM);
+ const D=s=>Date.UTC(+s.slice(0,4),+s.slice(5,7)-1,+s.slice(8,10));
+ const R=runs.map(r=>({date:r.date,t:D(r.date),km:+r.distance_km,pace:+r.pace_s_per_km,power:+r.avg_power_w,hr:+r.avg_hr_bpm,cad:+r.cadence_spm,shoe:r.shoe||'',temp:r.temp_c===''||r.temp_c==null?null:+r.temp_c})).filter(r=>r.t>=D(CFG.start)&&r.pace>0&&r.power>0&&r.hr>0&&r.cad>0).sort((a,b)=>a.t-b.t);
+ const cl=k=>k<4.9?'under 5 km':k<5.7?'5 km':k<7.6?'6 to 7.5 km':k<10?'8 to 9.9 km':'10 km+';
+ R.forEach(r=>{r.eff=r.power/r.hr;r.cls=cl(r.km)});const grp={};R.forEach(r=>{(grp[r.cls]=grp[r.cls]||[]).push(r)});
+ const pc=(k,sign)=>Object.values(grp).forEach(g=>{const v=g.map(r=>sign*r[k]).sort((a,b)=>a-b);g.forEach(r=>{const x=sign*r[k];r['p_'+k]=g.length<5?null:Math.round(v.filter(y=>y<x).length/(g.length-1)*100)/100})});
+ pc('power',1);pc('cad',1);pc('pace',-1);pc('eff',1);
+ const last=R.length?R[R.length-1].date:'';
+ return R.map(r=>({date:r.date,km:r.km,pace:r.pace,power:r.power,shoe:r.shoe,temp:r.temp,pPower:r.p_power,pCad:r.p_cad,pPace:r.p_pace,pEff:r.p_eff,cls:r.cls,clsN:grp[r.cls].length,cad:r.cad,hr:r.hr,hold:HM[r.date]==null?null:HM[r.date],hcls:r.hr<135?'easy':r.hr<150?'steady':'hard',pHold:(()=>{if(HM[r.date]==null)return null;const c=x=>x<135?'easy':x<150?'steady':'hard';const k=c(r.hr),pool=runs.filter(q=>HM[q.date]!=null&&c(q.hr)===k);return pool.length<5?null:Math.round(pool.filter(q=>HM[q.date]<HM[r.date]).length/(pool.length-1)*100)/100})(),latest:r.date===last}));}});
+dash.calc('swimRank',{title:'Swims by stroke mix',description:'Each swim ranked on SWOLF and total time against clear-lane swims of the same distance and stroke mix.',inputs:['swims'],fn:(swims)=>{
+ const S=swims.map(r=>({date:r.date,dist:+r.distance_m,swolf:r.avg_swolf===''||r.avg_swolf==null?null:+r.avg_swolf,time:+r.duration_min,hr:+r.avg_hr_bpm,lane:r.lane,breast:r.breast_len===''||r.breast_len==null?null:+r.breast_len,free:r.free_len===''||r.free_len==null?null:+r.free_len}));
+ S.forEach(r=>{r.bucket=r.dist<1100?1000:r.dist<1400?1250:1500;const tot=(r.breast==null||r.free==null)?0:r.breast+r.free;const f=tot?r.free/tot:null;r.mix=f==null?'mix unknown':f<.15?'mostly breaststroke':f<.4?'mixed':'half freestyle'});
+ const grp={};S.forEach(r=>{if(r.lane!=='shared'&&r.lane!=='busy'&&r.swolf!=null&&r.mix!=='mix unknown'){const k=r.bucket+'|'+r.mix;(grp[k]=grp[k]||[]).push(r)}});
+ S.forEach(r=>{const g=r.lane!=='shared'&&r.lane!=='busy'&&r.swolf!=null&&r.mix!=='mix unknown'?grp[r.bucket+'|'+r.mix]:null;r.n=g?g.length:0;
+  r.pSwolf=g&&g.length>=5?Math.round(g.filter(x=>x.swolf>r.swolf).length/(g.length-1)*100)/100:null;
+  r.pTime=g&&g.length>=5?Math.round(g.filter(x=>x.time>r.time).length/(g.length-1)*100)/100:null});
+ return S.sort((a,b)=>a.date<b.date?-1:1);}});
+dash.calc('lead',{title:'Runs and what came before',description:'Runs in the current block with power, distance, shoe, whether a swim fell the day before and days since the previous run.',inputs:['runs','swims'],fn:(runs,swims)=>{
+ const D=s=>Date.UTC(+s.slice(0,4),+s.slice(5,7)-1,+s.slice(8,10)),day=864e5;
+ const sw=swims.map(r=>D(r.date));
+ const R=runs.map(r=>({date:r.date,t:D(r.date),km:+r.distance_km,power:+r.avg_power_w,shoe:r.shoe||''})).filter(r=>r.power>0).sort((a,b)=>a.t-b.t);
+ return R.map((r,i)=>({date:r.date,km:r.km,power:r.power,shoe:r.shoe,swimPrev:sw.some(s=>r.t-s===day),gap:i?Math.round((r.t-R[i-1].t)/day):null,latest:i===R.length-1})).filter(r=>r.date>=CFG.cut);}});
+dash.calc('leadStats',{title:'Power after a swim',description:'Average power of runs under 7.6 km in the current block, split by whether a swim fell the day before.',inputs:['lead'],fn:(L)=>{
+ const sh=L.filter(r=>r.km<7.6),m=a=>a.length?Math.round(a.reduce((s,r)=>s+r.power,0)/a.length*10)/10:null;
+ const a=sh.filter(r=>r.swimPrev),b=sh.filter(r=>!r.swimPrev),ma=m(a),mb=m(b);
+ return [{n:sh.length,nS:a.length,nN:b.length,mS:ma,mN:mb,diff:ma!=null&&mb!=null?Math.round((ma-mb)*10)/10:null}];}});
+dash.calc('strokeRows',{title:'Strokes per swim',description:'Per-stroke averages for each swim with a raw length file.',inputs:['strokes'],fn:(s)=>s.map(r=>({date:r.date,stroke:r.stroke,n:+r.lengths,swolf:+r.swolf,time:+r.time_s,strokes:+r.strokes,inMaster:r.in_master==='yes'}))});
+dash.calc('strokeText',{title:'Free-length pace by volume',description:'Seconds per freestyle length against how many freestyle lengths were swum.',inputs:['strokeRows'],fn:(R)=>{
+ const F=R.filter(r=>r.stroke==='free').sort((a,b)=>a.n-b.n||a.time-b.time),B=R.filter(r=>r.stroke==='breast');
+ if(F.length<2||!B.length)return [];
+ const bt=B.map(r=>r.time);
+ return [{freeLine:F.map(r=>r.n+' at '+r.time+' s').join(', '),breastLo:Math.min(...bt),breastHi:Math.max(...bt),rise:Math.round((F[F.length-1].time-F[0].time)*10)/10,nSwims:new Set(R.map(r=>r.date)).size}];}});
+dash.calc('peakRank',{title:'Burst peaks',description:'Best 1-minute power and pace of each run with second-by-second data, ranked against every run in the log that has that data.',inputs:['peaks'],fn:(pk)=>{
+ const P=pk.map(r=>({date:r.date,km:+r.km,ap:+r.avg_power_w,apace:+r.avg_pace_s_per_km,p60:+r.p60_w,pace60:+r.pace60_s_per_km})).filter(r=>r.p60>0&&r.pace60>0&&r.ap>0);
+ const n=P.length,pc=(k,s)=>r=>n<5?null:Math.round(P.filter(x=>s*x[k]<s*r[k]).length/(n-1)*100)/100;
+ const fp=pc('p60',1),fq=pc('pace60',-1);
+ return P.sort((a,b)=>a.date<b.date?-1:1).map(r=>({date:r.date,km:r.km,p60:r.p60,pace60:r.pace60,gapW:Math.round((r.p60/r.ap-1)*100),gapPace:Math.round(r.apace-r.pace60),pPow:fp(r),pPace:fq(r),n:n}))}});
+dash.calc('peakRuns',{title:'Run peaks',description:'Best minute of power and pace per run with per-second data, beside the run average.',inputs:['peaks'],fn:(pk)=>pk.map(r=>{const nn=v=>v===''||v==null||!Number.isFinite(+v)?null:+v;const o={date:r.date,km:+r.km,pPow:+r.p60_w,aPow:+r.avg_power_w,pPace:+r.pace60_s_per_km,aPace:+r.avg_pace_s_per_km,lPow:nn(r.low60_w),lPace:nn(r.lowpace60_s_per_km)};o.gPow=o.lPow==null?null:Math.round(o.pPow-o.lPow);o.gPace=o.lPace==null?null:Math.round(o.lPace-o.pPace);return o}).filter(r=>r.pPow>0&&r.pPace>0).sort((a,b)=>a.date<b.date?-1:1)});
+dash.calc('swimPeakRows',{title:'Swim peaks',description:'Best and worst SWOLF and fastest and slowest length per swim.',inputs:['swimPeaks'],fn:(s)=>{const n=v=>v===''||v==null||!Number.isFinite(+v)?null:+v;return s.map(r=>({date:r.date,dist:+r.dist_m,best:n(r.best_swolf),worst:n(r.worst_swolf),fast:n(r.fastest_lap_s),slow:n(r.slowest_lap_s),lane:r.lane})).map(o=>({...o,gBest:o.best!=null&&o.worst!=null?Math.round((o.worst-o.best)*10)/10:null,gLap:o.fast!=null&&o.slow!=null?Math.round((o.slow-o.fast)*10)/10:null})).sort((a,b)=>a.date<b.date?-1:1)}});
+window.pstats=(R,S)=>{
+ if(!R.length&&!S.length)return [];
+ const m=a=>a.length?a.reduce((s,x)=>s+x,0)/a.length:null,r1=x=>x==null?null:Math.round(x*10)/10;
+ const blk=(rows,k)=>{const v=rows.map(r=>r[k]).filter(x=>x!=null);return {all:m(v),rec:m(v.slice(-5)),old:m(v.slice(0,-5)),n:v.length}};
+ const pw=blk(R,'pPow'),ap=blk(R,'aPow'),pc=blk(R,'pPace'),bs=blk(S,'best'),ws=blk(S,'worst'),fl=blk(S,'fast'),sl=blk(S,'slow'),lw=blk(R,'lPow'),gw=blk(R,'gPow'),lp=blk(R,'lPace'),gp=blk(R,'gPace'),sg=blk(S,'gBest'),lg=blk(S,'gLap');
+ return [{nRuns:pw.n,pwAll:r1(pw.all),pwRec:r1(pw.rec),pwOld:r1(pw.old),apAll:r1(ap.all),gapPct:Math.round((pw.all/ap.all-1)*100),pcAll:Math.round(pc.all),pcRec:Math.round(pc.rec),pcOld:Math.round(pc.old),
+  nBest:bs.n,bsAll:r1(bs.all),bsRec:r1(bs.rec),wsAll:r1(ws.all),wsRec:r1(ws.rec),nSw:fl.n,flAll:r1(fl.all),flRec:r1(fl.rec),slAll:r1(sl.all),slRec:r1(sl.rec),lwAll:r1(lw.all),lwRec:r1(lw.rec),lwOld:r1(lw.old),gwAll:r1(gw.all),gwRec:r1(gw.rec),gwOld:r1(gw.old),lpAll:Math.round(lp.all),lpRec:Math.round(lp.rec),lpOld:Math.round(lp.old),gpAll:Math.round(gp.all),gpRec:Math.round(gp.rec),gpOld:Math.round(gp.old),sgAll:r1(sg.all),sgRec:r1(sg.rec),lgAll:r1(lg.all),lgRec:r1(lg.rec),nValley:lw.n}]};
+dash.calc('peakStats',{title:'Average peaks',description:'Average of the per-session peaks, all sessions and the last five, for run power and pace and swim SWOLF and length time.',inputs:['peakRuns','swimPeakRows'],fn:window.pstats});
+dash.calc('recent',{title:'Recent sessions',description:'The six most recent runs and swims.',inputs:['runs','swims'],fn:(runs,swims)=>{
+ const A=runs.map(r=>({date:r.date,kind:'run',km:+r.distance_km,pace:+r.pace_s_per_km,power:+r.avg_power_w,hr:+r.avg_hr_bpm,shoe:r.shoe||'',temp:r.temp_c===''||r.temp_c==null?null:+r.temp_c,swolf:null,lane:''}))
+  .concat(swims.map(r=>({date:r.date,kind:'swim',km:+r.distance_m/1000,pace:null,power:null,hr:+r.avg_hr_bpm,shoe:'',temp:null,swolf:r.avg_swolf===''?null:+r.avg_swolf,lane:r.lane,clear:r.clear_pct===''||r.clear_pct==null?null:+r.clear_pct,seq:r.lane_seq||'',dur:+r.duration_min,breast:r.breast_len===''||r.breast_len==null?null:+r.breast_len,free:r.free_len===''||r.free_len==null?null:+r.free_len})));
+ return A.sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:(a.kind<b.kind?1:-1)).slice(0,6);}});
+dash.calc('sleepStats',{title:'Sleep signals',description:'Latest night against the average of the nights logged: sleep HR, HR floor and HRV.',inputs:['sleep'],fn:(sleep)=>{
+ const S=sleep.map(r=>({date:r.date,hr:+r.sleep_hr_avg,floor:+r.sleep_hr_floor,hrv:+r.hrv_ms})).sort((a,b)=>a.date<b.date?-1:1);
+ if(!S.length)return [];
+ const m=k=>S.reduce((s,r)=>s+r[k],0)/S.length,l=S[S.length-1],r1=x=>Math.round(x*10)/10;
+ return [{date:l.date,n:S.length,hr:l.hr,floor:l.floor,hrv:l.hrv,hrMean:r1(m('hr')),floorMean:r1(m('floor')),hrvMean:r1(m('hrv')),hrDelta:r1(l.hr-m('hr')),floorDelta:r1(l.floor-m('floor')),hrvDelta:r1(l.hrv-m('hrv'))}];}});
+dash.calc('summary',{title:'Headline numbers',description:'Load, last run, 5 km-class rank and swim SWOLF as of the latest logged date.',inputs:['runs','swims'],fn:(runs,swims)=>{
+ const day=864e5,D=s=>Date.UTC(+s.slice(0,4),+s.slice(5,7)-1,+s.slice(8,10));
+ const med=a=>{a=a.filter(Number.isFinite).sort((x,y)=>x-y);const n=a.length;return n?(n%2?a[(n-1)/2]:(a[n/2-1]+a[n/2])/2):null};
+ const r1=x=>x==null?null:Math.round(x*10)/10;
+ const R=runs.map(r=>({t:D(r.date),km:+r.distance_km,pace:+r.pace_s_per_km,power:+r.avg_power_w,hr:+r.avg_hr_bpm,shoe:r.shoe||'',temp:r.temp_c===''||r.temp_c==null?null:+r.temp_c})).filter(r=>Number.isFinite(r.t));
+ const S=swims.map(r=>({t:D(r.date),sw:r.avg_swolf===''?NaN:+r.avg_swolf,lane:r.lane,d:+r.distance_m})).filter(r=>Number.isFinite(r.t));
+ const asof=Math.max(...R.map(r=>r.t),...S.map(r=>r.t)),lastRun=Math.max(...R.map(r=>r.t)),lr=R.find(r=>r.t===lastRun);
+ const mon=t=>t-((new Date(t).getUTCDay()+6)%7)*day,wk=mon(asof);
+ const km=(a,b)=>R.filter(r=>r.t>=a&&r.t<b).reduce((s,r)=>s+r.km,0);
+ const w7=km(asof-6*day,asof+day),w28=km(asof-27*day,asof+day)/4;
+ const F=R.filter(r=>r.km>=4.9&&r.km<=5.6&&r.pace>0),lf=F.find(r=>r.t===Math.max(...F.map(x=>x.t)));
+ const cut=D(CFG.cut),sum0=D(CFG.start);
+ const K=S.filter(r=>r.d>=950&&r.d<=1100&&Number.isFinite(r.sw)),ls=K.find(r=>r.t===Math.max(...K.map(x=>x.t)));
+ const prevBest=Math.max(0,...R.filter(r=>r.t>=cut&&r.t<lastRun).map(r=>r.power));
+ return [{asof:new Date(asof).toISOString().slice(0,10),lastRun:new Date(lastRun).toISOString().slice(0,10),
+  lastKm:lr.km,lastPace:lr.pace,lastPower:lr.power,lastHr:lr.hr,lastShoe:lr.shoe,lastTemp:lr.temp,powerBestPrev:prevBest,
+  weekKm:r1(km(wk,wk+7*day)),weekRuns:R.filter(r=>r.t>=wk&&r.t<wk+7*day).length,prevWeekKm:r1(km(wk-7*day,wk)),
+  w7:r1(w7),w28:r1(w28),ratio:Math.round(w7/w28*100)/100,
+  fiveRank:1+F.filter(r=>r.pace<lf.pace).length,fiveN:F.length,fivePace:lf.pace,fiveMedian:med(F.map(r=>r.pace)),
+  fiveBlockMedian:med(F.filter(r=>r.t>=cut).map(r=>r.pace)),fiveBeforeMedian:med(F.filter(r=>r.t<cut).map(r=>r.pace)),
+  swolfLatest:ls.sw,laneLatest:ls.lane,swims28:S.filter(r=>r.t>asof-28*day).length,
+  swolfBlock:r1(med(K.filter(r=>r.t>=cut).map(r=>r.sw))),swolfBefore:r1(med(K.filter(r=>r.t<cut&&r.t>=sum0).map(r=>r.sw)))}];}});
+
+
+(()=>{const o=d3.selection.prototype.on;d3.selection.prototype.on=function(n,f,c){return o.call(this,(n==='mousemove'&&f)?'mousemove click.tip':n,f,c)}})();
+window.rt={
+ sum:()=>{const g=dash.data('summary');return g.status==='ok'&&g.data&&g.data[0]?g.data[0]:null},
+ pace:s=>{if(!Number.isFinite(s))return '—';s=Math.round(s);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')},
+ tip:el=>{const t=document.createElement('div');t.className='tip';t.hidden=true;el.appendChild(t);el.addEventListener('pointerdown',()=>{t.hidden=true},true);
+  return {show:(ev,txt)=>{const r=el.getBoundingClientRect();t.textContent=txt;t.hidden=false;t.style.left=Math.min(Math.max(ev.clientX-r.left+10,4),Math.max(4,r.width-t.offsetWidth-4))+'px';t.style.top=Math.max(ev.clientY-r.top-36,0)+'px'},hide:()=>{t.hidden=true}}},
+ laneBand:(seq,lane)=>{const C={C:'#d9473b',S:'#3b82f6',B:'#1e3a8a'};const parts=(seq||'').split(',').map(x=>({k:x.charAt(0),n:+x.slice(1)})).filter(p=>C[p.k]&&p.n>0);if(!parts.length)return lane==='clear'?C.C:lane==='shared'?C.S:lane==='busy'?C.B:'#64748b';if(parts.length===1)return C[parts[0].k];const tot=parts.reduce((a,p)=>a+p.n,0);let acc=0;const st=[];parts.forEach((p,i)=>{const a=acc/tot*100;acc+=p.n;const b=acc/tot*100;const ia=i===0?0:a+4,ib=i===parts.length-1?100:b-4;st.push(C[p.k]+' '+ia.toFixed(1)+'%',C[p.k]+' '+ib.toFixed(1)+'%')});return 'linear-gradient(to bottom,'+st.join(',')+')'},
+base:(el,h,label)=>{const W=Math.max(300,el.clientWidth||600);const svg=d3.create('svg').attr('viewBox','0 0 '+W+' '+h).attr('width',W).attr('height',h).attr('role','img').attr('aria-label',label);return {W:W,svg:svg}},
+ grid:(svg,y,ticks,W,m,fmt)=>{y.ticks(ticks).forEach(v=>{svg.append('line').attr('x1',m.l).attr('x2',W-m.r).attr('y1',y(v)).attr('y2',y(v)).style('stroke','var(--cds-chart-grid)');svg.append('text').attr('x',m.l-6).attr('y',y(v)+4).attr('text-anchor','end').style('fill','var(--cds-text-secondary)').style('font-size','12px').text(fmt?fmt(v):v)})},
+ md:s=>d3.utcFormat('%b %-d')(new Date(s+'T00:00:00Z')),
+ shoes:CFG.shoeColors,
+ shoeCol:s=>window.rt.shoes[s]||'#9ca3af',
+ wx:d3.scaleLinear().domain([-12,0,10,20]).range(['#1e40af','#93c5fd','#fbbf24','#f97316']).clamp(true),
+ wxCol:t=>t==null?'transparent':window.rt.wx(t),
+ hexp:(cx,cy,r)=>{let d='';for(let i=0;i<6;i++){const a=(-90+60*i)*Math.PI/180;d+=(i?'L':'M')+(cx+r*Math.cos(a)).toFixed(1)+' '+(cy+r*Math.sin(a)).toFixed(1)}return d+'Z'},
+ rank:d3.scaleLinear().domain([0,.5,1]).range(['#14275c','#5a7fb8','#16a85a']).clamp(true),
+ mmss:m=>{let a=Math.floor(m),b=Math.round((m-a)*60);if(b===60){a++;b=0}return a+':'+String(b).padStart(2,'0')},
+ sig:(v,u)=>(v>0?'+':'')+v+(u||''),
+ win:'w12',_re:{},
+ wins:[['w6','Last 6 weeks'],['w12','Last 12 weeks'],['w24','Last 24 weeks'],['all','All data']].concat(CFG.blocks.map(b=>[b.id,b.name])),
+ nowin:new Set(['summary','recent','peakRank','sleepStats','leadStats','tempStats','swimRank','peakStats','strokeText','sleep','runs','swims','peaks']),
+ range:()=>{if(rt.win==='all')return null;const s=rt.sum();if(!s)return null;const day=864e5,D=x=>Date.parse(x+'T00:00:00Z'),iso=t=>new Date(t).toISOString().slice(0,10),a=s.asof,n={w6:41,w12:83,w24:167}[rt.win];
+  if(n!=null)return {from:iso(D(a)-n*day),to:a};
+  const bl=CFG.blocks.find(x=>x.id===rt.win);return bl?{from:bl.from,to:bl.to||a}:null},
+ W:(rows,key)=>{const r=rt.range();if(!r)return rows;const k=key||'date',day=864e5;return rows.filter(x=>{const d=x[k];if(!d)return true;const e=k==='week'?new Date(Date.parse(d+'T00:00:00Z')+6*day).toISOString().slice(0,10):d;return e>=r.from&&d<=r.to})},
+ fit:(rows,k)=>{const n=rows.length;if(n<3)return null;const mx=d3.mean(rows,r=>r.temp),my=d3.mean(rows,r=>r[k]);let sxy=0,sxx=0,syy=0;rows.forEach(r=>{sxy+=(r.temp-mx)*(r[k]-my);sxx+=(r.temp-mx)**2;syy+=(r[k]-my)**2});if(!sxx||!syy)return null;const b=sxy/sxx;return {a:my-b*mx,b:b,r:sxy/Math.sqrt(sxx*syy)}},
+ ps:()=>{const a=dash.data('peakRuns'),b=dash.data('swimPeakRows');if(a.status!=='ok'||b.status!=='ok'||!a.data||!b.data)return null;
+  const o=window.pstats(rt.W(a.data),rt.W(b.data))[0];if(!o)return null;
+  const old=['pwOld','pcOld','lwOld','gwOld','lpOld','gpOld'],val=['lwAll','lwRec','lwOld','gwAll','gwRec','gwOld','lpAll','lpRec','lpOld','gpAll','gpRec','gpOld'],RK=['pwAll','pwRec','pwOld','apAll','gapPct','pcAll','pcRec','pcOld'].concat(val),SK=['bsAll','bsRec','wsAll','wsRec','flAll','flRec','slAll','slRec','sgAll','sgRec','lgAll','lgRec'];
+  if(o.nRuns<3)RK.forEach(k=>o[k]='—');if(o.nRuns<=5)old.forEach(k=>o[k]='—');if(o.nValley<3)val.forEach(k=>o[k]='—');if(o.nBest<3||o.nSw<3)SK.forEach(k=>o[k]='—');
+  Object.keys(o).forEach(k=>{if(o[k]==null||Number.isNaN(o[k]))o[k]='—'});return o}
+};
+(()=>{try{const od=dash.draw,ids=new Set(['winbar','sessions','tapestry','weekly','eff','pw','ew','pwtxt','five','swim','lead','pkpow','pkpace','pkswolf','pklap','gpow','gpace','gswolf','glap','gaptiles','peaktxt','peaktiles','stime','scount']);
+ dash.draw=function(id,fn){return ids.has(id)?od.call(dash,id,el=>{rt._re[id]=()=>fn(el);fn(el)}):od.call(dash,id,fn)}}catch(e){}})();
+dash.draw('winbar',el=>{const s=rt.sum();if(!s){el.textContent='—';return}
+ const f=document.createDocumentFragment();
+ rt.wins.forEach(w=>{const b=document.createElement('button');b.className=w[0]===rt.win?'on':'';b.textContent=w[1];b.type='button';b.setAttribute('aria-pressed',w[0]===rt.win?'true':'false');b.addEventListener('click',()=>{rt.win=w[0];Object.keys(rt._re).forEach(k=>{try{rt._re[k]()}catch(e){}})});f.append(b)});
+ const r=rt.range();const cp=document.createElement('span');cp.className='cap';cp.textContent=((r?'Showing '+rt.md(r.from)+' to '+rt.md(r.to)+'. ':'Showing everything logged. ')+'Charts, averages and the hexagons follow the window. Ranks and class medians stay whole-log.');f.append(cp);
+ el.replaceChildren(f)});
+dash.draw('sportbar',el=>{const root=el.closest('.rt'),st=rt.mo=rt.mo||{focus:'mix',sel:null,op:100,k:1};rt.sport=rt.sport||'both';
+ const paint=()=>{if(root)root.setAttribute('data-sport',rt.sport);['sessions','tapestry'].forEach(k=>{try{if(rt._re[k])rt._re[k]()}catch(e){}})};
+ const grp=(label,items,get,set)=>{const w=document.createElement('div');w.className='sp-g';const l=document.createElement('span');l.className='sp-l';l.textContent=label;w.append(l);
+  const bs=items.map(it=>{const b=document.createElement('button');b.type='button';b.textContent=it[1];b.title=it[2];b.setAttribute('aria-pressed',get()===it[0]);b.onclick=()=>{set(it[0]);bs.forEach((x,i)=>x.setAttribute('aria-pressed',get()===items[i][0]));paint()};return b});w.append(...bs);return w};
+ el.replaceChildren(grp('Sport',[['both','Both','Runs and swims'],['run','Runs','Run sections only'],['swim','Swims','Swim sections only']],()=>rt.sport,v=>{rt.sport=v}),grp('Also show',[['main','Main','Runs and swims only'],['mix','Mix','Adds yoga, rolling and strength'],['all','All','Adds walking']],()=>st.focus,v=>{st.focus=v}));paint()});
+const need=(el,...ids)=>{const ok=ids.every(i=>{const g=dash.data(i);return g.status==='ok'&&g.data&&g.data.length&&(rt.nowin.has(i)||rt.W(g.data,i==='weekly'?'week':'date').length)})&&window.rt.sum();if(!ok)el.textContent=(dash.data(ids[0]).status==='ok'&&dash.data(ids[0]).data&&dash.data(ids[0]).data.length)?'Nothing in this window.':'—';return ok};
+const mk=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e};
+
+dash.draw('lede',el=>{const s=rt.sum();if(!s){el.textContent='—';return}
+ el.textContent='Week so far: '+s.weekKm+' km in '+s.weekRuns+' runs, against '+s.prevWeekKm+' km last week. Rolling 7 days is '+s.w7+' km, '+s.ratio+'× the 28-day weekly average of '+s.w28+' km. Last run: '+rt.pace(s.lastPace)+' /km at '+s.lastPower+' W. Latest swim SWOLF is '+s.swolfLatest+' ('+(s.laneLatest==='shared'?'shared lane, 2 swimmers':s.laneLatest==='busy'?'busy lane, 3+ swimmers':s.laneLatest==='clear'?'clear lane':'lane not recorded')+').'});
+dash.draw('a1',el=>{const s=rt.sum();el.textContent=s?s.lastPower:'—'});
+dash.draw('a1s',el=>{const s=rt.sum();el.textContent=s?rt.pace(s.lastPace)+' /km · '+s.lastKm+' km · HR '+s.lastHr+(s.lastTemp!=null?' · '+s.lastTemp+' °C':'')+(s.lastShoe?' · '+s.lastShoe:''):'—'});
+dash.draw('a2',el=>{const s=rt.sum();el.textContent=s?s.ratio:'—'});
+dash.draw('a2s',el=>{const s=rt.sum();el.textContent=s?s.w7+' km vs '+s.w28+' km a week · week so far '+s.weekKm+' km':'—'});
+dash.draw('a3',el=>{const s=rt.sum();el.textContent=s?s.swolfLatest:'—'});
+dash.draw('a3s',el=>{const s=rt.sum();el.textContent=s?'block median '+s.swolfBlock+' · before '+s.swolfBefore+(s.laneLatest==='shared'||s.laneLatest==='busy'?' · '+s.laneLatest+' lane, comparison suspended':''):'—'});
+dash.draw('foot',el=>{const s=rt.sum();el.textContent=s?'Data through '+rt.md(s.asof)+' (latest run '+rt.md(s.lastRun)+'). Built from the run, swim and sleep logs; notes are not included.':'—'});
+
+dash.draw('sessions',el=>{const g=dash.data('recent');if(g.status!=='ok'||!g.data||!g.data.length){el.textContent='—';return}
+ el.replaceChildren(...g.data.filter(r=>!rt.sport||rt.sport==='both'||r.kind===rt.sport).map(r=>{const c=mk('div','sess'),band=mk('div','band'),wx=mk('div','wx');
+  band.style.background=r.kind==='run'?rt.shoeCol(r.shoe):rt.laneBand(r.seq,r.lane);wx.style.background=rt.wxCol(r.temp);
+  const top=mk('div','top');c.append(band,wx,top);top.append(mk('div','k',rt.md(r.date)+' · '+(r.kind==='run'?'Run':'Swim')));
+  if(r.kind==='run'){top.append(mk('div','v',rt.pace(r.pace)+' /km'),mk('div','m',r.km+' km · '+r.power+' W · HR '+r.hr+(r.temp!=null?' · '+r.temp+' °C':'')),mk('div','m',r.shoe||'shoe not recorded'))}
+  else{top.append(mk('div','v',(r.swolf!=null?'SWOLF '+r.swolf:'SWOLF n/a')),mk('div','m',rt.mmss(r.dur)+' · '+(r.km*1000)+' m · HR '+r.hr),mk('div','m',(r.breast!=null?r.breast+' breast · '+r.free+' free':'mix not recorded')+' · '+(r.lane==='shared'?'shared lane (2 swimmers)':r.lane==='busy'?'busy lane (3+ swimmers)':r.lane==='clear'?(r.clear!=null&&r.clear<100?'clear lane, '+r.clear+'% of lengths clear (rest shared)':'clear lane'):'lane not recorded')))}
+  const chips=mk('div','chips');
+  const dets=[];let cnote='';const chip=(lab,p,txt,val,why)=>{const hi=p!=null&&p>=.8,lo=p!=null&&p<=.2,pk=p!=null&&p>=.8,x=mk('div',pk?'chip pk':'chip');
+   x.style.background=p==null?'var(--color-border-line)':rt.rank(p);x.style.color=p==null?'var(--color-fg-muted)':'#fff';
+   x.append(mk('span','cl',lab),mk('span','cv',txt));dets.push({lab:lab,val:val,txt:txt,pk:pk,cls:hi?'hi':lo?'lo':'',why:why||''});return x};
+  const rk=p=>p==null?'no class rank':p>=.5?'top '+Math.max(1,Math.round((1-p)*100))+'%':'bottom '+Math.max(1,Math.round(p*100))+'%';
+  const tg=dash.data('tapestry'),sg=dash.data('swimRank');
+  const ri=tg.status==='ok'&&tg.data?tg.data.findIndex(x=>x.date===r.date):-1;
+  const pv=(k,t)=>tg.status==='ok'&&tg.data&&t?tg.data.filter(x=>x.cls===t.cls&&x.date<t.date).slice(-4).map(x=>x[k]):[];
+  const why=(p,prev)=>{if(p==null||prev.length<2)return '';const hi=p>=.8,lo=p<=.2;if(!hi&&!lo)return '';const side=prev.filter(q=>q!=null&&(hi?q>=.65:q<=.35)).length,w=hi?'high':'low';
+   return side>=2?'Part of a trend: '+side+' of the previous '+prev.length+' also ranked '+w+' on this.':'Outlier: only '+side+' of the previous '+prev.length+' ranked '+w+' on this, so it stands apart from recent form.'};
+  if(r.kind==='run'&&tg.status==='ok'&&tg.data){const t=tg.data.find(x=>x.date===r.date);if(t)cnote=t.clsN<5?'Only '+t.clsN+' runs in the '+t.cls+' class, so no rank yet.':'Ranked within the '+t.cls+' class ('+t.clsN+' runs since June).';
+   if(t)chips.append(chip('Power',t.pPower,rk(t.pPower),'Power '+t.power+' W',why(t.pPower,pv('pPower',t))),chip('Pace',t.pPace,rk(t.pPace),'Pace '+rt.pace(t.pace)+' /km',why(t.pPace,pv('pPace',t))),chip('Cadence',t.pCad,rk(t.pCad),'Cadence '+t.cad+' spm',why(t.pCad,pv('pCad',t))),chip('W/bpm',t.pEff,rk(t.pEff),'Watts per bpm '+(r.hr>0?(r.power/r.hr).toFixed(2):'n/a'),why(t.pEff,pv('pEff',t))));
+   const pg=dash.data('peakRank'),pr=pg.status==='ok'&&pg.data?pg.data.find(x=>x.date===r.date):null;
+   if(pr){const bm=q=>Math.max(q.pPow==null?-1:q.pPow,q.pPace==null?-1:q.pPace),bp=bm(pr)<0?null:bm(pr),prev=pg.data.filter(x=>x.date<pr.date).slice(-4).map(bm);
+    chips.append(chip('Best min',bp,pr.p60+' W · '+rt.pace(pr.pace60),'Best minute '+pr.p60+' W ('+rt.sig(pr.gapW,'%')+' on the run average) at '+rt.pace(pr.pace60)+' /km ('+pr.gapPace+' s/km faster than the run average). Power '+rk(pr.pPow)+' and pace '+rk(pr.pPace)+' among '+pr.n+' runs with second-by-second data.',why(bp,prev)))}}
+  if(r.kind==='swim'&&sg.status==='ok'&&sg.data){const s2=sg.data.find(x=>x.date===r.date);if(s2){
+   const pr=k=>sg.data.filter(x=>x.bucket===s2.bucket&&x.mix===s2.mix&&x.date<s2.date&&x.lane!=='shared'&&x.lane!=='busy'&&x[k]!=null).slice(-4).map(x=>x[k]);
+   const sh=s2.lane==='shared'||s2.lane==='busy',rkx=p=>sh?'shared lane':rk(p),pace=(s2.time/(s2.dist/100)).toFixed(2);
+   cnote=s2.mix==='mix unknown'?'Stroke mix not recorded, so no rank.':sh?'Shared lane, so not ranked.':s2.n<5?'Only '+s2.n+' clear-lane '+s2.bucket+' m swims that were '+s2.mix+', so no rank yet.':'Ranked against '+s2.n+' clear-lane '+s2.bucket+' m swims that were '+s2.mix+'.';
+   chips.append(chip('SWOLF',sh?null:s2.pSwolf,rkx(s2.pSwolf),'SWOLF '+s2.swolf,sh?'':why(s2.pSwolf,pr('pSwolf'))),
+    chip('Time',sh?null:s2.pTime,rkx(s2.pTime),'Total time '+rt.mmss(s2.time)+' ('+pace+' min per 100 m)',sh?'':why(s2.pTime,pr('pTime'))),
+    chip('Mix',null,s2.breast==null?'not recorded':s2.breast+' B · '+s2.free+' F','Stroke mix '+(s2.breast==null?'not recorded':s2.breast+' breaststroke, '+s2.free+' freestyle lengths ('+Math.round(100*s2.free/(s2.breast+s2.free))+'% free)'),''))}}
+  if(chips.childNodes.length){const nc=chips.childNodes.length;chips.childNodes.forEach((x,i)=>{x.style.setProperty('--a',(14*(1-i/nc)).toFixed(1)+'px');x.style.setProperty('--b',(14*(1-(i+1)/nc)).toFixed(1)+'px')});c.append(chips);
+   const det=mk('div','det');
+   dets.forEach(d=>{const row=mk('div','row');row.append(mk('span',null,(d.pk?'Peak · ':'')+d.val),mk('b',d.cls,d.txt));det.append(row);if(d.why)det.append(mk('div','m',d.why))});
+   det.append(mk('div','m',cnote));
+   c.append(det);c.tabIndex=0;c.setAttribute('role','button');c.setAttribute('aria-expanded','false');
+   const tog=()=>{const o=c.classList.toggle('open');c.setAttribute('aria-expanded',o?'true':'false')};
+   c.addEventListener('click',tog);c.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();tog()}})}
+  return c}))});
+
+dash.draw('insights',el=>{const s=rt.sum();if(!s){el.textContent='—';return}
+ const h=(k,n,t)=>{const c=mk('div','hex');c.append(mk('div','k',k),mk('div','n',n),mk('div','t',t));return c};
+ const pw=s.lastPower>s.powerBestPrev;
+ el.replaceChildren(
+  h('Power',s.lastPower+' W',pw?'Highest average power of the current block. The previous best was '+s.powerBestPrev+' W.':'Block best before this run was '+s.powerBestPrev+' W.'),
+  h('Load',s.ratio+'×','Rolling 7 days is '+s.w7+' km against a 28-day weekly average of '+s.w28+' km.'),
+  s.laneLatest==='shared'||s.laneLatest==='busy'?h('Swim','SWOLF '+s.swolfLatest,(s.laneLatest==='busy'?'Busy lane':'Shared lane')+', so not ranked against clear-lane swims. Block median is '+s.swolfBlock+'.'):h('Swim','SWOLF '+s.swolfLatest,'Block median is '+s.swolfBlock+' and the median before the block was '+s.swolfBefore+'.'))});
+
+dash.draw('ready',el=>{const g=dash.data('sleepStats');if(g.status!=='ok'||!g.data||!g.data[0]){el.textContent='—';return}const s=g.data[0];
+ const h=(k,n,t,good)=>{const c=mk('div','hex');c.append(mk('div','k',k),mk('div','n',n),mk('div','t',t));c.firstChild.style.color=good===true?'var(--good)':good===false?'var(--low)':'';return c};
+ el.replaceChildren(
+  h('Sleep HR, night to '+rt.md(s.date),s.hr+' bpm',rt.sig(s.hrDelta,' bpm')+' against the '+s.n+'-night average of '+s.hrMean+'. Floor '+s.floor+' (average '+s.floorMean+').',s.hrDelta<=0),
+  h('HRV',s.hrv+' ms',rt.sig(s.hrvDelta,' ms')+' against the '+s.n+'-night average of '+s.hrvMean+'.',s.hrvDelta>=0),
+  (()=>{const m=rt.sum();return m?h('Load',m.ratio+'×','Rolling 7 days against the 28-day weekly average.',m.ratio<=1.3):h('Load','—','')})())});
+
+dash.draw('tapestry',el=>{
+ const S=dash.data('tapestry'),SW=dash.data('swims'),OT=dash.data('other'),NI=dash.data('nights'),sm=rt.sum();
+ if([S,SW,OT,NI].some(g=>g.status!=='ok'||!g.data)||!sm){el.textContent='—';return}
+ const st=rt.mo=rt.mo||{focus:'mix',sel:null,op:100,k:1},SP=rt.sport||'both';
+ const MONTH=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],DOW=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+ const DAY=864e5,D=s=>Date.parse(s+'T12:00:00Z'),iso=t=>new Date(t).toISOString().slice(0,10),dow=t=>(new Date(t).getUTCDay()+6)%7;
+ const rg=rt.range(),first=rg?rg.from:S.data[0].date,last=rg?rg.to:sm.asof;
+ const t0=D(first)-dow(D(first))*DAY,t1=D(last);
+ const by=(rows,f)=>{const m={};rows.forEach(r=>{(m[r.date]=m[r.date]||[]).push(f?f(r):r)});return m};
+ const runs=by(S.data),swims=by(SW.data),oth=by(OT.data),nights={};NI.data.forEach(r=>{nights[r.date]=r});
+ const num=v=>v===''||v==null||!Number.isFinite(+v)?null:+v;
+ const allRuns=S.data.map(r=>({t:D(r.date),km:r.km}));
+ const days=[];
+ for(let t=t0,i=0;t<=t1;t+=DAY,i++){
+  const d=iso(t),rr=(runs[d]||[]).slice().sort((a,b)=>b.km-a.km)[0]||null;
+  const o={d,t,wk:Math.floor(i/7),col:i%7,run:null,swims:[],mob:[],walk:0,sleep:null};
+  if(rr){const ps=[rr.pPower,rr.pCad,rr.pEff].concat(rr.km>=10?[rr.pPace]:[]).filter(v=>v!=null);
+   const p={pow:rr.pPower,cad:rr.pCad,pace:rr.km>=10?rr.pPace:null,eff:rr.pEff},pk=[];
+   [[0,p.pow],[1,p.cad],[3,p.pace],[4,p.eff]].forEach(a=>{if(a[1]!=null&&a[1]>=.8)pk.push(a[0])});
+   o.run={km:rr.km,pace:rr.pace,power:rr.power,hr:rr.hr,cad:rr.cad,shoe:rr.shoe,temp:rr.temp,cls:rr.cls,dur:rr.km*rr.pace/60,p,pk,rank:ps.length?d3.mean(ps):null}}
+  (swims[d]||[]).forEach(s=>o.swims.push({dist:+s.distance_m,dur:num(s.duration_min),swolf:num(s.avg_swolf),breast:num(s.breast_len),free:num(s.free_len),seq:s.lane_seq||'',hr:num(s.avg_hr_bpm),lane:s.lane}));
+  (oth[d]||[]).forEach(x=>{if(x.kind==='walk')o.walk+=+x.minutes;else o.mob.push({type:x.type,min:+x.minutes})});
+  const n=nights[d];if(n)o.sleep={hr:+n.sleep_hr,hrv:num(n.hrv)};
+  o.rest=!o.run&&!o.swims.length&&!o.mob.length&&!!o.sleep;
+  days.push(o)}
+ const nh=days.filter(d=>d.sleep).map(d=>d.sleep.hr),medHR=nh.length?d3.median(nh):null;
+ const wkN=Math.ceil(days.length/7),R=50,PITCH=R*Math.sqrt(3),ROWH=R*1.5,X0=170,Y0=84,VH=Y0+wkN*ROWH+40;
+ const rank=d3.scaleLinear().domain([0,.5,1]).range(['#1c2a6b','#2f74d0','#17a05d']).interpolate(d3.interpolateRgb).clamp(true);
+ const LANE={C:'#d9473b',S:'#3b82f6',B:'#1e3a8a'};
+ const fmt=s=>{const t=D(s);return DOW[dow(t)]+' '+MONTH[new Date(t).getUTCMonth()]+' '+new Date(t).getUTCDate()};
+ const ord=p=>p==null?'n/a':Math.round(p*100)+'th',pace=s=>s?Math.floor(s/60)+':'+String(Math.round(s%60)).padStart(2,'0'):'n/a';
+ const hexPts=(cx,cy,r)=>d3.range(6).map(v=>{const a=(-90+60*v)*Math.PI/180;return [cx+r*Math.cos(a),cy+r*Math.sin(a)]});
+ const poly=p=>'M'+p.map(q=>q[0].toFixed(1)+','+q[1].toFixed(1)).join('L')+'Z';
+ const wseam=(s,seed)=>{const n=(s.match(/-?\d+\.?\d*/g)||[]).map(Number);if(n.length<4)return s;const A=[n[0],n[1]],B=[n[n.length-2],n[n.length-1]],dx=B[0]-A[0],dy=B[1]-A[1],ln=Math.hypot(dx,dy)||1,nx=-dy/ln,ny=dx/ln,p1=hash(seed+'w1')*6.28,p2=hash(seed+'w2')*6.28,pts=[];
+  for(let k=0;k<=10;k++){const t=k/10,o=Math.sin(Math.PI*t)**.5*(3*Math.sin(t*7+p1)+1.4*Math.sin(t*17+p2))+(hash(seed+k)-.5)*1.6;pts.push([A[0]+dx*t+nx*o,A[1]+dy*t+ny*o])}
+  return d3.line().curve(d3.curveBasis)(pts)};
+ const wob=(cx,cy,r,seed)=>{const V=hexPts(cx,cy,r).map((p,v)=>[p[0]+(hash(seed+'cx'+v)-.5)*5,p[1]+(hash(seed+'cy'+v)-.5)*5]),pts=[],N=7;
+  for(let v=0;v<6;v++){const A=V[v],B=V[(v+1)%6],dx=B[0]-A[0],dy=B[1]-A[1],ln=Math.hypot(dx,dy),nx=-dy/ln,ny=dx/ln,p1=hash(seed+'p'+v)*6.28,p2=hash(seed+'q'+v)*6.28;
+   for(let k=0;k<N;k++){const t=k/N,e=Math.sin(Math.PI*t)**.6,o=e*(3.8*Math.sin(t*9.4+p1)+1.2*Math.sin(t*23+p2));pts.push([A[0]+dx*t+nx*o,A[1]+dy*t+ny*o])}}
+  return d3.line().curve(d3.curveCatmullRomClosed.alpha(.5))(pts)};
+ const mk=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e};
+ el.replaceChildren();el.classList.add('mo');
+ const bar=mk('div','mo-bar');
+ const zg=mk('div','mo-seg'),zb=(t,l,fn)=>{const b=mk('button','',t);b.type='button';b.setAttribute('aria-label',l);b.onclick=fn;zg.append(b);return b};
+ const lab=mk('label','mo-op','Opacity '),rng=mk('input');rng.type='range';rng.min=40;rng.max=140;rng.value=st.op;lab.append(rng);
+ const help=mk('button','mo-help','How to read this');help.type='button';
+ bar.append(zg,lab,help);
+ const stage=mk('div','mo-stage'),svg=d3.select(stage).append('svg').attr('viewBox','0 0 880 '+VH).attr('role','group').attr('aria-label','Calendar mosaic of training days').attr('data-lod','mid');
+ const key=mk('div','mo-key'),card=mk('div','mo-card'),dlg=mk('dialog','mo-dlg');card.setAttribute('aria-live','polite');
+ el.append(bar,stage,key,card,dlg);
+ const g=svg.append('g'),defs=svg.append('defs');
+ const heads=g.append('g');DOW.forEach((n,i)=>heads.append('text').attr('class','mo-ch').attr('x',X0+i*PITCH+PITCH/4).attr('y',34).attr('text-anchor','middle').text(n));
+ const wkd=d3.group(days,d=>d.wk);
+ wkd.forEach((ds,w)=>{const km=d3.sum(ds,d=>d.run?d.run.km:0),nr=ds.filter(d=>d.run).length,ns=d3.sum(ds,d=>d.swims.length),nrest=ds.filter(d=>d.rest).length,d0=new Date(ds[0].t),y=Y0+w*ROWH;
+  g.append('text').attr('class','mo-wk').attr('x',14).attr('y',y-8).text(MONTH[d0.getUTCMonth()]+' '+d0.getUTCDate());
+  g.append('text').attr('class','mo-wks').attr('x',14).attr('y',y+6).text(SP==='swim'?'':km.toFixed(0)+' km, '+nr+(nr===1?' run':' runs'));
+  g.append('text').attr('class','mo-wks').attr('x',14).attr('y',y+19).text((SP==='run'?'':ns+(ns===1?' swim':' swims')+(nrest?', ':''))+(nrest?nrest+' rest':''))});
+ const L={ground:g.append('g'),glow:g.append('g'),haze:g.append('g'),cells:g.append('g'),stones:g.append('g'),sat:g.append('g'),knit:g.append('g'),glyph:g.append('g'),top:g.append('g')};
+ const slots=[60,120,0,180,300,240].map(a=>a*Math.PI/180);
+ const SQ=Math.sqrt(3)/2,HH=R*SQ;
+ const hash=s=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return ((h>>>0)%10000)/10000};
+ const ANG={W:180,E:0,SW:120,SE:60,NW:240,NE:300};
+ const holeD=(x,y,rr,seed)=>{const p1=hash(seed+'a')*6.28,p2=hash(seed+'b')*6.28,pts=[];for(let q=0;q<18;q++){const th=q/18*2*Math.PI,k=1+.22*Math.sin(3*th+p1)+.14*Math.sin(7*th+p2);pts.push([x+Math.cos(th)*rr*k,y+Math.sin(th)*rr*k])}return d3.line().curve(d3.curveBasisClosed)(pts)};
+ function blob(c,k,L,Wd,seed,o){o=o||{};const bd=o.bend||0,am=o.amp==null?1:o.amp;Wd*=o.w||1;const r=ANG[k]*Math.PI/180,ux=-Math.cos(r),uy=-Math.sin(r),ax=c.x+HH*Math.cos(r),ay=c.y+HH*Math.sin(r),mx=ax+ux*L*.46,my=ay+uy*L*.46,p1=hash(seed+'a')*6.28,p2=hash(seed+'b')*6.28,pts=[];
+  for(let q=0;q<16;q++){const th=q/16*2*Math.PI,f=(1+Math.cos(th))/2,tp=.8+.2*f,nz=1+am*(.14*Math.sin(3*th+p1)+.09*Math.sin(5*th+p2)+(am>1?.07*Math.sin(9*th+p1):0)),s=Math.cos(th)*L/2*nz,n=Math.sin(th)*Wd/2*tp*nz+bd*L*f*f;pts.push([mx+ux*s-uy*n,my+uy*s+ux*n])}
+  const s1=[c.x+R*Math.cos(r-Math.PI/6),c.y+R*Math.sin(r-Math.PI/6)],s2=[c.x+R*Math.cos(r+Math.PI/6),c.y+R*Math.sin(r+Math.PI/6)];
+  return {d:d3.line().curve(d3.curveBasisClosed)(pts),ax,ay,ex:ax+ux*L,ey:ay+uy*L,mx,my,seam:'M'+s1.map(v=>v.toFixed(1)).join(',')+'L'+s2.map(v=>v.toFixed(1)).join(',')}}
+ function grad(id,seq,b){const ps=(seq||'').split(',').map(x=>({k:x.charAt(0),n:+x.slice(1)})).filter(p=>LANE[p.k]&&p.n>0),lg=defs.append('linearGradient').attr('id',id).attr('gradientUnits','userSpaceOnUse').attr('x1',b.ax).attr('y1',b.ay).attr('x2',b.ex).attr('y2',b.ey);
+  if(!ps.length){lg.append('stop').attr('offset','0%').attr('stop-color','#64748b');lg.append('stop').attr('offset','100%').attr('stop-color','#64748b');return}
+  const tot=d3.sum(ps,p=>p.n);let a=0;ps.forEach((p,i)=>{const s=a/tot*100;a+=p.n;const e=a/tot*100,ia=i===0?0:s+4,ib=i===ps.length-1?100:e-4;lg.append('stop').attr('offset',ia+'%').attr('stop-color',LANE[p.k]);lg.append('stop').attr('offset',ib+'%').attr('stop-color',LANE[p.k])})}
+ const clip=defs.append('clipPath').attr('id','moClip'),kp=defs.append('pattern').attr('id','moKnit').attr('width',6).attr('height',6).attr('patternUnits','userSpaceOnUse');
+ kp.append('path').attr('d','M0,1.5H6M0,4.5H6').attr('fill','none').attr('stroke-width',1.1).attr('stroke-opacity',.13).style('stroke','var(--color-fg)');
+ kp.append('path').attr('d','M1.5,0V6M4.5,0V6').attr('fill','none').attr('stroke-width',1.1).attr('stroke-opacity',.16).style('stroke','var(--color-bg)');
+ L.knit.append('rect').attr('x',0).attr('y',0).attr('width',880).attr('height',VH).attr('fill','url(#moKnit)').attr('clip-path','url(#moClip)').style('pointer-events','none');
+ const hm=defs.append('mask').attr('id','moHoles').attr('maskUnits','userSpaceOnUse').attr('x',0).attr('y',0).attr('width',880).attr('height',VH);hm.append('rect').attr('width',880).attr('height',VH).attr('fill','#fff');
+ [L.ground,L.glow,L.haze,L.stones,L.sat,L.knit].forEach(x=>x.attr('mask','url(#moHoles)'));
+ const HRMAX=CFG.hrMax,HRREST=CFG.hrRest,trimp=(m,h)=>{if(!(m>0)||!(h>0))return 0;const x=Math.max(0,Math.min(1,(h-HRREST)/(HRMAX-HRREST)));return m*x*.64*Math.exp(1.92*x)},dayMin=d=>trimp(d.run?d.run.dur:0,d.run?d.run.hr:0)+d3.sum(d.swims,s=>trimp(s.dur,s.hr))+d3.sum(d.mob,m=>trimp(m.min,72))+trimp(d.walk,86),mm=days.map(dayMin).filter(v=>v>0).sort(d3.ascending),P90=d3.quantile(mm,.9)||60;
+ const pr=(arr,v)=>arr.filter(x=>x<v).length/Math.max(1,arr.length-1);
+ const hrs=days.filter(d=>d.sleep).map(d=>d.sleep.hr),hvs=days.filter(d=>d.sleep&&d.sleep.hrv!=null).map(d=>d.sleep.hrv);
+ days.forEach(d=>{if(!d.sleep){d.rec=null;d.ch=null;d.use=0;d.low=0;return}const a=pr(hrs,d.sleep.hr),b=d.sleep.hrv!=null?1-pr(hvs,d.sleep.hrv):a;d.rec=(a+b)/2;d.ch=1-d.rec;d.use=Math.min(1,dayMin(d)/P90)*d.ch;d.low=d.rec>.72?Math.min(1,(d.rec-.72)/.28):0});
+ days.forEach((d,i)=>{
+  const c={x:X0+d.col*PITCH+(d.wk%2?PITCH/2:0),y:Y0+d.wk*ROWH};d.c=c;
+  const gp0=wob(c.x,c.y,R*1.09,d.d);clip.append('path').attr('d',gp0);
+  L.ground.append('path').attr('d',gp0).attr('fill',d.rest?'var(--rest)':'var(--ground)').attr('fill-opacity',d.rest?.5:(d.run||d.swims.length||d.mob.length?1:.45)*(.86+.14*hash(d.d+'t'))).attr('stroke','var(--color-bg)').attr('stroke-opacity',.6).attr('stroke-width',1.6).attr('stroke-dasharray','4 3').style('pointer-events','none');
+  if(d.ch!=null){const rem=d.ch-d.use,gid='gl'+i,gg=defs.append('radialGradient').attr('id',gid),pk=d.rest?1:.7;
+   [['0%',.95],['70%',.7],['100%',0]].forEach(s=>gg.append('stop').attr('offset',s[0]).attr('stop-color','var(--rest)').attr('stop-opacity',s[1]*pk));
+   let vx=0,vy=0;const add=a=>{vx-=Math.cos(a*Math.PI/180);vy-=Math.sin(a*Math.PI/180)};
+   if(d.run&&SP!=='swim')add(180);if(SP!=='run')d.swims.forEach((s,q)=>add(q?300:0));if(st.focus!=='main')d.mob.forEach((m,q)=>add(q%2?60:120));
+   const vl=Math.hypot(vx,vy)||1,sh=R*.45*Math.min(1,d.use/Math.max(.25,d.ch));
+   L.glow.append('circle').attr('cx',c.x+vx/vl*sh).attr('cy',c.y+vy/vl*sh).attr('r',R*Math.max(.3,.9+.88*(rem-.5))).attr('fill','url(#'+gid+')').style('pointer-events','none')}
+  if(d.low>0){const hd=holeD(c.x+(hash(d.d+'hx')-.5)*22,c.y+(hash(d.d+'hy')-.5)*20,8+22*d.low,d.d+'h');hm.append('path').attr('d',hd).attr('fill','#000');L.top.append('path').attr('d',hd).attr('fill','none').attr('stroke','var(--thread)').attr('stroke-width',2).attr('stroke-dasharray','1.5 2.5').attr('stroke-linecap','round').style('pointer-events','none')}
+  const cw=Math.max(0,(d.run&&SP!=='swim'?1:0)+(SP==='run'?0:d.swims.length)+(st.focus==='main'?0:d.mob.length)+(st.focus==='all'&&d.walk>0?.5:0)-1),oc={bend:.16*Math.min(2,cw),amp:1+1.4*(d.low||0),w:(d.rec!=null&&d.rec<.3?1.1:1)*(1-.05*cw)};
+  const gr=L.cells.append('g').attr('class','mo-day').attr('tabindex',0).attr('role','button').attr('aria-label',fmt(d.d)+(d.run?', run '+d.run.km+' km':'')+(d.swims.length?', swim':'')+(d.rest?', rest day':''));
+  const hp=hexPts(c.x,c.y,R);gr.append('path').attr('class','mo-cell').attr('d',poly(hp));
+  if(d.walk>0){const L2=Math.min(104,30+d.walk*.5),b=blob(c,'NE',L2,L2*.9,d.d+'w');L.haze.append('path').attr('d',b.d).attr('fill','var(--haze)').attr('fill-opacity',Math.min(.5,.14+d.walk/400)).style('pointer-events','none')}
+  if(d.rest){
+   gr.append('text').attr('x',c.x).attr('y',c.y+4).attr('text-anchor','middle').attr('class','mo-dn').style('fill','var(--restink)').text('rest')}
+  L.top.append('text').attr('class','mo-dn').style('pointer-events','none').attr('x',c.x-24).attr('y',c.y-22).text(new Date(d.t).getUTCDate());
+  if(d.run&&SP!=='swim'){const r=d.run,Lr=30+5.6*r.km,Wr=Math.min(98,Lr*.8),b=blob(c,'W',Lr*(1-.1*cw),Wr,d.d+'r',oc),col=r.rank==null?'#64748b':rank(r.rank),op=Math.max(.35,Math.min(.85,.3+r.dur/150));
+   d.stone=L.stones.append('path').attr('d',b.d).attr('fill',col).attr('stroke',col).attr('stroke-opacity',.9).style('pointer-events','none').datum({op});
+   L.stones.append('path').attr('d',b.d).attr('fill','none').attr('stroke','#fff').attr('stroke-opacity',.4).attr('stroke-width',1.2).attr('stroke-dasharray','3 2.5').style('pointer-events','none');L.stones.append('path').attr('d',wseam(b.seam,d.d+'r')).attr('fill','none').attr('stroke',col).attr('stroke-width',2.6).attr('stroke-linecap','round').attr('stroke-opacity',.55).attr('stroke-dasharray','7 3').style('pointer-events','none');
+   if(r.pk.length){const pa=L.stones.append('path').attr('d',b.d).attr('fill','none').attr('stroke','var(--peak)').attr('stroke-width',4).attr('stroke-linecap','round').style('pointer-events','none'),len=pa.node().getTotalLength(),fr=Math.min(.6,.12*r.pk.length+.06)*len;pa.attr('stroke-dasharray',fr+' '+(len-fr)).attr('stroke-dashoffset',fr/2)}
+   const sr=Math.min(Lr,Wr)*.42,pp=r.p,vals=[pp.pow,pp.cad,null,pp.pace,pp.eff,null];
+   const gp=d3.range(6).map(v=>{const a=(-90+60*v)*Math.PI/180,rr=vals[v]==null?.35:.25+.75*vals[v];return [b.mx+sr*rr*Math.cos(a),b.my+sr*rr*Math.sin(a)]});
+   L.top.append('text').attr('class','mo-lbl').attr('x',b.mx).attr('y',b.my+3).attr('text-anchor','middle').text(r.km.toFixed(1)+' km')}
+  d.sats=[];
+  (SP==='run'?[]:d.swims).forEach((s,q)=>{const Ls=30+Math.min(2000,s.dist)/1000*25,b=blob(c,q?'NE':'E',Ls*(1-.1*cw),Ls*.8,d.d+'s'+q,oc),id='msw'+i+'_'+q;grad(id,s.seq,b);L.sat.append('path').attr('d',wseam(b.seam,d.d+'s'+q)).attr('fill','none').attr('stroke',LANE[(s.seq||'').charAt(0)]||'#64748b').attr('stroke-width',2.6).attr('stroke-linecap','round').attr('stroke-opacity',.55).attr('stroke-dasharray','7 3').style('pointer-events','none');
+   const gs=L.sat.append('g').attr('class','mo-sat').style('pointer-events','none');gs.append('path').attr('d',b.d).attr('fill','url(#'+id+')').attr('fill-opacity',.9);gs.append('path').attr('d',b.d).attr('fill','none').attr('stroke','#fff').attr('stroke-opacity',.4).attr('stroke-width',1.2).attr('stroke-dasharray','3 2.5');d.sats.push({k:'swim',p:gs})});
+  d.mob.forEach((m,q)=>{const Lm=Math.min(64,26+m.min*.28),b=blob(c,q%2?'SE':'SW',Lm*(1-.1*cw),Lm*.8,d.d+'m'+q,oc);
+   const gm=L.sat.append('g').attr('class','mo-sat').style('pointer-events','none');gm.append('path').attr('d',b.d).attr('fill','#64748b').attr('fill-opacity',.8);gm.append('path').attr('d',b.d).attr('fill','none').attr('stroke','#fff').attr('stroke-opacity',.4).attr('stroke-width',1.2).attr('stroke-dasharray','3 2.5');gm.append('path').attr('d',wseam(b.seam,d.d+'m'+q)).attr('fill','none').attr('stroke','#64748b').attr('stroke-width',2.6).attr('stroke-opacity',.55).attr('stroke-dasharray','7 3').attr('stroke-linecap','round');d.sats.push({k:'mob',p:gm})});
+  gr.append('path').attr('d',poly(hp)).attr('fill','transparent');
+  gr.on('click',()=>{st.touched=true;pick(i,false,true)}).on('keydown',ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();st.touched=true;pick(i,false,true)}});d.grp=gr});
+ function apply(){const f=st.focus;L.haze.style('display',f==='all'?null:'none');
+  days.forEach(d=>d.sats.forEach(s=>s.p.style('display',(s.k==='swim'||f!=='main')?null:'none')));
+  svg.attr('data-focus',f);if(st.sel!=null&&days[st.sel])pick(st.sel,true)}
+ function applyOp(){const o=st.op/100;days.forEach(d=>{if(d.stone)d.stone.attr('fill-opacity',Math.min(1,d.stone.datum().op*o))});L.haze.style('opacity',Math.min(1.4,o))}
+ rng.oninput=()=>{st.op=+rng.value;applyOp()};
+ function load(d){const a=allRuns.filter(r=>r.t<=d.t&&r.t>d.t-7*DAY),b=allRuns.filter(r=>r.t<=d.t&&r.t>d.t-28*DAY),k7=d3.sum(a,r=>r.km),k28=d3.sum(b,r=>r.km)/4;return {k7,k28,ratio:k28>0?k7/k28:null}}
+ const line=(t,cl)=>mk('p',cl||'',t);
+ function seqText(sq){return (sq||'').split(',').filter(Boolean).map(x=>({C:'clear',S:'shared',B:'busy'}[x.charAt(0)]+' '+x.slice(1))).join(', then ')}
+ function pick(i,keep,open){
+  const d=days[i];days.forEach(x=>x.grp.classed('mo-sel',false));d.grp.classed('mo-sel',!!st.touched);st.sel=i;
+  const f=st.focus,det=[];card.replaceChildren();card.append(mk('h3','',fmt(d.d)));
+  if(d.run&&SP!=='swim'){const r=d.run;card.append(line('Run, '+r.km+' km in '+Math.round(r.dur)+' min. '+r.power+' W, HR '+r.hr+(r.temp!=null?', '+r.temp+' °C':'')+'.'));
+   det.push(line('Run: '+r.km+' km, '+Math.round(r.dur)+' min, '+r.power+' W, HR '+r.hr+', '+r.cad+' spm'+(r.temp!=null?', '+r.temp+' °C':'')+(r.shoe?', '+r.shoe:'')+'.'));
+   det.push(line('Against your '+r.cls+' runs: power '+ord(r.p.pow)+' percentile, cadence '+ord(r.p.cad)+', watts per bpm '+ord(r.p.eff)+'.'+(r.km>=10?' Pace '+pace(r.pace)+' per km, '+ord(r.p.pace)+' percentile.':' Effort run, so no pace comparison.'),'mo-m'));
+   if(r.pk.length)det.push(line('A yellow edge marks a top-fifth measure in its class.','mo-m'))}
+  (SP==='run'?[]:d.swims).forEach(s=>{const base='Swim, '+s.dist+' m in '+Math.round(s.dur||0)+' min'+(s.swolf!=null?', SWOLF '+s.swolf:'')+(s.hr?', HR '+s.hr:'')+'.';card.append(line(base));
+   det.push(line(base+(s.breast!=null?' '+s.breast+' breaststroke and '+(s.free||0)+' freestyle lengths.':'')));
+   const q=seqText(s.seq);det.push(line(q?'Lane by length: '+q+'. The shape runs from the first length (at the edge of the day) to the last (the far tip): red is clear, blue is shared or busy.':'Lane was not recorded for this swim.','mo-m'))});
+  if(f!=='main')d.mob.forEach(m=>{card.append(line(m.type+', '+Math.round(m.min)+' min.'));det.push(line(m.type+', '+Math.round(m.min)+' min.'))});
+  if(f==='all'&&d.walk>0){const t='Logged walking: '+Math.round(d.walk)+' min.';card.append(line(t,'mo-m'));det.push(line(t+' Shown as the amber wash.','mo-m'))}
+  const ld=load(d);if(ld.ratio!=null)card.append(line('Load: 7-day running '+ld.k7.toFixed(1)+' km against a 28-day weekly average of '+ld.k28.toFixed(1)+' km ('+ld.ratio.toFixed(2)+'×).','mo-m'));
+  if(d.ch!=null)card.append(line('Overnight charge '+Math.round(d.ch*100)+'%'+(d.use>.005?'. The day’s activity used about '+Math.round(d.use*100)+' points of it, leaving '+Math.round((d.ch-d.use)*100)+'%. This is heart-rate weighted (TRIMP, against your busiest days in this window), so long easy sessions count for less than short hard ones. It was minutes alone at first, which overstated long yoga days.':', and the day was left open.'),'mo-m'));
+  if(d.low>0)card.append(line('Thin spot in the fabric: recovery lagged. Sleep HR '+d.sleep.hr+' bpm against your usual '+Math.round(medHR)+(d.sleep.hrv!=null?', HRV '+Math.round(d.sleep.hrv)+' ms':'')+'.'));
+  if(d.rest)card.append(line('Rest day, and earned. Sleep HR '+d.sleep.hr+' bpm against your usual '+Math.round(medHR)+(d.sleep.hrv!=null?', HRV '+Math.round(d.sleep.hrv)+' ms':'')+'.'));
+  else if(d.sleep)card.append(line('Night before: sleep HR '+d.sleep.hr+' bpm'+(d.sleep.hrv!=null?', HRV '+Math.round(d.sleep.hrv)+' ms':'')+'.','mo-m'));
+  else if(!d.run&&!d.swims.length&&!d.mob.length)card.append(line('Not logged. No sleep record or activity for this day.','mo-m'));
+  else card.append(line('No sleep record for the night before.','mo-m'));
+  if(det.length){const b=mk('button','mo-more','Details');b.type='button';b.onclick=()=>{dlg.replaceChildren(mk('h3','',fmt(d.d)),...det,mk('button','mo-close','Close'));dlg.lastChild.onclick=()=>dlg.close();dlg.showModal()};card.append(b)}
+  if(open)showDay(d,det)}
+ function showDay(d,det){const v=svg.node().cloneNode(true),p=d.c,hw=R*1.7,hh=R*1.5;
+  v.setAttribute('viewBox',(p.x-hw)+' '+(p.y-hh)+' '+(2*hw)+' '+(2*hh));v.setAttribute('data-lod','near');v.removeAttribute('role');v.removeAttribute('aria-label');v.setAttribute('aria-hidden','true');v.querySelectorAll('[tabindex]').forEach(n=>n.removeAttribute('tabindex'));v.style.cssText='display:block;width:100%;height:auto;max-width:none';
+  const wrap=mk('div','mo-dayview');wrap.append(v);
+  const body=Array.from(card.children).filter(n=>n.tagName!=='H3'&&!n.classList.contains('mo-more')).map(n=>n.cloneNode(true));
+  dlg.replaceChildren(mk('h3','',fmt(d.d)),wrap,...body,...(det.length?[mk('h4','mo-h4','Details'),...det]:[]),mk('button','mo-close','Close'));dlg.lastChild.onclick=()=>dlg.close();dlg.showModal()}
+ help.onclick=()=>{const t=['Calendar view: weeks wrap like lines of text, Monday first. Each activity is anchored to an edge of its day and grows out from it: runs from the left edge, swims from the right, yoga and rolling from the lower edges, walking from the upper right. Longer sessions grow past the day. Rest days are warm glows that fill the day on an average night and spill over on a strongest one.',
+  'Run stones: size is distance, colour is the average percentile of power, cadence, watts per bpm (and pace on runs of 10 km or more) against your runs in the same distance class, and opacity is time on feet. A class with fewer than five runs stays neutral.',
+  'Yellow edge: a measure in the top fifth of its class. Swim shapes: lane by length from the first (at the edge) to the last (the far tip), red clear, blue shared, deep blue busy, grey not recorded.',
+  'Rest glows: the glow fills the day on an average night and spills past it when that night’s sleep heart rate was lower than your usual for this window. Rest is a result, never a gap. A day with no sleep record and no activity is not logged.',
+  'Main shows runs and swims. Mix adds yoga, rolling and strength. All adds walking as an amber wash. The day panel always keeps load and recovery beside the activity.',
+  'Glow: the warm light in each day is last night’s recovery, ranked against the other nights in this window (sleep heart rate and HRV). A rest day shows it whole. On a day with activity the glow is spent: it shrinks by the share of your busiest days that the activity used, measured as heart-rate-weighted load (TRIMP: duration scaled by how hard the heart worked, with max 178 and resting 54 bpm; yoga and rolling use a typical 72 bpm), and is pushed away from the activity, which sits on top of it. This replaced a minutes-only version, which overstated long easy sessions. Tap a day to open a close-up with the details.','Holes: where recovery lagged (sleep heart rate high or HRV low against the rest of this window, the worst quarter of nights) the fabric has a hole, bigger the further behind. Activities also change shape with the day around them: a crowded day squeezes and bends each activity around the others, a poorly recovered day frays the edges, and a well recovered day plumps them.','Zoom with the + and − buttons (they hold the selected day), pinch, or hold Ctrl and scroll. Once zoomed, scroll or drag to move around; Fit shows the whole calendar. Opacity thins the layers so dense days stay readable.'];
+  dlg.replaceChildren(mk('h3','','How to read the mosaic'),...t.map(x=>line(x)),mk('button','mo-close','Close'));dlg.lastChild.onclick=()=>dlg.close();dlg.showModal()};
+ const kk=(inner,t)=>{const s=mk('span');const v=document.createElementNS('http://www.w3.org/2000/svg','svg');v.setAttribute('width',26);v.setAttribute('height',22);v.setAttribute('viewBox','0 0 26 22');v.setAttribute('aria-hidden','true');v.innerHTML=inner;s.append(v,document.createTextNode(t));key.append(s)};
+ kk('<path d="M4,12 C3,6 9,2 15,3 C21,4 24,9 22,14 C20,19 12,21 7,19 C4,17 4,14 4,12Z" fill="#2f74d0" fill-opacity=".75"/>','Run: size is distance, colour is rank in class');
+ kk('<path d="M13,1 L23,6.5" stroke="#f5c518" stroke-width="4" stroke-linecap="round" fill="none"/><path d="M4,12 C3,6 9,2 15,3 C21,4 24,9 22,14 C20,19 12,21 7,19 C4,17 4,14 4,12Z" fill="none" stroke="#2f74d0"/>','Yellow edge: peak');
+ kk('<defs><linearGradient id="mkg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9473b"/><stop offset=".55" stop-color="#d9473b"/><stop offset=".75" stop-color="#3b82f6"/><stop offset="1" stop-color="#3b82f6"/></linearGradient></defs><path d="M6,12 C6,8 10,5 15,6 C20,7 21,12 19,15 C16,18 9,18 7,15 C6,14 6,13 6,12Z" fill="url(#mkg)"/>','Swim: lane, red clear to blue shared');
+ kk('<path d="M6,12 C6,8 10,5 15,6 C20,7 21,12 19,15 C16,18 9,18 7,15 C6,14 6,13 6,12Z" fill="#64748b"/>','Yoga or rolling');
+ kk('<circle cx="13" cy="11" r="10" fill="#e8a33a" fill-opacity=".45"/>','Walking');
+ kk('<path d="M4,12 C3,6 9,2 15,3 C21,4 24,9 22,14 C20,19 12,21 7,19 C4,17 4,14 4,12Z" fill="var(--rest)"/><circle cx="13" cy="13" r="2.5" fill="var(--restink)"/>','Rest: the glow widens with recovery');
+ kk('<circle cx="13" cy="11" r="10" fill="var(--rest)" fill-opacity=".35"/><circle cx="9" cy="11" r="5" fill="#2f74d0" fill-opacity=".75"/>','Glow: last night’s recovery, spent by the day');
+ kk('<path d="M2,2H24V20H2Z" fill="var(--ground)"/><circle cx="13" cy="11" r="5" fill="var(--color-panel)" stroke="var(--thread)" stroke-width="1.6" stroke-dasharray="1.5 2.5"/>','Hole: recovery lagged');
+ const sel=()=>st.sel!=null?days[st.sel]:null;st.k=st.k||1;
+ const lod=()=>{const s=svg.node().clientWidth/880;svg.attr('data-lod',s<.3?'far':s<1.5?'mid':'near')};
+ function setK(k,px,py){k=Math.max(1,Math.min(4,k));const n=svg.node(),w0=n.clientWidth,h0=n.clientHeight;st.k=k;
+  if(!w0||!h0){svg.style('width',(k*100)+'%');return}
+  if(px==null){px=stage.clientWidth/2;py=stage.clientHeight/2}
+  const fx=(stage.scrollLeft+px)/w0,fy=(stage.scrollTop+py)/h0;svg.style('width',(k*100)+'%');
+  stage.scrollLeft=fx*n.clientWidth-px;stage.scrollTop=fy*n.clientHeight-py;lod()}
+ function show(d){const n=svg.node();stage.scrollLeft=d.c.x/880*n.clientWidth-stage.clientWidth/2;stage.scrollTop=d.c.y/VH*n.clientHeight-stage.clientHeight/2}
+ const zc=f=>{const d=sel(),n=svg.node();let px,py;if(d){px=d.c.x/880*n.clientWidth-stage.scrollLeft;py=d.c.y/VH*n.clientHeight-stage.scrollTop;if(px<0||py<0||px>stage.clientWidth||py>stage.clientHeight){show(d);px=stage.clientWidth/2;py=stage.clientHeight/2}}setK(st.k*f,px,py)};
+ zb('+','Zoom in on the selected day',()=>zc(1.4));zb('−','Zoom out',()=>zc(1/1.4));zb('Fit','Show the whole calendar',()=>{setK(1,0,0);stage.scrollLeft=0;stage.scrollTop=0});
+ let pd=0,pk=1;
+ stage.addEventListener('touchstart',ev=>{if(ev.touches.length===2){pd=Math.hypot(ev.touches[0].clientX-ev.touches[1].clientX,ev.touches[0].clientY-ev.touches[1].clientY);pk=st.k}},{passive:true});
+ stage.addEventListener('touchmove',ev=>{if(ev.touches.length===2&&pd){ev.preventDefault();const t=ev.touches,dd=Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY),r=stage.getBoundingClientRect();setK(pk*dd/pd,(t[0].clientX+t[1].clientX)/2-r.left,(t[0].clientY+t[1].clientY)/2-r.top)}},{passive:false});
+ stage.addEventListener('touchend',()=>{pd=0});
+ stage.addEventListener('wheel',ev=>{if(ev.ctrlKey||ev.metaKey){ev.preventDefault();const r=stage.getBoundingClientRect();setK(st.k*Math.exp(-ev.deltaY*.01),ev.clientX-r.left,ev.clientY-r.top)}},{passive:false});
+ setK(st.k>1?st.k:Math.max(1,Math.min(3,640/Math.max(300,stage.clientWidth||600))));
+ apply();applyOp();
+ const lastRun=days.map((x,i)=>[x,i]).filter(x=>x[0].run).slice(-1)[0];pick(st.sel!=null&&days[st.sel]?st.sel:(lastRun?lastRun[1]:days.length-1));
+ {const d0=sel();if(d0){show(d0);lod()}}
+});
+dash.draw('weekly',el=>{if(!need(el,'weekly'))return;const s=rt.sum(),rows=rt.W(dash.data('weekly').data,'week'),H=300,m={l:36,r:10,t:22,b:30};
+ const b=rt.base(el,H,'Weekly run kilometres'),W=b.W,svg=b.svg;
+ const x=d3.scaleBand().domain(rows.map(r=>r.week)).range([m.l,W-m.r]).padding(.2);
+ const y=d3.scaleLinear().domain([0,Math.max(d3.max(rows,r=>r.km),s.w28)*1.15]).range([H-m.b,m.t]);
+ rt.grid(svg,y,4,W,m);
+ const step=Math.max(1,Math.ceil(rows.length/Math.floor((W-m.l)/58)));
+ rows.forEach((r,i)=>{if(i%step===0||i===rows.length-1)svg.append('text').attr('x',x(r.week)+x.bandwidth()/2).attr('y',H-10).attr('text-anchor','middle').style('fill','var(--cds-text-secondary)').style('font-size','12px').text(rt.md(r.week))});
+ svg.selectAll('rect').data(rows).join('rect').attr('x',r=>x(r.week)).attr('width',x.bandwidth()).attr('y',r=>y(r.km)).attr('height',r=>y(0)-y(r.km)).attr('rx',2).style('fill',dash.colors[0]).style('opacity',r=>r.partial?.5:1);
+ svg.selectAll('.v').data(rows.filter(r=>r.km>0)).join('text').attr('x',r=>x(r.week)+x.bandwidth()/2).attr('y',r=>y(r.km)-5).attr('text-anchor','middle').style('fill','var(--color-fg)').style('font-size','12px').style('font-variant-numeric','tabular-nums').text(r=>r.km);
+ svg.append('line').attr('x1',m.l).attr('x2',W-m.r).attr('y1',y(s.w28)).attr('y2',y(s.w28)).style('stroke','var(--cds-chart-reference)').style('stroke-dasharray','5 4').style('stroke-width',1.5);
+ svg.append('text').attr('x',m.l+4).attr('y',y(s.w28)-5).style('fill','var(--cds-text-secondary)').style('font-size','12px').text('28-day weekly avg '+s.w28);
+ el.replaceChildren(svg.node());const t=rt.tip(el);
+ svg.selectAll('rect').on('mousemove',(ev,r)=>t.show(ev,rt.md(r.week)+': '+r.km+' km, '+r.runs+' runs'+(r.partial?' (so far)':''))).on('mouseleave',t.hide)});
+
+dash.draw('eff',el=>{if(!need(el,'weekly'))return;const rows=rt.W(dash.data('weekly').data,'week'),H=280,m={l:40,r:14,t:16,b:30};
+ const pts=rows.filter(r=>r.eff!=null);if(!pts.length){el.textContent='—';return}
+ const b=rt.base(el,H,'Weekly run efficiency in watts per heartbeat'),W=b.W,svg=b.svg;
+ const x=d3.scalePoint().domain(rows.map(r=>r.week)).range([m.l,W-m.r]);
+ const lo=Math.floor(d3.min(pts,r=>r.eff)*10-1)/10,hi=Math.ceil(d3.max(pts,r=>r.eff)*10+1)/10;
+ const y=d3.scaleLinear().domain([lo,hi]).range([H-m.b,m.t]);
+ rt.grid(svg,y,4,W,m,v=>v.toFixed(2));
+ const step=Math.max(1,Math.ceil(rows.length/Math.floor((W-m.l)/58)));
+ rows.forEach((r,i)=>{if(i%step===0||i===rows.length-1)svg.append('text').attr('x',x(r.week)).attr('y',H-10).attr('text-anchor','middle').style('fill','var(--cds-text-secondary)').style('font-size','12px').text(rt.md(r.week))});
+ svg.append('path').datum(rows).attr('d',d3.line().defined(r=>r.eff!=null).x(r=>x(r.week)).y(r=>y(r.eff))).style('fill','none').style('stroke',dash.colors[0]).style('stroke-width',2);
+ svg.selectAll('circle').data(pts).join('circle').attr('cx',r=>x(r.week)).attr('cy',r=>y(r.eff)).attr('r',5).style('fill',dash.colors[0]).style('opacity',r=>r.partial?.5:1);
+ el.replaceChildren(svg.node());const t=rt.tip(el);
+ svg.selectAll('circle').on('mousemove',(ev,r)=>t.show(ev,rt.md(r.week)+': '+r.eff.toFixed(2)+' W per bpm'+(r.partial?' (so far)':''))).on('mouseleave',t.hide)});
+
+window.rt.scatterT=(el,rows,st,yk,ak,bk,label,yfmt,tipfn)=>{
+ const H=300,m={l:48,r:18,t:16,b:44},b=rt.base(el,H,label),W=b.W,svg=b.svg;
+ const x=d3.scaleLinear().domain([d3.min(rows,r=>r.temp)-1,d3.max(rows,r=>r.temp)+1]).range([m.l,W-m.r-8]);
+ const lo=d3.min(rows,r=>r[yk]),hi=d3.max(rows,r=>r[yk]),pad=(hi-lo)*.15||1;
+ const y=d3.scaleLinear().domain([lo-pad,hi+pad]).range([H-m.b,m.t]);
+ rt.grid(svg,y,5,W,m,yfmt);
+ x.ticks(Math.max(3,Math.floor(W/70))).forEach(v=>svg.append('text').attr('x',x(v)).attr('y',H-24).attr('text-anchor','middle').style('fill','var(--cds-text-secondary)').style('font-size','12px').text(v));
+ svg.append('text').attr('x',(m.l+W-m.r)/2).attr('y',H-6).attr('text-anchor','middle').style('fill','var(--cds-text-secondary)').style('font-size','12px').text('Run temperature, °C');
+ const x0=x.domain()[0],x1=x.domain()[1];
+ const fl=rt.fit(rows,yk);if(fl)svg.append('line').attr('x1',x(x0)).attr('x2',x(x1)).attr('y1',y(fl.a+fl.b*x0)).attr('y2',y(fl.a+fl.b*x1)).style('stroke','var(--cds-chart-reference)').style('stroke-dasharray','5 4').style('stroke-width',1.5);
+ const last=d3.max(rows,r=>r.date);
+ svg.selectAll('path.h').data(rows).join('path').attr('class','h').attr('d',r=>rt.hexp(x(r.temp),y(r[yk]),r.date===last?13:10)).style('fill',r=>rt.shoeCol(r.shoe)).style('fill-opacity',.9).style('stroke',r=>r.date===last?'var(--color-fg)':'none').style('stroke-width',2);
+ el.replaceChildren(svg.node());const t=rt.tip(el);
+ svg.selectAll('path.h').on('mousemove',(ev,r)=>t.show(ev,rt.md(r.date)+': '+tipfn(r)+', '+r.temp+' °C, '+r.km+' km, '+r.shoe)).on('mouseleave',t.hide)};
+dash.draw('pw',el=>{if(!need(el,'powerTemp','tempStats'))return;const st=dash.data('tempStats').data[0];
+ rt.scatterT(el,rt.W(dash.data('powerTemp').data),st,'power','interceptPower','slopePower','Average run power against run temperature',v=>v+' W',r=>r.power+' W')});
+dash.draw('ew',el=>{if(!need(el,'powerTemp','tempStats'))return;const st=dash.data('tempStats').data[0];
+ rt.scatterT(el,rt.W(dash.data('powerTemp').data),st,'eff','interceptEff','slopeEff','Watts per bpm against run temperature',v=>v.toFixed(2),r=>r.eff.toFixed(2)+' W per bpm')});
+dash.draw('pwtxt',el=>{const g=dash.data('powerTemp');if(g.status!=='ok'||!g.data){el.textContent='—';return}const P=rt.W(g.data),fp=rt.fit(P,'power'),fe=rt.fit(P,'eff'),fc=rt.fit(P,'pace');if(!fp||!fe||!fc){el.textContent='Too few runs with a logged temperature in this window ('+P.length+').';return}
+ const r2=x=>Math.round(x*100)/100,s={n:P.length,slopePower:r2(fp.b),rPower:r2(fp.r),slopeEff:Math.round(fe.b*1000)/1000,rEff:r2(fe.r),slopePace:r2(fc.b),rPace:r2(fc.r)};
+ el.textContent='Across '+s.n+' runs with a logged temperature, average power changes '+s.slopePower+' W per °C warmer (r = '+s.rPower+'), watts per bpm changes '+s.slopeEff+' per °C warmer (r = '+s.rEff+'), and pace changes '+s.slopePace+' s/km per °C warmer (r = '+s.rPace+').'});
+
+dash.draw('five',el=>{if(!need(el,'five'))return;const s=rt.sum(),rows=rt.W(dash.data('five').data),H=320,m={l:44,r:14,t:16,b:30};
+ const b=rt.base(el,H,'Pace of every 5 km-class run over time'),W=b.W,svg=b.svg;
+ const T=r=>new Date(r.date+'T00:00:00Z');
+ const x=d3.scaleUtc().domain(d3.extent(rows,T)).nice().range([m.l,W-m.r-8]);
+ const y=d3.scaleLinear().domain([d3.max(rows,r=>r.pace)+12,d3.min(rows,r=>r.pace)-12]).range([H-m.b,m.t]);
+ rt.grid(svg,y,5,W,m,v=>rt.pace(v));
+ x.ticks(Math.max(2,Math.floor(W/110))).forEach(v=>svg.append('text').attr('x',x(v)).attr('y',H-10).attr('text-anchor','middle').style('fill','var(--cds-text-secondary)').style('font-size','12px').text(d3.utcFormat('%b %Y')(v)));
+ const cut=new Date(CFG.cut+'T00:00:00Z'),xs=x.range();
+ [[s.fiveBeforeMedian,xs[0],x(cut)-4,0],[s.fiveBlockMedian,x(cut),xs[1],1]].forEach(a=>{if(a[0]!=null&&a[2]>a[1]+2){svg.append('line').attr('x1',a[1]).attr('x2',a[2]).attr('y1',y(a[0])).attr('y2',y(a[0])).style('stroke',dash.colors[a[3]]).style('stroke-dasharray','5 4').style('stroke-width',1.5);svg.append('text').attr('x',a[1]+4).attr('y',y(a[0])-5).style('fill','var(--cds-text-secondary)').style('font-size','12px').text('median '+rt.pace(a[0]))}});
+ svg.selectAll('circle').data(rows).join('circle').attr('cx',r=>x(T(r))).attr('cy',r=>y(r.pace)).attr('r',r=>r.latest?9:6).style('fill',r=>dash.colors[r.block?1:0]).style('fill-opacity',.85).style('stroke',r=>r.latest?'var(--color-fg)':'none').style('stroke-width',2);
+ const l=rows.find(r=>r.latest);if(l)svg.append('text').attr('x',x(T(l))-12).attr('y',y(l.pace)-12).attr('text-anchor','end').style('fill','var(--color-fg)').style('font-size','13px').text('Latest '+rt.pace(l.pace));
+ el.replaceChildren(svg.node());const t=rt.tip(el);
+ svg.selectAll('circle').on('mousemove',(ev,r)=>t.show(ev,rt.md(r.date)+': '+rt.pace(r.pace)+' /km, '+r.power+' W, '+r.shoe)).on('mouseleave',t.hide)});
+
+dash.draw('swim',el=>{if(!need(el,'swimsTyped'))return;const s=rt.sum(),rows=rt.W(dash.data('swimsTyped').data).filter(r=>r.swolf!=null&&r.dist>=950&&r.dist<=1100),H=320,m={l:40,r:14,t:16,b:30};
+ if(!rows.length){el.textContent='—';return}
+ const b=rt.base(el,H,'Average SWOLF of each 1000 m swim over time'),W=b.W,svg=b.svg;
+ const T=r=>new Date(r.date+'T00:00:00Z'),cut=new Date(CFG.cut+'T00:00:00Z');
+ const x=d3.scaleUtc().domain(d3.extent(rows,T)).nice().range([m.l,W-m.r-8]);
+ const y=d3.scaleLinear().domain([d3.max(rows,r=>r.swolf)+.6,d3.min(rows,r=>r.swolf)-.6]).range([H-m.b,m.t]);
+ rt.grid(svg,y,5,W,m);
+ x.ticks(Math.max(2,Math.floor(W/110))).forEach(v=>svg.append('text').attr('x',x(v)).attr('y',H-10).attr('text-anchor','middle').style('fill','var(--cds-text-secondary)').style('font-size','12px').text(d3.utcFormat('%b %Y')(v)));
+ const xs=x.range();
+ [[s.swolfBefore,xs[0],x(cut)-4,0],[s.swolfBlock,x(cut),xs[1],1]].forEach(a=>{if(a[0]!=null&&a[2]>a[1]+2){svg.append('line').attr('x1',a[1]).attr('x2',a[2]).attr('y1',y(a[0])).attr('y2',y(a[0])).style('stroke',dash.colors[a[3]]).style('stroke-dasharray','5 4').style('stroke-width',1.5);svg.append('text').attr('x',a[1]+4).attr('y',y(a[0])+16).style('fill','var(--cds-text-secondary)').style('font-size','12px').text('median '+a[0])}});
+ const last=d3.max(rows,r=>+T(r));
+ svg.selectAll('circle').data(rows).join('circle').attr('cx',r=>x(T(r))).attr('cy',r=>y(r.swolf)).attr('r',r=>+T(r)===last?8:6)
+  .style('fill',r=>(r.lane==='shared'||r.lane==='busy')?'none':dash.colors[T(r)>=cut?1:0]).style('fill-opacity',r=>r.lane==='clear'?.9:.45).style('stroke',r=>dash.colors[T(r)>=cut?1:0]).style('stroke-width',r=>(r.lane==='shared'||r.lane==='busy')?2.5:0);
+ el.replaceChildren(svg.node());const t=rt.tip(el);
+ svg.selectAll('circle').on('mousemove',(ev,r)=>t.show(ev,rt.md(r.date)+': SWOLF '+r.swolf+', HR '+r.hr+', '+(r.lane==='unknown'?'lane not recorded':r.lane+' lane'))).on('mouseleave',t.hide)});
+
+dash.draw('leadtxt',el=>{const g=dash.data('leadStats');if(g.status!=='ok'||!g.data||!g.data[0]){el.textContent='—';return}const s=g.data[0];
+ el.textContent=(s.mS==null||s.mN==null)?'Not enough runs in the current block to compare.':'Since '+rt.md(CFG.cut)+', among '+s.n+' runs under 7.6 km, the '+s.nS+' that followed a swim the day before averaged '+s.mS+' W and the '+s.nN+' that did not averaged '+s.mN+' W ('+rt.sig(s.diff,' W')+'). The groups are small and the block is also drifting up, so this is a pattern to watch.'});
+dash.draw('lead',el=>{if(!need(el,'lead','swimsTyped'))return;const rows=rt.W(dash.data('lead').data),sw=rt.W(dash.data('swimsTyped').data).filter(r=>r.date>=CFG.cut),rg=rt.range(),s0=rg&&rg.from>CFG.cut?rg.from:CFG.cut,H=320,m={l:52,r:14,t:16,b:30};
+ const b=rt.base(el,H,'Run power since November with swim days marked'),W=b.W,svg=b.svg,T=s=>new Date(s+'T00:00:00Z'),dayMs=864e5;
+ const x=d3.scaleUtc().domain([T(s0),new Date(+T(d3.max(rows,r=>r.date))+dayMs)]).range([m.l,W-m.r-8]);
+ const lo=d3.min(rows,r=>r.power),hi=d3.max(rows,r=>r.power),pad=(hi-lo)*.15||5;
+ const y=d3.scaleLinear().domain([lo-pad,hi+pad]).range([H-m.b,m.t]);
+ rt.grid(svg,y,5,W,m,v=>Math.round(v)+' W');
+ x.ticks(Math.max(2,Math.floor(W/90))).forEach(v=>svg.append('text').attr('x',x(v)).attr('y',H-10).attr('text-anchor','middle').style('fill','var(--cds-text-secondary)').style('font-size','12px').text(d3.utcFormat('%b %-d')(v)));
+ const bw=Math.max(4,x(new Date(+x.domain()[0]+dayMs))-x.range()[0]);
+ svg.selectAll('rect.s').data(sw).join('rect').attr('class','s').attr('x',r=>x(T(r.date))).attr('width',bw).attr('y',m.t).attr('height',H-m.b-m.t).style('fill','#64748b').style('opacity',.18);
+ const cx=r=>x(T(r.date))+bw/2;
+ const tg=dash.data('tapestry'),pg=dash.data('peakRank'),pctTxt=p=>'top '+Math.max(1,Math.round((1-p)*100))+'%';
+ const pkOf=r=>{const o=[],t=tg.status==='ok'&&tg.data?tg.data.find(q=>q.date===r.date):null;
+  if(t)[['pPower','power'],['pCad','cadence'],['pPace','pace'],['pEff','watts per bpm']].forEach(a=>{if(t[a[0]]!=null&&t[a[0]]>=.8)o.push(a[1]+' '+pctTxt(t[a[0]])+' of its class')});
+  const b=pg.status==='ok'&&pg.data?pg.data.find(q=>q.date===r.date):null;
+  if(b){if(b.pPow!=null&&b.pPow>=.8)o.push('best minute '+b.p60+' W');if(b.pPace!=null&&b.pPace>=.8)o.push('best minute pace '+rt.pace(b.pace60))}
+  return o};
+ const hexLeft=(x0,y0,r)=>'M'+[3,4,5,0].map(i=>{const a=(-90+60*i)*Math.PI/180;return (x0+r*Math.cos(a)).toFixed(1)+' '+(y0+r*Math.sin(a)).toFixed(1)}).join('L');
+ svg.append('path').datum(rows).attr('d',d3.line().x(cx).y(r=>y(r.power))).style('fill','none').style('stroke','var(--color-border-line)').style('stroke-width',1.5);
+ svg.selectAll('circle.r').data(rows.filter(r=>r.swimPrev)).join('circle').attr('class','r').attr('cx',cx).attr('cy',r=>y(r.power)).attr('r',r=>11+Math.min(r.km,12)*.8).style('fill','none').style('stroke','#14275c').style('stroke-width',2.5);
+ svg.selectAll('path.h').data(rows).join('path').attr('class','h').attr('d',r=>rt.hexp(cx(r),y(r.power),6+Math.min(r.km,12)*.8)).style('fill',r=>rt.shoeCol(r.shoe)).style('fill-opacity',.92).style('stroke',r=>r.latest?'var(--color-fg)':'none').style('stroke-width',2);
+ svg.selectAll('path.pk').data(rows.filter(r=>pkOf(r).length)).join('path').attr('class','pk').attr('d',r=>hexLeft(cx(r),y(r.power),7+Math.min(r.km,12)*.8)).style('fill','none').style('stroke','#f5c518').style('stroke-width',3.5).style('stroke-linecap','round').style('stroke-linejoin','round');
+ const l=rows.find(r=>r.latest);if(l)svg.append('text').attr('x',cx(l)-18).attr('y',y(l.power)-14).attr('text-anchor','end').style('fill','var(--color-fg)').style('font-size','13px').text('Latest '+l.power+' W');
+ el.replaceChildren(svg.node());const t=rt.tip(el);
+ svg.selectAll('path.h').on('mousemove',(ev,r)=>t.show(ev,rt.md(r.date)+': '+r.power+' W, '+r.km+' km, '+(r.shoe||'shoe n/a')+(r.swimPrev?', swim the day before':', no swim the day before')+(r.gap!=null?', '+r.gap+' d since last run':'')+(pkOf(r).length?'. Peak: '+pkOf(r).join('; '):''))).on('mouseleave',t.hide)});
+
+window.rt.smo=(a,k)=>a.map((r,i)=>({date:r.date,v:d3.median(a.slice(Math.max(0,i-2),Math.min(a.length,i+3)),q=>q[k])}));
+window.rt.bandChart=(el,rows,lk,hk,mk2,label,yfmt,tipfn)=>{const H=300,m={l:52,r:18,t:16,b:30},b=rt.base(el,H,label),W=b.W,svg=b.svg,T=r=>new Date(r.date+'T00:00:00Z');
+ const x=d3.scaleUtc().domain(d3.extent(rows,T)).nice().range([m.l,W-m.r-8]);
+ const lo=d3.min(rows,r=>r[lk]),hi=d3.max(rows,r=>r[hk]),pad=(hi-lo)*.08||1,y=d3.scaleLinear().domain([hi+pad,lo-pad]).range([H-m.b,m.t]);
+ rt.grid(svg,y,5,W,m,yfmt);
+ x.ticks(Math.max(2,Math.floor(W/90))).forEach(v=>svg.append('text').attr('x',x(v)).attr('y',H-10).attr('text-anchor','middle').style('fill','var(--cds-text-secondary)').style('font-size','12px').text(d3.utcFormat('%b %-d')(v)));
+ const mean=d3.mean(rows,r=>r[mk2]);
+ svg.append('path').datum(rows).attr('d',d3.area().curve(d3.curveMonotoneX).x(r=>x(T(r))).y0(r=>y(r[lk])).y1(r=>y(r[hk]))).style('fill','var(--gapc)').style('opacity',.2);
+ svg.append('line').attr('x1',m.l).attr('x2',W-m.r).attr('y1',y(mean)).attr('y2',y(mean)).style('stroke','var(--cds-chart-reference)').style('stroke-dasharray','5 4').style('stroke-width',1.5);
+ svg.append('text').attr('x',W-m.r-4).attr('y',y(mean)-5).attr('text-anchor','end').style('fill','var(--cds-text-secondary)').style('font-size','12px').text('overall average '+yfmt(mean));
+ svg.append('path').datum(rt.smo(rows,mk2)).attr('d',d3.line().curve(d3.curveMonotoneX).x(r=>x(T(r))).y(r=>y(r.v))).style('fill','none').style('stroke','var(--gapc)').style('stroke-width',2.75).style('stroke-linecap','round');
+ svg.append('text').attr('x',m.l+6).attr('y',m.t+12).style('fill','var(--cds-text-secondary)').style('font-size','11px').text('Band: best to worst. Line: overall, median of 5. Dots: swims.');
+ svg.selectAll('circle.p').data(rows).join('circle').attr('class','p').attr('cx',r=>x(T(r))).attr('cy',r=>y(r[mk2])).attr('r',3.5).style('fill','var(--gapc)').style('opacity',.55);
+ const last=rows[rows.length-1];if(last)svg.append('circle').attr('cx',x(T(last))).attr('cy',y(last[mk2])).attr('r',9).style('fill','none').style('stroke','var(--color-fg)').style('stroke-width',1.5).style('stroke-dasharray','3 3');
+ el.replaceChildren(svg.node());const t=rt.tip(el);svg.selectAll('circle.p').on('mousemove',(ev,r)=>t.show(ev,rt.md(r.date)+': '+tipfn(r))).on('mouseleave',t.hide)};
+window.rt.peakChart=(el,rows,pk,vk,label,yfmt,inv,tipfn,opts)=>{opts=opts||{};const PC=opts.col||'#16a85a';
+ const H=300,m={l:52,r:18,t:16,b:30},b=rt.base(el,H,label),W=b.W,svg=b.svg,T=r=>new Date(r.date+'T00:00:00Z');
+ const x=d3.scaleUtc().domain(d3.extent(rows,T)).nice().range([m.l,W-m.r-8]);
+ const vals=rows.flatMap(r=>[r[pk],r[vk]]).filter(v=>v!=null),lo=d3.min(vals),hi=d3.max(vals),pad=(hi-lo)*.1||1;
+ const y=d3.scaleLinear().domain(inv?[hi+pad,lo-pad]:[lo-pad,hi+pad]).range([H-m.b,m.t]);
+ rt.grid(svg,y,5,W,m,yfmt);
+ const dom=x.domain();CFG.blocks.filter(bk=>bk.type==='injured').forEach(bk=>{const i0=new Date(bk.from+'T00:00:00Z'),i1=new Date((bk.to||CFG.asof)+'T00:00:00Z');if(i1>dom[0]&&i0<dom[1]){const a=x(i0<dom[0]?dom[0]:i0),c=x(i1>dom[1]?dom[1]:i1);svg.append('rect').attr('x',a).attr('width',c-a).attr('y',m.t).attr('height',H-m.b-m.t).style('fill','var(--color-border-line)').style('opacity',.35)}})
+ x.ticks(Math.max(2,Math.floor(W/90))).forEach(v=>svg.append('text').attr('x',x(v)).attr('y',H-10).attr('text-anchor','middle').style('fill','var(--cds-text-secondary)').style('font-size','12px').text(d3.utcFormat('%b %-d')(v)));
+ const pts=rows.filter(r=>r[pk]!=null),mean=d3.mean(pts,r=>r[pk]);
+ svg.append('line').attr('x1',m.l).attr('x2',W-m.r).attr('y1',y(mean)).attr('y2',y(mean)).style('stroke','var(--cds-chart-reference)').style('stroke-dasharray','5 4').style('stroke-width',1.5);
+ svg.append('text').attr('x',W-m.r-4).attr('y',y(mean)-5).attr('text-anchor','end').style('fill','var(--cds-text-secondary)').style('font-size','12px').text((opts.avg||'average peak')+' '+yfmt(mean));
+ if(opts.smooth){const sp=pts.map((r,i)=>({date:r.date,v:d3.median(pts.slice(Math.max(0,i-2),Math.min(pts.length,i+3)),q=>q[pk])}));svg.append('path').datum(sp).attr('d',d3.line().curve(d3.curveMonotoneX).x(r=>x(T(r))).y(r=>y(r.v))).style('fill','none').style('stroke','var(--gapc)').style('stroke-width',2.75).style('stroke-linecap','round');svg.append('text').attr('x',m.l+6).attr('y',m.t+12).style('fill','var(--cds-text-secondary)').style('font-size','11px').text('Line: rolling median of 5 sessions. Dots: each session.')}else{svg.append('path').datum(rt.smo(pts,pk)).attr('d',d3.line().curve(d3.curveMonotoneX).x(r=>x(T(r))).y(r=>y(r.v))).style('fill','none').style('stroke',PC).style('stroke-width',2.75).style('stroke-linecap','round').style('opacity',.9);svg.append('text').attr('x',m.l+6).attr('y',m.t+12).style('fill','var(--cds-text-secondary)').style('font-size','11px').text('Lines: rolling median of 5 sessions. Dots: each session.')}
+ if(vk){const vp=rows.filter(r=>r[vk]!=null);if(vp.length){const vm=d3.mean(vp,r=>r[vk]);
+  svg.append('path').datum(rt.smo(vp,vk)).attr('d',d3.line().curve(d3.curveMonotoneX).x(r=>x(T(r))).y(r=>y(r.v))).style('fill','none').style('stroke','var(--valc)').style('stroke-width',2.5).style('stroke-linecap','round').style('opacity',.75);
+  svg.append('line').attr('x1',m.l).attr('x2',W-m.r).attr('y1',y(vm)).attr('y2',y(vm)).style('stroke','var(--valc)').style('stroke-dasharray','5 4').style('stroke-width',1.5).style('opacity',.7);
+  svg.append('text').attr('x',W-m.r-4).attr('y',y(vm)+(Math.abs(y(vm)-y(mean))<16?(y(vm)>y(mean)?15:-6):15)).attr('text-anchor','end').style('fill','var(--cds-text-secondary)').style('font-size','12px').text((opts.vavg||'average valley')+' '+yfmt(vm))}}
+ const fade=r=>(r.lane==='shared'||r.lane==='busy')?.4:.95;
+ svg.selectAll('circle.v').data(rows.filter(r=>r[vk]!=null)).join('circle').attr('class','v').attr('cx',r=>x(T(r))).attr('cy',r=>y(r[vk])).attr('r',4).style('fill','none').style('stroke','var(--valc)').style('stroke-width',2).style('opacity',r=>(r.lane==='shared'||r.lane==='busy')?.4:.85);
+ svg.selectAll('circle.p').data(pts).join('circle').attr('class','p').attr('cx',r=>x(T(r))).attr('cy',r=>y(r[pk])).attr('r',opts.smooth?3.5:5.5).style('fill',opts.smooth?'var(--gapc)':PC).style('opacity',opts.smooth?(r=>fade(r)*.5):fade);
+ const last=pts[pts.length-1];if(last)svg.append('circle').attr('cx',x(T(last))).attr('cy',y(last[pk])).attr('r',9).style('fill','none').style('stroke','var(--color-fg)').style('stroke-width',1.5).style('stroke-dasharray','3 3');
+ el.replaceChildren(svg.node());const t=rt.tip(el);
+ svg.selectAll('circle.p,circle.v').on('mousemove',(ev,r)=>t.show(ev,rt.md(r.date)+': '+tipfn(r))).on('mouseleave',t.hide)};
+dash.draw('pkpow',el=>{if(!need(el,'peakRuns'))return;rt.peakChart(el,rt.W(dash.data('peakRuns').data),'pPow','lPow','Best and weakest minute of power for each run',v=>Math.round(v)+' W',false,r=>r.pPow+' W best minute, '+(r.lPow!=null?r.lPow+' W weakest running minute, ':'')+r.aPow+' W run average, '+r.km+' km')});
+dash.draw('pkpace',el=>{if(!need(el,'peakRuns'))return;rt.peakChart(el,rt.W(dash.data('peakRuns').data),'pPace','lPace','Best and weakest minute of pace for each run',v=>rt.pace(v),true,r=>rt.pace(r.pPace)+' /km best minute, '+(r.lPace!=null?rt.pace(r.lPace)+' /km slowest running minute, ':'')+rt.pace(r.aPace)+' /km run average, '+r.km+' km')});
+dash.draw('pkswolf',el=>{if(!need(el,'swimPeakRows'))return;rt.peakChart(el,rt.W(dash.data('swimPeakRows').data),'best','worst','Best and worst SWOLF of each swim',v=>Math.round(v*10)/10,true,r=>'best SWOLF '+r.best+', worst '+r.worst+(r.lane==='shared'||r.lane==='busy'?', '+r.lane+' lane':r.lane==='clear'?', clear lane':', lane not recorded'))});
+dash.draw('pklap',el=>{if(!need(el,'swimPeakRows'))return;rt.peakChart(el,rt.W(dash.data('swimPeakRows').data),'fast','slow','Fastest and slowest length of each swim',v=>(Math.round(v*10)/10)+' s',true,r=>'fastest length '+r.fast+' s, slowest '+r.slow+' s'+(r.lane==='shared'||r.lane==='busy'?', '+r.lane+' lane':r.lane==='clear'?', clear lane':', lane not recorded'))});
+dash.draw('gpow',el=>{if(!need(el,'peakRuns'))return;const R=rt.W(dash.data('peakRuns').data).filter(r=>r.gPow!=null);if(!R.length){el.textContent='—';return}rt.peakChart(el,R,'gPow',null,'Power gap between best and weakest minute of each run',v=>Math.round(v)+' W',false,r=>r.gPow+' W gap ('+r.pPow+' best, '+r.lPow+' weakest), '+r.km+' km',{col:'#5a7fb8',avg:'average gap',smooth:true})});
+dash.draw('gpace',el=>{if(!need(el,'peakRuns'))return;const R=rt.W(dash.data('peakRuns').data).filter(r=>r.gPace!=null);if(!R.length){el.textContent='—';return}rt.peakChart(el,R,'gPace',null,'Pace gap between best and slowest minute of each run',v=>Math.round(v)+' s',false,r=>r.gPace+' s/km gap ('+rt.pace(r.pPace)+' best, '+rt.pace(r.lPace)+' slowest), '+r.km+' km',{col:'#5a7fb8',avg:'average gap',smooth:true})});
+dash.draw('gswolf',el=>{if(!need(el,'swimPeakRows'))return;const R=rt.W(dash.data('swimPeakRows').data).filter(r=>r.gBest!=null);if(!R.length){el.textContent='—';return}rt.peakChart(el,R,'gBest',null,'SWOLF spread of each swim',v=>(Math.round(v*10)/10)+'',false,r=>r.gBest+' points ('+r.best+' best, '+r.worst+' worst)'+(r.lane==='shared'||r.lane==='busy'?', '+r.lane+' lane':''),{col:'#5a7fb8',avg:'average spread',smooth:true})});
+dash.draw('glap',el=>{if(!need(el,'swimPeakRows'))return;const R=rt.W(dash.data('swimPeakRows').data).filter(r=>r.gLap!=null);if(!R.length){el.textContent='—';return}rt.peakChart(el,R,'gLap',null,'Length-time spread of each swim',v=>(Math.round(v*10)/10)+' s',false,r=>r.gLap+' s ('+r.fast+' fastest, '+r.slow+' slowest)'+(r.lane==='shared'||r.lane==='busy'?', '+r.lane+' lane':''),{col:'#5a7fb8',avg:'average spread',smooth:true})});
+dash.draw('ctxswolf',el=>{if(!need(el,'swimPeakRows','swimsTyped'))return;const sw=new Map(dash.data('swimsTyped').data.filter(r=>r.swolf!=null).map(r=>[r.date,r.swolf]));const R=rt.W(dash.data('swimPeakRows').data).filter(r=>r.best!=null&&r.worst!=null).map(r=>({...r,mid:sw.get(r.date)})).filter(r=>r.mid!=null);if(!R.length){el.textContent='—';return}rt.bandChart(el,R,'best','worst','mid','Overall SWOLF of each swim, with its best-to-worst range',v=>(Math.round(v*10)/10)+'',r=>'overall '+r.mid+', best '+r.best+', worst '+r.worst+(r.lane==='shared'||r.lane==='busy'?', '+r.lane+' lane':''))});
+dash.draw('ctxlap',el=>{if(!need(el,'swimPeakRows','strokeRows'))return;const A=new Map();dash.data('strokeRows').data.forEach(r=>{if(!(r.n>0)||!Number.isFinite(r.time))return;const a=A.get(r.date)||{n:0,t:0};a.n+=r.n;a.t+=r.n*r.time;A.set(r.date,a)});const R=rt.W(dash.data('swimPeakRows').data).filter(r=>r.fast!=null&&r.slow!=null&&A.has(r.date)).map(r=>({...r,mid:Math.round(A.get(r.date).t/A.get(r.date).n*10)/10}));if(!R.length){el.textContent='—';return}rt.bandChart(el,R,'fast','slow','mid','Average length time of each swim, with its fastest-to-slowest range',v=>(Math.round(v*10)/10)+' s',r=>'average length '+r.mid+' s, fastest '+r.fast+' s, slowest '+r.slow+' s'+(r.lane==='shared'||r.lane==='busy'?', '+r.lane+' lane':''))});
+dash.draw('gaptiles',el=>{const s=rt.ps();if(!s){el.textContent='—';return}
+ const tile=(lab,big,unit,sub)=>{const t=mk('div','tile'),b=mk('div','big');b.append(document.createTextNode(big));if(unit){b.append(document.createTextNode(' '),mk('span','unit',unit))}t.append(mk('div','lab',lab),b,mk('div','sub',sub));return t};
+ el.replaceChildren(
+  tile('Average power gap',String(s.gwAll),'W','Last 5 runs '+s.gwRec+' W · earlier '+s.gwOld+' W · average valley '+s.lwAll+' W (last 5: '+s.lwRec+' W)'),
+  tile('Average pace gap',String(s.gpAll),'s/km','Last 5 runs '+s.gpRec+' · earlier '+s.gpOld+' · average slowest minute '+rt.pace(s.lpAll)+' /km'),
+  tile('Average SWOLF spread',String(s.sgAll),'','Last 5 swims '+s.sgRec),
+  tile('Average length-time spread',String(s.lgAll),'s','Last 5 swims '+s.lgRec+' s'))});
+dash.draw('peaktxt',el=>{const s=rt.ps();if(!s){el.textContent='—';return}
+ if(s.nRuns<3||s.nBest<3||s.nSw<3){el.textContent='Too few sessions in this window to average the peaks ('+s.nRuns+' runs with second-by-second data, '+s.nBest+' swims). Pick a longer window.';return}
+ el.textContent='Across '+s.nRuns+' runs in this window, the best minute averages '+s.pwAll+' W ('+s.gapPct+'% above the run average) and '+rt.pace(s.pcAll)+' /km. The last 5 runs average '+s.pwRec+' W against '+s.pwOld+' W for the earlier ones, and '+rt.pace(s.pcRec)+' /km against '+rt.pace(s.pcOld)+'. In the pool the best SWOLF averages '+s.bsAll+' over '+s.nBest+' swims (last 5: '+s.bsRec+') and the fastest length '+s.flAll+' s over '+s.nSw+' swims (last 5: '+s.flRec+' s).'});
+dash.draw('peaktiles',el=>{const s=rt.ps();if(!s){el.textContent='—';return}
+ const tile=(lab,big,unit,sub)=>{const t=mk('div','tile'),b=mk('div','big');b.append(document.createTextNode(big));if(unit){b.append(document.createTextNode(' '),mk('span','unit',unit))}t.append(mk('div','lab',lab),b,mk('div','sub',sub));return t};
+ el.replaceChildren(
+  tile('Average best minute, power',String(s.pwAll),'W','Last 5 runs '+s.pwRec+' W · earlier '+s.pwOld+' W · run average '+s.apAll+' W'),
+  tile('Average best minute, pace',rt.pace(s.pcAll),'/km','Last 5 runs '+rt.pace(s.pcRec)+' · earlier '+rt.pace(s.pcOld)+' · '+s.nRuns+' runs'),
+  tile('Average best SWOLF',String(s.bsAll),'','Last 5 swims '+s.bsRec+' · average worst SWOLF '+s.wsAll+' (last 5: '+s.wsRec+') · '+s.nBest+' swims'),
+  tile('Average fastest length',String(s.flAll),'s','Last 5 swims '+s.flRec+' s · average slowest '+s.slAll+' s (last 5: '+s.slRec+' s) · '+s.nSw+' swims'))});
+window.rt.strokeChart=(el,rows,key,label,fmt)=>{
+ const dates=[...new Set(rows.map(r=>r.date))].sort(),H=300,m={l:44,r:14,t:28,b:48},b=rt.base(el,H,label),W=b.W,svg=b.svg;
+ const x0=d3.scaleBand().domain(dates).range([m.l,W-m.r]).padding(.25),x1=d3.scaleBand().domain(['breast','free']).range([0,x0.bandwidth()]).padding(.08);
+ const y=d3.scaleLinear().domain([0,d3.max(rows,r=>r[key])*1.2]).range([H-m.b,m.t]);
+ rt.grid(svg,y,4,W,m);
+ const col=s=>dash.colors[s==='breast'?0:1];
+ svg.selectAll('rect.b').data(rows).join('rect').attr('class','b').attr('x',r=>x0(r.date)+x1(r.stroke)).attr('width',x1.bandwidth()).attr('y',r=>y(r[key])).attr('height',r=>y(0)-y(r[key])).attr('rx',2).style('fill',r=>col(r.stroke));
+ svg.selectAll('text.v').data(rows).join('text').attr('class','v').attr('x',r=>x0(r.date)+x1(r.stroke)+x1.bandwidth()/2).attr('y',r=>y(r[key])-5).attr('text-anchor','middle').style('fill','var(--color-fg)').style('font-size','12px').style('font-variant-numeric','tabular-nums').text(r=>fmt(r[key])+' ('+r.n+')');
+ dates.forEach(d=>{svg.append('text').attr('x',x0(d)+x0.bandwidth()/2).attr('y',H-28).attr('text-anchor','middle').style('fill','var(--cds-text-secondary)').style('font-size','12px').text(rt.md(d));
+  if(rows.some(r=>r.date===d&&!r.inMaster))svg.append('text').attr('x',x0(d)+x0.bandwidth()/2).attr('y',H-12).attr('text-anchor','middle').style('fill','var(--cds-text-secondary)').style('font-size','11px').text('not in master')});
+ [['breast','Breaststroke'],['free','Freestyle']].forEach((a,i)=>{const gx=m.l+i*120;svg.append('rect').attr('x',gx).attr('y',6).attr('width',11).attr('height',11).attr('rx',2).style('fill',col(a[0]));svg.append('text').attr('x',gx+16).attr('y',16).style('fill','var(--cds-text-secondary)').style('font-size','12px').text(a[1])});
+ el.replaceChildren(svg.node());const t=rt.tip(el);
+ svg.selectAll('rect.b').on('mousemove',(ev,r)=>t.show(ev,rt.md(r.date)+' '+r.stroke+': '+r.time+' s, '+r.strokes+' strokes, SWOLF '+r.swolf+', '+r.n+' lengths')).on('mouseleave',t.hide)};
+dash.draw('stime',el=>{if(!need(el,'strokeRows'))return;rt.strokeChart(el,rt.W(dash.data('strokeRows').data),'time','Seconds per length by stroke for each swim',v=>v.toFixed(1))});
+dash.draw('scount',el=>{if(!need(el,'strokeRows'))return;rt.strokeChart(el,rt.W(dash.data('strokeRows').data),'strokes','Strokes per length by stroke for each swim',v=>v.toFixed(1))});
+dash.draw('stroketxt',el=>{const g=dash.data('strokeText');if(g.status!=='ok'||!g.data||!g.data[0]){el.textContent='—';return}const s=g.data[0];
+ el.textContent='Seconds per freestyle length against how many free lengths were swum: '+s.freeLine+'. Breaststroke lengths ran '+s.breastLo+' to '+s.breastHi+' s. '+(s.rise>5?'Free is quick in short bursts and slows as the volume grows, so a glide-heavy free costs more when it is sustained.':'Free pace does not slow much as the volume grows.')+' That is '+s.nSwims+' swims, so a pattern to watch.'});
+
+};
