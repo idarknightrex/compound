@@ -199,3 +199,4 @@ dialog.notes .nt-pill:has(input:checked){border-color:var(--color-fg);font-weigh
 dialog.notes .nt-change{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 dialog.notes .nt-change input{width:70px}
 @media (max-width:560px){dialog.notes .nt-row{grid-template-columns:1fr}}
+.rt .sup .ver{text-transform:none;letter-spacing:0;font-variant-numeric:tabular-nums}
