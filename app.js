@@ -253,7 +253,7 @@ dash.draw('tapestry',el=>{
    [[0,p.pow],[1,p.cad],[3,p.pace],[4,p.eff]].forEach(a=>{if(a[1]!=null&&a[1]>=.8)pk.push(a[0])});
    o.run={km:rr.km,pace:rr.pace,power:rr.power,hr:rr.hr,cad:rr.cad,shoe:rr.shoe,temp:rr.temp,cls:rr.cls,dur:rr.km*rr.pace/60,p,pk,rank:ps.length?d3.mean(ps):null}}
   (swims[d]||[]).forEach(s=>o.swims.push({dist:+s.distance_m,dur:num(s.duration_min),swolf:num(s.avg_swolf),breast:num(s.breast_len),free:num(s.free_len),seq:s.lane_seq||'',hr:num(s.avg_hr_bpm),lane:s.lane}));
-  (oth[d]||[]).forEach(x=>{if(x.kind==='walk')o.walk+=+x.minutes;else o.mob.push({type:x.type,min:+x.minutes})});
+  (oth[d]||[]).forEach(x=>{if(x.kind==='walk')o.walk+=+x.minutes;else o.mob.push({type:x.type,min:+x.minutes,hr:num(x.avg_hr_bpm)})});
   const n=nights[d];if(n)o.sleep={hr:+n.sleep_hr,hrv:num(n.hrv)};
   o.rest=!o.run&&!o.swims.length&&!o.mob.length&&!!o.sleep;
   days.push(o)}
@@ -308,7 +308,7 @@ dash.draw('tapestry',el=>{
  L.knit.append('rect').attr('x',0).attr('y',0).attr('width',880).attr('height',VH).attr('fill','url(#moKnit)').attr('clip-path','url(#moClip)').style('pointer-events','none');
  const hm=defs.append('mask').attr('id','moHoles').attr('maskUnits','userSpaceOnUse').attr('x',0).attr('y',0).attr('width',880).attr('height',VH);hm.append('rect').attr('width',880).attr('height',VH).attr('fill','#fff');
  [L.ground,L.glow,L.haze,L.stones,L.sat,L.knit].forEach(x=>x.attr('mask','url(#moHoles)'));
- const HRMAX=CFG.hrMax,HRREST=CFG.hrRest,trimp=(m,h)=>{if(!(m>0)||!(h>0))return 0;const x=Math.max(0,Math.min(1,(h-HRREST)/(HRMAX-HRREST)));return m*x*.64*Math.exp(1.92*x)},dayMin=d=>trimp(d.run?d.run.dur:0,d.run?d.run.hr:0)+d3.sum(d.swims,s=>trimp(s.dur,s.hr))+d3.sum(d.mob,m=>trimp(m.min,72))+trimp(d.walk,86),mm=days.map(dayMin).filter(v=>v>0).sort(d3.ascending),P90=d3.quantile(mm,.9)||60;
+ const HRMAX=CFG.hrMax,HRREST=CFG.hrRest,trimp=(m,h)=>{if(!(m>0)||!(h>0))return 0;const x=Math.max(0,Math.min(1,(h-HRREST)/(HRMAX-HRREST)));return m*x*.64*Math.exp(1.92*x)},dayMin=d=>trimp(d.run?d.run.dur:0,d.run?d.run.hr:0)+d3.sum(d.swims,s=>trimp(s.dur,s.hr))+d3.sum(d.mob,m=>trimp(m.min,m.hr||72))+trimp(d.walk,86),mm=days.map(dayMin).filter(v=>v>0).sort(d3.ascending),P90=d3.quantile(mm,.9)||60;
  const pr=(arr,v)=>arr.filter(x=>x<v).length/Math.max(1,arr.length-1);
  const hrs=days.filter(d=>d.sleep).map(d=>d.sleep.hr),hvs=days.filter(d=>d.sleep&&d.sleep.hrv!=null).map(d=>d.sleep.hrv);
  days.forEach(d=>{if(!d.sleep){d.rec=null;d.ch=null;d.use=0;d.low=0;return}const a=pr(hrs,d.sleep.hr),b=d.sleep.hrv!=null?1-pr(hvs,d.sleep.hrv):a;d.rec=(a+b)/2;d.ch=1-d.rec;d.use=Math.min(1,dayMin(d)/P90)*d.ch;d.low=d.rec>.72?Math.min(1,(d.rec-.72)/.28):0});

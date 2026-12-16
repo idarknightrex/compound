@@ -14,6 +14,23 @@
   const iso = t => new Date(t).toISOString().slice(0, 10);
   const shift = (d, n) => iso(Date.parse(d + 'T00:00:00Z') + n * DAY);
 
+  /* CSV -> array of objects with string values. (d3.csvParse builds code with new Function,
+     which the page's security policy does not allow.) */
+  function csvObjects(text){
+    const rows = []; let field = '', row = [], q = false;
+    for (let i = 0; i < text.length; i++){
+      const c = text[i];
+      if (q){ if (c === '"'){ if (text[i + 1] === '"'){ field += '"'; i++; } else q = false; } else field += c; }
+      else if (c === '"') q = true;
+      else if (c === ','){ row.push(field); field = ''; }
+      else if (c === '\n'){ row.push(field.replace(/\r$/, '')); rows.push(row); row = []; field = ''; }
+      else field += c;
+    }
+    if (field !== '' || row.length){ row.push(field); rows.push(row); }
+    const head = rows.shift() || [];
+    return rows.filter(r => r.length > 1 || r[0] !== '').map(r => Object.fromEntries(head.map((h, i) => [h, r[i] == null ? '' : r[i]])));
+  }
+
   async function fetchText(url){
     const r = await fetch(url, {cache: 'no-cache'});
     if (!r.ok) throw new Error(url + ': ' + r.status);
@@ -23,7 +40,7 @@
   async function loadSample(base){
     const tables = {};
     await Promise.all(Object.entries(TABLES).map(async ([name, file]) => {
-      try { tables[name] = d3.csvParse(await fetchText(base + file)); }
+      try { tables[name] = csvObjects(await fetchText(base + file)); }
       catch (e) { tables[name] = []; }
     }));
     let settings = {};
@@ -70,9 +87,17 @@
     tables: TABLES,
     config,
     async load(){
-      const out = await loadSample('sample-data/');
       const saved = CompoundSettings.read();
+      let mine = null;
+      try { mine = window.CompoundStore ? await CompoundStore.load() : null; } catch (e) { console.warn(e); }
+      if (mine){
+        const n = k => (mine[k] || []).length;
+        return {tables: mine, settings: saved || {}, mine: true,
+          label: 'Your data: ' + n('runs') + ' runs, ' + n('swims') + ' swims, ' + n('nights') + ' nights. Kept only in this browser.'};
+      }
+      const out = await loadSample('sample-data/');
       if (saved) out.settings = saved;           // your saved settings win over the sample's
+      out.label += ' Use Import to see your own.';
       return out;
     }
   };

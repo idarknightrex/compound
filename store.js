@@ -1,0 +1,123 @@
+/* Compound store: imported rows kept in this browser (IndexedDB), and the merge
+   that turns them into the tables the views read. */
+(function(){
+  'use strict';
+  const DB = 'compound', VER = 1;
+  let dbp = null;
+  function db(){
+    if (dbp) return dbp;
+    dbp = new Promise((res, rej) => {
+      const r = indexedDB.open(DB, VER);
+      r.onupgradeneeded = () => {
+        const d = r.result;
+        ['records', 'nights', 'files'].forEach(n => { if (!d.objectStoreNames.contains(n)) d.createObjectStore(n); });
+      };
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => rej(r.error);
+    });
+    return dbp;
+  }
+  const tx = async (stores, mode, fn) => {
+    const d = await db();
+    return new Promise((res, rej) => {
+      const t = d.transaction(stores, mode); let out;
+      Promise.resolve(fn(t)).then(v => { out = v; });
+      t.oncomplete = () => res(out); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error);
+    });
+  };
+  const all = store => tx([store], 'readonly', t => new Promise(r => { const q = t.objectStore(store).getAll(); q.onsuccess = () => r(q.result); }));
+  const keys = store => tx([store], 'readonly', t => new Promise(r => { const q = t.objectStore(store).getAllKeys(); q.onsuccess = () => r(q.result); }));
+
+  const recKey = r => [r.src, r.source || '', r.kind, r.type || '', r.start].join('|');
+  const nightKey = n => [n.date, n.source || '', n.asleepSec || 0].join('|');
+
+  async function add(records, nights, fileKeys){
+    return tx(['records', 'nights', 'files'], 'readwrite', t => {
+      const R = t.objectStore('records'), N = t.objectStore('nights'), F = t.objectStore('files');
+      records.forEach(r => R.put(r, recKey(r)));
+      nights.forEach(n => N.put(n, nightKey(n)));
+      const now = Date.now();
+      fileKeys.forEach(k => F.put(now, k));
+    });
+  }
+  async function clear(){
+    return tx(['records', 'nights', 'files'], 'readwrite', t => { ['records', 'nights', 'files'].forEach(n => t.objectStore(n).clear()); });
+  }
+  async function counts(){
+    const [r, n, f] = await Promise.all([keys('records'), keys('nights'), keys('files')]);
+    return {records: r.length, nights: n.length, files: f.length};
+  }
+
+  /* ---------- merge ---------- */
+  const filled = v => v !== '' && v != null && !(typeof v === 'number' && Number.isNaN(v));
+  const score = r => (r.src === 'csv' ? 100 : 0) + Object.values(r).filter(filled).length;
+  const T = s => Date.parse(s + 'Z');
+
+  function dedupe(records){
+    // the same session can arrive as a per-workout file, in a JSON export, in a Markdown export,
+    // and from a second app (e.g. Garmin Connect). Same kind, starts within 10 minutes: one session.
+    const groupKey = r => r.kind === 'mob' ? 'mob' : r.kind;
+    const sorted = records.slice().sort((a, b) => a.start < b.start ? -1 : 1), out = [];
+    const open = {};
+    sorted.forEach(r => {
+      const g = groupKey(r), cur = open[g];
+      if (cur && Math.abs(T(r.start) - T(cur[0].start)) <= 10 * 60e3) cur.push(r);
+      else { if (cur) out.push(cur); open[g] = [r]; }
+    });
+    Object.values(open).forEach(c => out.push(c));
+    return out.map(group => {
+      group.sort((a, b) => score(b) - score(a));
+      const best = Object.assign({}, group[0]);
+      group.slice(1).forEach(o => Object.keys(o).forEach(k => { if (!filled(best[k]) && filled(o[k])) best[k] = o[k]; }));
+      return best;
+    }).sort((a, b) => a.start < b.start ? -1 : 1);
+  }
+
+  function pickNights(nights){
+    // one night per wake date: the watch's longest session if it has one, otherwise the longest of any app.
+    const by = {};
+    nights.forEach(n => (by[n.date] = by[n.date] || []).push(n));
+    return Object.keys(by).sort().map(d => {
+      const L = by[d].filter(n => n.asleepSec >= 3 * 3600);
+      const pool = L.length ? L : by[d];
+      const watch = pool.filter(n => !/autosleep/i.test(n.source));
+      const from = watch.length ? watch : pool;
+      return from.sort((a, b) => b.asleepSec - a.asleepSec)[0];
+    });
+  }
+
+  function tables(records, nights, annotations){
+    const A = annotations || {};
+    const recs = dedupe(records);
+    const runs = [], peaks = [], swims = [], strokes = [], swimPeaks = [], other = [];
+    recs.forEach(r => {
+      const a = A[r.start] || {};
+      if (r.kind === 'run'){
+        runs.push({date: r.date, distance_km: r.distance_km, pace_s_per_km: r.pace_s_per_km, avg_hr_bpm: r.avg_hr_bpm,
+          avg_power_w: r.avg_power_w, cadence_spm: r.cadence_spm, shoe: a.shoe || r.shoe || '', temp_c: r.temp_c});
+        if (r.peak) peaks.push(r.peak);
+      } else if (r.kind === 'swim'){
+        swims.push({date: r.date, distance_m: r.distance_m, avg_swolf: r.avg_swolf, avg_hr_bpm: r.avg_hr_bpm, lane: a.lane || r.lane || '',
+          duration_min: r.duration_min, breast_len: r.breast_len, free_len: r.free_len, clear_pct: r.clear_pct, lane_seq: r.lane_seq});
+        (r.strokes || []).forEach(s => strokes.push(s));
+        if (r.swimPeak) swimPeaks.push(Object.assign({}, r.swimPeak, {lane: a.lane || ''}));
+      } else {
+        other.push({date: r.date, kind: r.kind === 'walk' ? 'walk' : 'mob', minutes: r.minutes, type: r.type, avg_hr_bpm: r.avg_hr_bpm});
+      }
+    });
+    const N = pickNights(nights);
+    return {
+      runs, peaks, swims, strokes, swimPeaks, other,
+      nights: N.map(n => ({date: n.date, sleep_hr: n.sleep_hr, hrv: n.hrv})),
+      sleep: N.map(n => ({date: n.date, sleep_hr_avg: n.sleep_hr, sleep_hr_floor: n.sleep_floor, hrv_ms: n.hrv}))
+    };
+  }
+
+  async function load(annotations){
+    const [records, nights] = await Promise.all([all('records'), all('nights')]);
+    if (!records.length && !nights.length) return null;
+    return tables(records, nights, annotations);
+  }
+
+  window.CompoundStore = {add, clear, counts, load, keys: () => keys('files'), _tables: tables};
+})();

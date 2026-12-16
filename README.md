@@ -22,7 +22,9 @@ Early. The views run in the browser on the synthetic sample data. Importing your
 | Path | What it holds |
 |---|---|
 | `index.html`, `app.css`, `app.js` | The page, its styling, and the views and calculations |
-| `data.js` | Where the tables come from (today: `sample-data/`) |
+| `data.js` | Where the tables come from: your imported data, or `sample-data/` |
+| `import.js`, `import-worker.js`, `store.js` | Reading export files, and keeping the result in the browser |
+| `settings.js` | The settings panel |
 | `runtime.js` | The small layer the views draw through |
 | `vendor/` | d3, bundled so the app works offline, with its licence |
 | `docs/design.md` | The decisions behind the views: stance, load and recovery, ranks, colour, data-quality rules |
@@ -34,7 +36,15 @@ Early. The views run in the browser on the synthetic sample data. Importing your
 
 ## Inputs
 
-Planned, in this order: Apple Health export, CSV, FIT, GPX. A lowest-data mode (time, elevation and temperature, no heart rate) is intended so the app is still useful without a watch.
+Use **Import** and pick (or drop) the folder your exports land in. Only files not seen before are read, so importing again after new workouts is quick.
+
+Read today:
+- per-workout CSV files with second-by-second data (runs, pool swims and other sessions), named like `2026-09-10-051128-Outdoor_Running-<device>.csv`
+- Health Export Kit exports, JSON or Markdown: workouts and sleep sessions
+- zip files containing any of the above
+- `compound-settings.json`, if you keep a copy of your settings beside your exports
+
+The same session found in several files (or recorded by two apps) is counted once. Planned next: FIT and GPX files, shoe and lane notes per session, and a lowest-data mode (time, elevation and temperature, no heart rate) so the app is still useful without a watch.
 
 ## Running it locally (for development)
 
@@ -48,7 +58,7 @@ then open `http://localhost:8000` in Safari or any other browser.
 
 ## Privacy
 
-Local-first. There is no backend and no account. Imported files are read in the browser and kept in the browser's own storage.
+Local-first. There is no backend and no account. Imported files are read in the browser and kept in the browser's own storage. The page carries a security policy that blocks it from connecting to any address other than the one it was loaded from, so your data cannot be sent anywhere, even by mistake.
 
 ## Roadmap
 

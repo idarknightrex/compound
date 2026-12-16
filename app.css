@@ -182,3 +182,8 @@ dialog.settings .grow{flex:1}
 dialog.settings button.primary{background:var(--color-fg);color:var(--color-bg);border-color:var(--color-fg)}
 dialog.settings button.quiet{background:transparent}
 @media (max-width:560px){dialog.settings .set-row{grid-template-columns:1fr 1fr}dialog.settings .set-row .set-x{justify-self:start}}
+/* Import */
+dialog.importer .imp-drop{display:flex;flex-direction:column;align-items:center;gap:8px;border:2px dashed var(--color-border-line);border-radius:12px;padding:26px 16px;margin:14px 0;text-align:center}
+dialog.importer .imp-drop.on{border-color:var(--color-fg)}
+dialog.importer progress{width:100%;height:8px}
+dialog.importer .imp-line{display:block;margin-top:4px}

@@ -65,6 +65,9 @@
       const shoes = Array.from(new Set((loaded.tables.runs || []).map(r => r.shoe).filter(Boolean)));
       CompoundSettings.open(loaded.settings, shoes);
     });
+    const imp = document.getElementById('open-import');
+    if (imp) imp.addEventListener('click', () => CompoundImport.open());
     window.startApp();
   };
+  document.addEventListener('DOMContentLoaded', () => Compound.boot());
 })();
