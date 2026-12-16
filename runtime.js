@@ -67,6 +67,8 @@
     });
     const imp = document.getElementById('open-import');
     if (imp) imp.addEventListener('click', () => CompoundImport.open());
+    const nb = document.getElementById('open-notes');
+    if (nb) { nb.hidden = !loaded.mine; nb.addEventListener('click', () => CompoundNotes.open()); }
     window.startApp();
   };
   document.addEventListener('DOMContentLoaded', () => Compound.boot());

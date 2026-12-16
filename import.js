@@ -54,7 +54,7 @@
     ];
     if (result.skipped.length) lines.push('Skipped ' + result.skipped.length + ': ' + result.skipped.slice(0, 4).join('; ') + (result.skipped.length > 4 ? '; …' : ''));
     if (result.failed.length) lines.push('Could not read ' + result.failed.length + ': ' + result.failed.slice(0, 3).join('; '));
-    ui.done(lines);
+    ui.done(lines, result.records.filter(r => r.kind === 'run' || r.kind === 'swim').map(r => r.start + '|' + r.kind));
   }
 
   function open(){
@@ -67,12 +67,16 @@
       el('strong', {}, 'Drop your exports folder here'),
       el('span', {}, 'or'),
       el('button', {type: 'button', onclick: () => input.click()}, f && f.name ? 'Choose “' + f.name + '” again' : 'Choose a folder'));
-    const showBtn = el('button', {type: 'button', class: 'primary', hidden: '', onclick: () => location.reload()}, 'Show my data');
+    const showBtn = el('button', {type: 'button', class: 'primary', hidden: '', onclick: async () => {
+      dlg.close();
+      const asked = window.CompoundNotes && showBtn._fresh && showBtn._fresh.length ? await CompoundNotes.open({onlyNew: showBtn._fresh}) : false;
+      if (!asked) location.reload();
+    }}, 'Show my data');
     let busy = false;
     const ui = {
       status: t => { status.textContent = t; },
       progress: (i, n, name) => { bar.hidden = false; bar.max = n; bar.value = i; status.textContent = 'Reading ' + (i + 1) + ' of ' + n + ': ' + name; },
-      done: lines => { bar.hidden = true; status.replaceChildren(...lines.map(l => el('span', {class: 'imp-line'}, l))); showBtn.hidden = false; }
+      done: (lines, fresh) => { bar.hidden = true; status.replaceChildren(...lines.map(l => el('span', {class: 'imp-line'}, l))); showBtn.hidden = false; showBtn._fresh = fresh; }
     };
     const go = async (list, name) => {
       if (busy) return; busy = true;

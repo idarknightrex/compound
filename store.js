@@ -134,5 +134,31 @@
     return tables(records, nights, readNotes());
   }
 
-  window.CompoundStore = {add, clear, counts, load, keys: () => keys('files'), _tables: tables};
+  /* ---------- notes ---------- */
+  const NOTES = 'compound-notes-v1';
+  function writeNotes(list){ try { localStorage.setItem(NOTES, JSON.stringify(list)); return true; } catch (e) { return false; } }
+  function upsertNotes(updates){
+    const list = readNotes();
+    updates.forEach(u => {
+      const same = n => n.date === u.date && n.kind === u.kind && (!n.start || !u.start || n.start === u.start);
+      const i = list.findIndex(same);
+      const merged = Object.assign({}, i >= 0 ? list[i] : {}, u);
+      if (i >= 0) list[i] = merged; else list.push(merged);
+    });
+    list.sort((a, b) => (a.date + (a.start || '')) < (b.date + (b.start || '')) ? -1 : 1);
+    return writeNotes(list);
+  }
+  const COLS = ['date', 'start', 'kind', 'shoe', 'lane', 'clear_pct', 'lane_seq', 'temp_c', 'avg_hr_bpm', 'note'];
+  function notesCSV(){
+    const q = v => { v = v == null ? '' : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+    return [COLS.join(',')].concat(readNotes().map(n => COLS.map(c => q(n[c])).join(','))).join('\n') + '\n';
+  }
+  /* runs and swims, one per session, newest first, each with its note */
+  async function sessions(){
+    const find = noteFinder(readNotes());
+    return dedupe(await all('records')).filter(r => r.kind === 'run' || r.kind === 'swim')
+      .map(r => Object.assign({}, r, {note: find(r)})).reverse();
+  }
+
+  window.CompoundStore = {add, clear, counts, load, sessions, notes: {read: readNotes, upsert: upsertNotes, csv: notesCSV}, keys: () => keys('files'), _tables: tables};
 })();
