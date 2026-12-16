@@ -157,3 +157,28 @@ body{padding:24px max(16px,env(safe-area-inset-right,0px)) 48px max(16px,env(saf
 .rt .acc{display:flex;gap:6px;justify-content:flex-end;margin:var(--cds-gap-sm) 0}
 .rt .acc button{font:inherit;font-size:var(--cds-font-size-caption);padding:4px 12px;border:1px solid var(--color-border-line);border-radius:16px;background:transparent;color:var(--color-fg);cursor:pointer}
 
+/* Settings panel */
+.rt .tb-btns{display:flex;gap:8px;flex-wrap:wrap}
+.rt .tb-btns button,dialog.settings button{border:1px solid var(--color-border-line);background:var(--color-panel);color:var(--color-fg);border-radius:8px;padding:6px 12px;cursor:pointer}
+dialog.settings{max-width:640px;width:calc(100% - 32px);border:1px solid var(--color-border-line);border-radius:14px;background:var(--color-panel);color:var(--color-fg);padding:20px 22px;box-shadow:var(--cds-shadow-popover)}
+dialog.settings::backdrop{background:rgba(10,12,18,.45)}
+dialog.settings h2{margin:0 0 4px;font-family:var(--font-anthropic-serif);font-weight:400;font-size:24px}
+dialog.settings fieldset{border:0;border-top:1px solid var(--color-border-line);margin:14px 0 0;padding:12px 0 0;min-width:0}
+dialog.settings legend{font-weight:600;padding:0 6px 0 0}
+dialog.settings .set-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+dialog.settings .set-f{display:flex;flex-direction:column;gap:4px;min-width:0}
+dialog.settings .set-l{font-size:13px;font-weight:600}
+dialog.settings .set-h,dialog.settings .note{font-size:12.5px;color:var(--color-fg-muted);margin:0}
+dialog.settings input,dialog.settings select{font:inherit;color:var(--color-fg);background:var(--color-bg);border:1px solid var(--color-border-line);border-radius:7px;padding:6px 8px;min-width:0}
+dialog.settings input[type=color]{padding:2px;width:44px;height:32px}
+dialog.settings .set-rows{display:flex;flex-direction:column;gap:8px;margin:10px 0}
+dialog.settings .set-row{display:grid;grid-template-columns:1.3fr 1fr 1fr 1fr auto;gap:6px;align-items:center}
+dialog.settings .set-row.shoe{grid-template-columns:1fr auto}
+dialog.settings .set-shoe{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+dialog.settings .set-x{padding:4px 10px}
+dialog.settings .set-msg{min-height:1.2em;font-size:13px;margin:12px 0 0;color:var(--color-fg)}
+dialog.settings .set-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}
+dialog.settings .grow{flex:1}
+dialog.settings button.primary{background:var(--color-fg);color:var(--color-bg);border-color:var(--color-fg)}
+dialog.settings button.quiet{background:transparent}
+@media (max-width:560px){dialog.settings .set-row{grid-template-columns:1fr 1fr}dialog.settings .set-row .set-x{justify-self:start}}

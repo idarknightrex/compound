@@ -58,6 +58,7 @@
     });
 
     return {
+      classOf: CompoundSettings.classOf(s.classEdges),
       hrMax: +s.hrMax > 0 ? +s.hrMax : 185,
       hrRest: +s.hrRest > 0 ? +s.hrRest : 60,
       timeZone: s.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone,
@@ -68,6 +69,11 @@
   window.CompoundData = {
     tables: TABLES,
     config,
-    async load(){ return loadSample('sample-data/'); }
+    async load(){
+      const out = await loadSample('sample-data/');
+      const saved = CompoundSettings.read();
+      if (saved) out.settings = saved;           // your saved settings win over the sample's
+      return out;
+    }
   };
 })();

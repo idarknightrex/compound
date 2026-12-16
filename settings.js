@@ -1,0 +1,144 @@
+/* Compound settings: the personal constants, kept in this browser.
+   Nothing here is sent anywhere. A copy can be saved as compound-settings.json
+   next to your exports, so the settings travel with your data. */
+(function(){
+  'use strict';
+  const KEY = 'compound-settings-v1';
+  const TYPES = ['building', 'maintaining', 'recovery', 'injured'];
+  const DEFAULT_EDGES = [4.9, 5.7, 7.6, 10];
+
+  function read(){
+    try { const v = JSON.parse(localStorage.getItem(KEY) || 'null'); return v && typeof v === 'object' ? v : null; }
+    catch (e) { return null; }
+  }
+  function write(s){
+    try { localStorage.setItem(KEY, JSON.stringify(s)); return true; } catch (e) { return false; }
+  }
+
+  /* Distance classes: edges in km -> a function from km to a label. */
+  function classOf(edges){
+    const e = (Array.isArray(edges) && edges.length ? edges : DEFAULT_EDGES)
+      .map(Number).filter(x => x > 0).sort((a, b) => a - b);
+    const f = x => String(Math.round(x * 10) / 10);
+    return km => {
+      if (km < e[0]) return 'under ' + f(e[0]) + ' km';
+      for (let i = 1; i < e.length; i++) if (km < e[i]) return f(e[i - 1]) + ' to ' + f(e[i]) + ' km';
+      return f(e[e.length - 1]) + ' km+';
+    };
+  }
+
+  /* ---------- the panel ---------- */
+  const el = (tag, attrs, ...kids) => {
+    const n = document.createElement(tag);
+    Object.entries(attrs || {}).forEach(([k, v]) => {
+      if (k === 'class') n.className = v; else if (k.startsWith('on')) n.addEventListener(k.slice(2), v); else if (v != null) n.setAttribute(k, v);
+    });
+    kids.flat().forEach(k => n.append(k));
+    return n;
+  };
+  const field = (label, input, hint) => el('label', {class: 'set-f'}, el('span', {class: 'set-l'}, label), input, hint ? el('span', {class: 'set-h'}, hint) : '');
+
+  function open(current, shoesInData){
+    const s = JSON.parse(JSON.stringify(current || {}));
+    s.blocks = Array.isArray(s.blocks) ? s.blocks : [];
+    s.shoes = s.shoes || {};
+    const dlg = el('dialog', {class: 'settings', 'aria-labelledby': 'set-title'});
+
+    const hrMax = el('input', {type: 'number', min: 120, max: 230, step: 1, value: s.hrMax || '', placeholder: '185', inputmode: 'numeric'});
+    const hrRest = el('input', {type: 'number', min: 30, max: 100, step: 1, value: s.hrRest || '', placeholder: '60', inputmode: 'numeric'});
+    const tz = el('input', {type: 'text', value: s.timeZone || '', placeholder: Intl.DateTimeFormat().resolvedOptions().timeZone, spellcheck: 'false'});
+    const edges = el('input', {type: 'text', value: (s.classEdges || DEFAULT_EDGES).join(', '), spellcheck: 'false'});
+
+    const blockRows = el('div', {class: 'set-rows'});
+    const addBlock = b => {
+      const name = el('input', {type: 'text', value: b.name || '', placeholder: 'Name', 'aria-label': 'Block name'});
+      const type = el('select', {'aria-label': 'Block type'}, TYPES.map(t => { const o = el('option', {value: t}, t); if (t === (b.type || 'building')) o.selected = true; return o; }));
+      const from = el('input', {type: 'date', value: b.from || '', 'aria-label': 'Starts'});
+      const to = el('input', {type: 'date', value: b.to || '', 'aria-label': 'Ends (optional)'});
+      const row = el('div', {class: 'set-row'}, name, type, from, to,
+        el('button', {type: 'button', class: 'set-x', 'aria-label': 'Remove block', onclick: () => row.remove()}, '×'));
+      row._get = () => ({name: name.value.trim(), type: type.value, from: from.value, to: to.value || undefined});
+      blockRows.append(row);
+    };
+    s.blocks.forEach(addBlock);
+
+    const shoeRows = el('div', {class: 'set-rows'});
+    const names = Array.from(new Set(Object.keys(s.shoes).concat(shoesInData || []))).filter(Boolean);
+    const auto = (window.CFG && CFG.shoeColors) || {};
+    names.forEach(n => {
+      const c = el('input', {type: 'color', value: s.shoes[n] || auto[n] || '#9ca3af', 'aria-label': 'Colour for ' + n});
+      const row = el('div', {class: 'set-row shoe'}, el('span', {class: 'set-shoe'}, n), c);
+      row._get = () => [n, c.value];
+      shoeRows.append(row);
+    });
+
+    const msg = el('p', {class: 'set-msg', role: 'status'});
+    const collect = () => {
+      const out = {};
+      if (+hrMax.value) out.hrMax = +hrMax.value;
+      if (+hrRest.value) out.hrRest = +hrRest.value;
+      if (tz.value.trim()) out.timeZone = tz.value.trim();
+      const e = edges.value.split(/[,\s]+/).map(Number).filter(x => x > 0);
+      if (e.length) out.classEdges = e.sort((a, b) => a - b);
+      out.blocks = Array.from(blockRows.children).map(r => r._get()).filter(b => b.from);
+      out.shoes = Object.fromEntries(Array.from(shoeRows.children).map(r => r._get()));
+      return out;
+    };
+    const check = o => {
+      if (o.hrMax && o.hrRest && o.hrRest >= o.hrMax) return 'Resting heart rate has to be below maximum.';
+      if (o.timeZone) { try { Intl.DateTimeFormat('en', {timeZone: o.timeZone}); } catch (e) { return 'Time zone not recognised. Use a name like America/Toronto.'; } }
+      for (const b of o.blocks) if (b.to && b.to < b.from) return 'A block ends before it starts: ' + (b.name || b.from) + '.';
+      return '';
+    };
+
+    const save = () => {
+      const o = collect(), bad = check(o);
+      if (bad) { msg.textContent = bad; return; }
+      if (!write(o)) { msg.textContent = 'This browser would not save settings (private window?).'; return; }
+      dlg.close(); location.reload();
+    };
+    const download = () => {
+      const o = collect(), bad = check(o);
+      if (bad) { msg.textContent = bad; return; }
+      const a = el('a', {href: URL.createObjectURL(new Blob([JSON.stringify(o, null, 2)], {type: 'application/json'})), download: 'compound-settings.json'});
+      document.body.append(a); a.click(); a.remove();
+      msg.textContent = 'Saved compound-settings.json to your downloads. Put it in your exports folder and it is picked up on the next import.';
+    };
+    const reset = () => {
+      try { localStorage.removeItem(KEY); } catch (e) {}
+      dlg.close(); location.reload();
+    };
+
+    dlg.append(
+      el('form', {method: 'dialog', onsubmit: e => { e.preventDefault(); save(); }},
+        el('h2', {id: 'set-title'}, 'Settings'),
+        el('p', {class: 'note'}, 'These stay in this browser. Nothing is sent anywhere.'),
+        el('fieldset', {}, el('legend', {}, 'Heart rate'),
+          el('div', {class: 'set-grid'},
+            field('Maximum', hrMax, 'bpm. Used to weight load.'),
+            field('Resting', hrRest, 'bpm. A typical morning value.'))),
+        el('fieldset', {}, el('legend', {}, 'Where and how'),
+          el('div', {class: 'set-grid'},
+            field('Time zone', tz, 'Session times are read in this zone.'),
+            field('Distance classes', edges, 'Edges in km. Runs are ranked against their class.'))),
+        el('fieldset', {}, el('legend', {}, 'Training blocks'),
+          el('p', {class: 'set-h'}, 'The latest block is the one the page compares against. Injured blocks are shaded on the peak charts. Leave the end empty and a block runs until the next one starts.'),
+          blockRows,
+          el('button', {type: 'button', class: 'set-add', onclick: () => addBlock({})}, 'Add a block')),
+        el('fieldset', {}, el('legend', {}, 'Shoes'),
+          names.length ? shoeRows : el('p', {class: 'set-h'}, 'Shoes appear here once runs with a shoe are imported.')),
+        msg,
+        el('div', {class: 'set-actions'},
+          el('button', {type: 'button', class: 'quiet', onclick: reset}, 'Reset to defaults'),
+          el('span', {class: 'grow'}),
+          el('button', {type: 'button', class: 'quiet', onclick: download}, 'Save a copy to file'),
+          el('button', {type: 'button', onclick: () => dlg.close()}, 'Cancel'),
+          el('button', {type: 'submit', class: 'primary'}, 'Save')))
+    );
+    dlg.addEventListener('close', () => dlg.remove());
+    document.body.append(dlg);
+    dlg.showModal();
+  }
+
+  window.CompoundSettings = {KEY, read, write, classOf, open, DEFAULT_EDGES};
+})();

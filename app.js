@@ -46,7 +46,7 @@ dash.calc('tapestry',{title:'Tapestry runs',description:'Every run with percenti
  const HM={};pk.forEach(q=>{if(q.low60_w!==''&&q.low60_w!=null&&+q.avg_power_w>0&&Number.isFinite(+q.low60_w))HM[q.date]=Math.round((+q.p60_w-+q.low60_w)/+q.avg_power_w*1000)/10});const hv=Object.values(HM);
  const D=s=>Date.UTC(+s.slice(0,4),+s.slice(5,7)-1,+s.slice(8,10));
  const R=runs.map(r=>({date:r.date,t:D(r.date),km:+r.distance_km,pace:+r.pace_s_per_km,power:+r.avg_power_w,hr:+r.avg_hr_bpm,cad:+r.cadence_spm,shoe:r.shoe||'',temp:r.temp_c===''||r.temp_c==null?null:+r.temp_c})).filter(r=>r.t>=D(CFG.start)&&r.pace>0&&r.power>0&&r.hr>0&&r.cad>0).sort((a,b)=>a.t-b.t);
- const cl=k=>k<4.9?'under 5 km':k<5.7?'5 km':k<7.6?'6 to 7.5 km':k<10?'8 to 9.9 km':'10 km+';
+ const cl=CFG.classOf;
  R.forEach(r=>{r.eff=r.power/r.hr;r.cls=cl(r.km)});const grp={};R.forEach(r=>{(grp[r.cls]=grp[r.cls]||[]).push(r)});
  const pc=(k,sign)=>Object.values(grp).forEach(g=>{const v=g.map(r=>sign*r[k]).sort((a,b)=>a-b);g.forEach(r=>{const x=sign*r[k];r['p_'+k]=g.length<5?null:Math.round(v.filter(y=>y<x).length/(g.length-1)*100)/100})});
  pc('power',1);pc('cad',1);pc('pace',-1);pc('eff',1);

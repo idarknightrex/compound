@@ -60,6 +60,11 @@
     Compound.setTables(loaded.tables);
     const note = document.getElementById('src-note');
     if (note) note.textContent = loaded.label || '';
+    const btn = document.getElementById('open-settings');
+    if (btn) btn.addEventListener('click', () => {
+      const shoes = Array.from(new Set((loaded.tables.runs || []).map(r => r.shoe).filter(Boolean)));
+      CompoundSettings.open(loaded.settings, shoes);
+    });
     window.startApp();
   };
 })();
