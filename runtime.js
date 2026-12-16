@@ -58,6 +58,12 @@
     catch (e) { console.error(e); document.querySelector('.rt').insertAdjacentHTML('afterbegin', '<p class="note">Could not load data: ' + String(e).replace(/</g, '&lt;') + '</p>'); return; }
     window.CFG = CompoundData.config(loaded.tables, loaded.settings);
     Compound.setTables(loaded.tables);
+    const who = String((loaded.settings || {}).name || '').trim();
+    if (who) {
+      const h1 = document.querySelector('.rt h1');
+      if (h1) h1.textContent = who + '\u2019s training';
+      document.title = who + '\u2019s training · Compound';
+    }
     const note = document.getElementById('src-note');
     if (note) note.textContent = loaded.label || '';
     const btn = document.getElementById('open-settings');

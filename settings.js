@@ -44,6 +44,7 @@
     s.shoes = s.shoes || {};
     const dlg = el('dialog', {class: 'settings', 'aria-labelledby': 'set-title'});
 
+    const who = el('input', {type: 'text', value: s.name || '', placeholder: 'Optional', autocomplete: 'given-name', maxlength: 40});
     const hrMax = el('input', {type: 'number', min: 120, max: 230, step: 1, value: s.hrMax || '', placeholder: '185', inputmode: 'numeric'});
     const hrRest = el('input', {type: 'number', min: 30, max: 100, step: 1, value: s.hrRest || '', placeholder: '60', inputmode: 'numeric'});
     const tz = el('input', {type: 'text', value: s.timeZone || '', placeholder: Intl.DateTimeFormat().resolvedOptions().timeZone, spellcheck: 'false'});
@@ -75,6 +76,7 @@
     const msg = el('p', {class: 'set-msg', role: 'status'});
     const collect = () => {
       const out = {};
+      if (who.value.trim()) out.name = who.value.trim();
       if (+hrMax.value) out.hrMax = +hrMax.value;
       if (+hrRest.value) out.hrRest = +hrRest.value;
       if (tz.value.trim()) out.timeZone = tz.value.trim();
@@ -113,6 +115,8 @@
       el('form', {method: 'dialog', onsubmit: e => { e.preventDefault(); save(); }},
         el('h2', {id: 'set-title'}, 'Settings'),
         el('p', {class: 'note'}, 'These stay in this browser. Nothing is sent anywhere.'),
+        el('fieldset', {}, el('legend', {}, 'You'),
+          el('div', {class: 'set-grid'}, field('Name', who, 'Shown in the heading. Stays in this browser.'))),
         el('fieldset', {}, el('legend', {}, 'Heart rate'),
           el('div', {class: 'set-grid'},
             field('Maximum', hrMax, 'bpm. Used to weight load.'),

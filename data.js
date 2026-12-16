@@ -78,6 +78,7 @@
       classOf: CompoundSettings.classOf(s.classEdges),
       hrMax: +s.hrMax > 0 ? +s.hrMax : 185,
       hrRest: +s.hrRest > 0 ? +s.hrRest : 60,
+      name: s.name || '',
       timeZone: s.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone,
       start, asof, cut, blocks, shoeColors
     };
