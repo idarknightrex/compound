@@ -3,7 +3,7 @@
 (function(){
   'use strict';
   const FOLDER_KEY = 'compound-folder-v1';
-  const WANT = /\.(csv|json|md|zip)$/i;
+  const WANT = /\.(csv|json|md|zip|gpx|tcx|fit|gz)$/i;
   const el = (tag, attrs, ...kids) => {
     const n = document.createElement(tag);
     Object.entries(attrs || {}).forEach(([k, v]) => { if (k === 'class') n.className = v; else if (k.startsWith('on')) n.addEventListener(k.slice(2), v); else if (v != null) n.setAttribute(k, v); });
@@ -39,7 +39,8 @@
         if (ev.data.result) res(ev.data.result);
       };
       w.onerror = e => rej(e.message || 'import failed');
-      w.postMessage({files: fresh.map(f => ({name: f.name, file: f.file, key: f.key}))});
+      const tz = (window.CFG && CFG.timeZone) || ((CompoundSettings.read() || {}).timeZone) || Intl.DateTimeFormat().resolvedOptions().timeZone;
+      w.postMessage({timeZone: tz, files: fresh.map(f => ({name: f.name, file: f.file, key: f.key}))});
     }).finally(() => w.terminate());
     await CompoundStore.add(result.records, result.nights, result.done);
     if (result.settings) CompoundSettings.write(result.settings);
@@ -57,6 +58,7 @@
       csv: 'These CSVs are not per-workout files (the name does not start with a date and time, then the activity), so they were left alone.',
       json: 'These JSON files are not Health Export Kit exports, so they were left alone.',
       md: 'These Markdown files are not Health Export Kit exports, so they were left alone.',
+      empty: 'These activity files had too few points to read as a session.',
       other: 'These file types are not read yet.'
     };
     const groups = {};
@@ -124,7 +126,16 @@
     });
     dlg.append(el('div', {},
       el('h2', {id: 'imp-title'}, 'Import'),
-      el('p', {class: 'note'}, 'Reads per-workout CSV files, Health Export Kit JSON and Markdown exports, zips of those, and your own compound-notes.csv and compound-settings.json. Your files never leave this computer.'),
+      el('p', {class: 'note'}, 'Your files are read here and never leave this computer.'),
+      el('details', {class: 'imp-help'}, el('summary', {}, 'Which files work?'),
+        el('ul', {},
+          el('li', {}, el('strong', {}, 'Health Export Kit'), ' (recommended): its JSON or Markdown exports, with verbose on. One app covers workouts, second-by-second runs and sleep.'),
+          el('li', {}, el('strong', {}, 'HealthFit'), ': its per-workout CSV files. They add the stroke of each swim length and cleaner heart rate.'),
+          el('li', {}, el('strong', {}, 'Strava'), ': an activity\u2019s GPX or original file, or the whole account export (the zip, including its .fit.gz files).'),
+          el('li', {}, el('strong', {}, 'Garmin Connect'), ': Export Original (a zip with a .fit file), or GPX or TCX.'),
+          el('li', {}, 'Your own ', el('code', {}, 'compound-notes.csv'), ' and ', el('code', {}, 'compound-settings.json'), ', if you keep them with your exports.'),
+          el('li', {}, el('strong', {}, 'Not yet'), ': Apple Health\u2019s own export (export.zip) and AutoSleep\u2019s CSV.')),
+        el('p', {class: 'note'}, 'Mix them freely: the same session found in several files is counted once, keeping the most detailed copy.')),
       drop, input, bar, status,
       el('div', {class: 'set-actions'}, clearBtn, el('span', {class: 'grow'}), el('button', {type: 'button', onclick: () => dlg.close()}, 'Close'), showBtn)));
     dlg.addEventListener('close', () => dlg.remove());

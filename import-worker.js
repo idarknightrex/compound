@@ -3,6 +3,7 @@
    Formats understood:
      - per-workout CSV (second-by-second; e.g. "2026-09-10-051128-Outdoor_Running-<device>.csv")
      - Health Export Kit JSON and Markdown exports (workouts and sleep sessions)
+     - GPX, TCX and FIT files (Strava, Garmin Connect and most other apps)
      - zip files holding any of the above
      - compound-notes.csv (your own notes per session: shoe, lane, corrected HR or temperature)
      - compound-settings.json (a saved copy of your settings)
@@ -67,7 +68,7 @@ function prettyType(type){
   const t = String(type || '').replace(/_/g, ' ').replace(/^(Outdoor|Indoor|Pool|Open Water) /, '').trim();
   if (/^workout$/i.test(t) || /^other$/i.test(t)) return 'Session';
   if (/strength/i.test(t)) return 'Strength';
-  return t || 'Session';
+  return t ? t[0].toUpperCase() + t.slice(1) : 'Session';
 }
 
 /* ---------- per-workout CSV ---------- */
@@ -98,8 +99,22 @@ function perSecond(rows){
 
 function cadenceLocked(hr, spm){ return Number.isFinite(hr) && Number.isFinite(spm) && Math.abs(hr - spm) <= 4; }
 
-function runFromCSV(rows, meta){
-  const g = perSecond(rows);
+function runFromCSV(rows, meta){ return runFromGrid(perSecond(rows), meta); }
+
+/* samples [{t (s since start), hr, p, c (steps/min), s (m/s)}] -> the same 1-second grid as the CSVs */
+function gridFromSamples(samples, dist){
+  let maxT = 0; samples.forEach(x => { if (x.t > maxT) maxT = x.t; });
+  const N = Math.floor(maxT) + 1, mk = () => new Float64Array(N).fill(NaN);
+  const HR = mk(), P = mk(), C = mk(), S = mk();
+  samples.forEach(x => {
+    const t = Math.round(x.t); if (!(t >= 0 && t < N)) return;
+    if (x.hr > 30) HR[t] = x.hr; if (x.p >= 0) P[t] = x.p; if (x.c > 0) C[t] = x.c; if (x.s >= 0) S[t] = x.s;
+  });
+  for (const A of [S, C, HR, P]){ let last = NaN, age = 0; for (let t = 0; t < N; t++){ if (Number.isFinite(A[t])){ last = A[t]; age = 0; } else if (age++ < 5) A[t] = last; } }
+  return {N, HR, P, C, S, dist, dur: maxT};
+}
+
+function runFromGrid(g, meta){
   const moving = t => g.S[t] > 0.8;
   // glitch filter for power: more than 1.5x what the speed supports
   let sp = 0, ss = 0; for (let t = 0; t < g.N; t++) if (moving(t) && Number.isFinite(g.P[t]) && Number.isFinite(g.S[t])){ sp += g.P[t]; ss += g.S[t]; }
@@ -111,7 +126,7 @@ function runFromCSV(rows, meta){
   for (let t = 0; t < g.N; t++){ if (hrOK(t)) hrs.push(g.HR[t]); if (moving(t)){ pw.push(Pc[t]); cad.push(g.C[t]); } }
   const km = g.dist / 1000;
   const run = {
-    date: meta.date, start: meta.start, t: meta.t, kind: 'run', type: meta.type, src: 'csv',
+    date: meta.date, start: meta.start, t: meta.t, kind: 'run', type: meta.type, src: meta.src || 'csv',
     distance_km: km > 0 ? Math.round(km * 100) / 100 : '',
     pace_s_per_km: km > 0.2 ? r0(g.dur / km) : '',
     avg_hr_bpm: r0(mean(hrs)), avg_power_w: r0(mean(pw)), cadence_spm: r0(mean(cad)),
@@ -225,6 +240,167 @@ function fromWorkoutCSV(name, text){
   // other sessions: minutes and average heart rate
   const g = perSecond(rows), hrs = []; for (let t = 0; t < g.N; t++) if (Number.isFinite(g.HR[t])) hrs.push(g.HR[t]);
   return {records: [{date, start, t, kind, type, src: 'csv', minutes: r1(g.dur / 60), avg_hr_bpm: r0(mean(hrs))}]};
+}
+
+/* Minimal FIT decoder: reads record (20), session (18), lap (19) and length (101) messages.
+   Enough for per-second runs and walks and per-length pool swims. */
+function decodeFIT(buf){
+  const dv = new DataView(buf instanceof ArrayBuffer ? buf : buf.buffer, buf.byteOffset || 0, buf.byteLength);
+  const hlen = dv.getUint8(0);
+  if (String.fromCharCode(dv.getUint8(8), dv.getUint8(9), dv.getUint8(10), dv.getUint8(11)) !== '.FIT') throw new Error('not a FIT file');
+  const dataSize = dv.getUint32(4, true), end = Math.min(hlen + dataSize, dv.byteLength);
+  const defs = {}, out = {record: [], session: [], lap: [], length: [], sport: []};
+  const WANT = {20: 'record', 18: 'session', 19: 'lap', 101: 'length', 12: 'sport'};
+  let p = hlen, lastTs = 0;
+  const read = (type, off, size, le) => {
+    const base = type & 0x1f;
+    switch (base){
+      case 0: case 2: case 10: case 13: return size === 1 ? dv.getUint8(off) : null;  // enum, uint8, uint8z, byte
+      case 1: return dv.getInt8(off);
+      case 3: return size === 2 ? dv.getInt16(off, le) : null;
+      case 4: case 11: return size === 2 ? dv.getUint16(off, le) : null;
+      case 5: return size === 4 ? dv.getInt32(off, le) : null;
+      case 6: case 12: return size === 4 ? dv.getUint32(off, le) : null;
+      case 8: return size === 4 ? dv.getFloat32(off, le) : null;
+      case 9: return size === 8 ? dv.getFloat64(off, le) : null;
+      default: return null;
+    }
+  };
+  const INVALID = {0: 0xff, 1: 0x7f, 2: 0xff, 3: 0x7fff, 4: 0xffff, 5: 0x7fffffff, 6: 0xffffffff, 10: 0, 11: 0, 12: 0, 13: 0xff};
+  while (p < end){
+    const h = dv.getUint8(p++);
+    if (h & 0x80){                                   // compressed timestamp header
+      const local = (h >> 5) & 3, off = h & 0x1f, d = defs[local];
+      if (!d){ break; }
+      let ts = (lastTs & ~0x1f) + off; if (off < (lastTs & 0x1f)) ts += 0x20; lastTs = ts;
+      p = readData(d, p, ts);
+      continue;
+    }
+    const local = h & 0x0f;
+    if (h & 0x40){                                   // definition
+      p++;                                           // reserved
+      const le = dv.getUint8(p++) === 0;
+      const gnum = dv.getUint16(p, le); p += 2;
+      const n = dv.getUint8(p++), fields = [];
+      for (let i = 0; i < n; i++){ fields.push({num: dv.getUint8(p), size: dv.getUint8(p + 1), type: dv.getUint8(p + 2)}); p += 3; }
+      let dev = 0;
+      if (h & 0x20){ const dn = dv.getUint8(p++); for (let i = 0; i < dn; i++){ dev += dv.getUint8(p + 1); p += 3; } }
+      defs[local] = {gnum, le, fields, dev};
+    } else {
+      const d = defs[local]; if (!d) break;
+      p = readData(d, p, null);
+    }
+  }
+  function readData(d, p, ts){
+    const name = WANT[d.gnum], o = name ? {} : null;
+    for (const f of d.fields){
+      if (o){
+        const v = read(f.type, p, f.size, d.le);
+        if (v != null && v !== INVALID[f.type & 0x1f]) o[f.num] = v;
+      }
+      p += f.size;
+    }
+    p += d.dev;
+    if (o){
+      if (o[253] != null) lastTs = o[253]; else if (ts != null) o[253] = ts;
+      out[name].push(o);
+    } else {
+      // still track timestamps for compressed headers
+    }
+    return p;
+  }
+  return out;
+}
+const FIT_EPOCH = Date.UTC(1989, 11, 31);
+
+/* ---------- GPX, TCX and FIT (Strava, Garmin and most other apps) ---------- */
+const R_EARTH = 6371000;
+function hav(a, b){
+  const toR = x => x * Math.PI / 180, dLat = toR(b.lat - a.lat), dLon = toR(b.lon - a.lon);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(toR(a.lat)) * Math.cos(toR(b.lat)) * Math.sin(dLon / 2) ** 2;
+  return 2 * R_EARTH * Math.asin(Math.sqrt(h));
+}
+/* points [{ms, lat, lon, dist, hr, p, c, s}] in time order -> one session */
+function fromPoints(points, kind, type, src, tz){
+  points = points.filter(x => Number.isFinite(x.ms)).sort((a, b) => a.ms - b.ms);
+  if (points.length < 10) return null;
+  const t0 = points[0].ms;
+  // distance and speed from positions when the file does not carry them
+  let cum = 0;
+  points.forEach((x, i) => {
+    if (!Number.isFinite(x.dist)){
+      if (i && Number.isFinite(x.lat) && Number.isFinite(points[i - 1].lat)) cum += hav(points[i - 1], x);
+      x.dist = cum;
+    }
+  });
+  points.forEach((x, i) => {
+    if (Number.isFinite(x.s)) return;
+    const a = points[Math.max(0, i - 3)], b = points[Math.min(points.length - 1, i + 3)], dt = (b.ms - a.ms) / 1000;
+    x.s = dt > 0 ? Math.max(0, (b.dist - a.dist) / dt) : NaN;
+  });
+  const dist = Math.max(...points.map(x => x.dist).filter(Number.isFinite), 0);
+  const g = gridFromSamples(points.map(x => ({t: (x.ms - t0) / 1000, hr: x.hr, p: x.p, c: x.c, s: x.s})), dist);
+  const start = utcToWall(t0, tz), meta = {date: start.slice(0, 10), start, t: t0, type, src};
+  if (kind === 'run'){ const {run, peak} = runFromGrid(g, meta); if (peak) run.peak = peak; return run; }
+  const hrs = []; for (let i = 0; i < g.N; i++) if (Number.isFinite(g.HR[i])) hrs.push(g.HR[i]);
+  return {date: meta.date, start, t: t0, kind, type, src, minutes: r1(g.dur / 60), avg_hr_bpm: r0(mean(hrs)),
+    distance_km: dist > 0 ? Math.round(dist / 10) / 100 : ''};
+}
+const tag = (blk, re) => { const m = blk.match(re); return m ? m[1] : null; };
+function fromGPX(text, tz){
+  const kindWord = (tag(text, /<type>([^<]+)<\/type>/) || '').toLowerCase();
+  const pts = [];
+  text.replace(/<trkpt\b([^>]*)>([\s\S]*?)<\/trkpt>/g, (_, attrs, body) => {
+    pts.push({ms: Date.parse(tag(body, /<time>([^<]+)<\/time>/)), lat: +tag(attrs, /lat="([^"]+)"/), lon: +tag(attrs, /lon="([^"]+)"/),
+      hr: num(tag(body, /<(?:\w+:)?hr>([\d.]+)</)), p: num(tag(body, /<(?:\w+:)?power>([\d.]+)</)),
+      c: num(tag(body, /<(?:\w+:)?cad>([\d.]+)</)), dist: NaN, s: NaN});
+    return '';
+  });
+  const kind = kindOf(kindWord), type = prettyType(kindWord || 'Session');
+  pts.forEach(x => { if (kind === 'run' && x.c > 0 && x.c < 120) x.c *= 2; });   // cadence per foot -> steps per minute
+  return fromPoints(pts, kind, type, 'gpx', tz);
+}
+function fromTCX(text, tz){
+  const sport = (tag(text, /<Activity Sport="([^"]+)"/) || '').toLowerCase();
+  const pts = [];
+  text.replace(/<Trackpoint>([\s\S]*?)<\/Trackpoint>/g, (_, b) => {
+    pts.push({ms: Date.parse(tag(b, /<Time>([^<]+)<\/Time>/)), lat: num(tag(b, /<LatitudeDegrees>([^<]+)</)), lon: num(tag(b, /<LongitudeDegrees>([^<]+)</)),
+      dist: num(tag(b, /<DistanceMeters>([^<]+)<\/DistanceMeters>/)), hr: num(tag(b, /<HeartRateBpm>\s*<Value>([^<]+)</)),
+      s: num(tag(b, /<(?:\w+:)?Speed>([^<]+)</)), p: num(tag(b, /<(?:\w+:)?Watts>([^<]+)</)),
+      c: num(tag(b, /<(?:\w+:)?RunCadence>([^<]+)</) || tag(b, /<Cadence>([^<]+)</))});
+    return '';
+  });
+  const kind = sport === 'running' ? 'run' : sport === 'biking' ? 'mob' : kindOf(sport);
+  pts.forEach(x => { if (kind === 'run' && x.c > 0 && x.c < 120) x.c *= 2; });
+  return fromPoints(pts, kind, sport === 'other' ? 'Session' : prettyType(sport), 'tcx', tz);
+}
+function fromFIT(buf, tz){
+  const o = decodeFIT(buf), ses = o.session[0] || {};
+  const sp = ses[5], kind = sp === 1 ? 'run' : sp === 5 ? 'swim' : sp === 11 ? 'walk' : 'mob';
+  const type = {1: 'Running', 2: 'Cycling', 5: 'Swim', 11: 'Walking', 4: 'Strength', 10: 'Training'}[sp] || 'Session';
+  const T = x => FIT_EPOCH + x * 1000;
+  if (kind === 'swim' && o.length.length){
+    const t0 = T(ses[2] || o.length[0][2]), start = utcToWall(t0, tz), date = start.slice(0, 10);
+    const L = o.length.filter(l => l[12] !== 0).map(l => ({stroke: {0: 'free', 1: 'back', 2: 'breast', 3: 'fly'}[l[7]] || 'mixed',
+      time: (l[4] != null ? l[4] : l[3]) / 1000, strokes: l[5]}));
+    const pool = (ses[44] || 2500) / 100;
+    L.forEach(l => { l.swolf = Math.round(l.time + (l.strokes || 0)); });
+    const swim = {date, start, t: t0, kind: 'swim', type, src: 'fit', distance_m: r0(L.length * pool), avg_swolf: r1(mean(L.map(l => l.swolf))),
+      avg_hr_bpm: ses[16] || '', lane: '', duration_min: r1((ses[7] || 0) / 60000), breast_len: L.filter(l => l.stroke === 'breast').length,
+      free_len: L.filter(l => l.stroke === 'free').length, clear_pct: '', lane_seq: '', minutes: r1((ses[7] || 0) / 60000)};
+    const by = {}; L.forEach(l => (by[l.stroke] = by[l.stroke] || []).push(l));
+    swim.strokes = Object.entries(by).filter(([k]) => k === 'breast' || k === 'free').map(([k, A]) => ({date, stroke: k, lengths: A.length,
+      swolf: r1(mean(A.map(l => l.swolf))), time_s: r1(mean(A.map(l => l.time))), strokes: r1(mean(A.map(l => l.strokes))), in_master: 'yes'}));
+    const sw = L.map(l => l.swolf), ts = L.map(l => l.time);
+    if (L.length) swim.swimPeak = {date, dist_m: swim.distance_m, best_swolf: Math.min(...sw), worst_swolf: Math.max(...sw),
+      fastest_lap_s: r1(Math.min(...ts)), slowest_lap_s: r1(Math.max(...ts)), lane: ''};
+    return swim;
+  }
+  const pts = o.record.filter(r => r[253] != null).map(r => ({ms: T(r[253]),
+    lat: r[0] != null ? r[0] * 180 / 2147483648 : NaN, lon: r[1] != null ? r[1] * 180 / 2147483648 : NaN,
+    dist: r[5] != null ? r[5] / 100 : NaN, s: r[73] != null ? r[73] / 1000 : r[6] != null ? r[6] / 1000 : NaN,
+    hr: r[3], p: r[7], c: r[4] != null ? (kind === 'run' ? r[4] * 2 : r[4]) : NaN}));
+  return fromPoints(pts, kind, type, 'fit', tz);
 }
 
 /* ---------- Health Export Kit: shared date handling ---------- */
@@ -343,11 +519,16 @@ async function unzip(buf){
 }
 
 /* ---------- dispatch one file ---------- */
+let TZ = 'UTC';
 async function handle(name, getText, getBuf){
   if (/\.zip$/i.test(name)){
     const parts = await unzip(await getBuf()), res = [];
-    for (const p of parts) res.push(...await handle(p.name, async () => new TextDecoder().decode(p.bytes), async () => p.bytes.buffer));
+    for (const p of parts) res.push(...await handle(p.name, async () => new TextDecoder().decode(p.bytes), async () => p.bytes.slice().buffer));
     return res;
+  }
+  if (/\.gz$/i.test(name)){
+    const bytes = new Uint8Array(await new Response(new Blob([await getBuf()]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+    return handle(name.replace(/\.gz$/i, ''), async () => new TextDecoder().decode(bytes), async () => bytes.buffer);
   }
   if (/^compound-settings\.json$/i.test(name)) return [{settings: JSON.parse(await getText())}];
   if (/\.json$/i.test(name)){
@@ -364,6 +545,9 @@ async function handle(name, getText, getBuf){
     const rows = parseCSV(await getText()), head = rows.shift() || [];
     return [{notes: rows.filter(r => r.length > 1).map(r => Object.fromEntries(head.map((h, i) => [h.trim(), (r[i] || '').trim()])))}];
   }
+  if (/\.fit$/i.test(name)){ const r = fromFIT(await getBuf(), TZ); return r ? [{records: [r]}] : [{skip: name, why: 'empty'}]; }
+  if (/\.gpx$/i.test(name)){ const r = fromGPX(await getText(), TZ); return r ? [{records: [r]}] : [{skip: name, why: 'empty'}]; }
+  if (/\.tcx$/i.test(name)){ const r = fromTCX(await getText(), TZ); return r ? [{records: [r]}] : [{skip: name, why: 'empty'}]; }
   if (/\.csv$/i.test(name)){
     if (!NAME_RE.test(name)) return [{skip: name, why: /^autosleep/i.test(name) ? 'autosleep' : 'csv'}];
     return [fromWorkoutCSV(name, await getText())];
@@ -373,6 +557,7 @@ async function handle(name, getText, getBuf){
 
 self.onmessage = async ev => {
   const files = ev.data.files || [];
+  TZ = validTZ(ev.data.timeZone) || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
   const out = {records: [], nights: [], settings: null, notes: null, done: [], skipped: [], failed: []};
   for (let i = 0; i < files.length; i++){
     const f = files[i];

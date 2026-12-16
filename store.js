@@ -51,14 +51,14 @@
 
   /* ---------- merge ---------- */
   const filled = v => v !== '' && v != null && !(typeof v === 'number' && Number.isNaN(v));
-  const score = r => (r.src === 'csv' ? 100 : 0) + Object.values(r).filter(filled).length;
+  const score = r => (r.src === 'csv' ? 100 : /^(fit|tcx|gpx)$/.test(r.src) ? 50 : 0) + Object.values(r).filter(filled).length - (r.type === 'Session' ? 20 : 0);
   const T = s => Date.parse(s + 'Z');
   const when = r => Number.isFinite(r.t) ? r.t : T(r.start);   // true moment; older imports lack t
 
   function dedupe(records){
     // the same session can arrive as a per-workout file, in a JSON export, in a Markdown export,
     // and from a second app (e.g. Garmin Connect). Same kind, starts within 10 minutes: one session.
-    const groupKey = r => r.kind === 'mob' ? 'mob' : r.kind;
+    const groupKey = r => r.kind === 'run' || r.kind === 'swim' ? r.kind : 'other';   // a walk saved as a generic session elsewhere is still one session
     const sorted = records.slice().sort((a, b) => when(a) - when(b)), out = [];
     const open = {};
     sorted.forEach(r => {

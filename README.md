@@ -40,13 +40,14 @@ Early. The views run in the browser on the synthetic sample data. Importing your
 Use **Import** and pick (or drop) the folder your exports land in. Only files not seen before are read, so importing again after new workouts is quick.
 
 Read today:
-- per-workout CSV files with second-by-second data (runs, pool swims and other sessions), named like `2026-09-10-051128-Outdoor_Running-<device>.csv`
-- Health Export Kit exports, JSON or Markdown: workouts and sleep sessions
+- **Health Export Kit** JSON or Markdown exports (recommended; turn verbose on): workouts, second-by-second runs and sleep
+- **HealthFit** per-workout CSV files: add the stroke of each swim length and cleaner heart rate
+- **Strava**: an activity's GPX or original file, or the whole account export zip (its `.fit.gz` files included)
+- **Garmin Connect**: Export Original (a zip with a `.fit` file), GPX or TCX
 - zip files containing any of the above
-- `compound-settings.json`, if you keep a copy of your settings beside your exports
-- `compound-notes.csv`, your own notes per session: shoe, lane, corrected heart rate or temperature (see `docs/schemas.md`)
+- your own `compound-notes.csv` and `compound-settings.json`
 
-The same session found in several files (or recorded by two apps) is counted once. Planned next: FIT and GPX files, adding notes from inside the app, and a lowest-data mode (time, elevation and temperature, no heart rate) so the app is still useful without a watch.
+The same session found in several files (or recorded by two apps) is counted once. Planned next: Apple Health's own export (export.zip), AutoSleep's CSV, and a lowest-data mode (time, elevation and temperature, no heart rate) so the app is still useful without a watch.
 
 ## Installing it
 
@@ -69,7 +70,7 @@ Local-first. There is no backend and no account. Imported files are read in the 
 ## Roadmap
 
 - Adding shoe and lane notes from inside the app (today they come from `compound-notes.csv`).
-- FIT and GPX import.
+- Apple Health export.zip and AutoSleep CSV import.
 - A native iOS app reading HealthKit directly, with a watch complication and a Home Screen widget.
 - Support for other watch brands as first-class sources (Garmin, Suunto and others), starting from FIT files.
 
