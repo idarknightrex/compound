@@ -101,6 +101,17 @@ function perSecond(rows){
 
 function cadenceLocked(hr, spm){ return Number.isFinite(hr) && Number.isFinite(spm) && Math.abs(hr - spm) <= 4; }
 
+/* a session in three equal parts, start to finish: mean of each part */
+function thirds(xs){
+  const n = xs.length; if (n < 6) return ['', '', ''];
+  return [0, 1, 2].map(i => { const part = xs.slice(Math.floor(n * i / 3), Math.floor(n * (i + 1) / 3)).filter(Number.isFinite); return part.length ? mean(part) : NaN; });
+}
+const swimThirds = L => {
+  const sw = thirds(L.map(l => l.swolf)), sc = thirds(L.map(l => l.strokes)), tl = thirds(L.map(l => l.time));
+  const f = v => Number.isFinite(v) ? r1(v) : '';
+  return {sw1: f(sw[0]), sw2: f(sw[1]), sw3: f(sw[2]), sc1: f(sc[0]), sc2: f(sc[1]), sc3: f(sc[2]), tl1: f(tl[0]), tl2: f(tl[1]), tl3: f(tl[2])};
+};
+
 function runFromCSV(rows, meta){ return runFromGrid(perSecond(rows), meta); }
 
 /* samples [{t (s since start), hr, p, c (steps/min), s (m/s)}] -> the same 1-second grid as the CSVs */
@@ -180,6 +191,17 @@ function runFromGrid(g, meta){
     low60_w: Number.isFinite(low) ? r1(low) : '', lowpace60_s_per_km: Number.isFinite(lowPace) ? r0(lowPace) : '',
     hold_pct: hold, hr_drift_bpm: drift
   };
+  // thirds of moving time: power, heart rate and watts per beat in each
+  if (mv.length > 300){
+    const n = mv.length;
+    [0, 1, 2].forEach(i => {
+      const p = [], h = [];
+      for (let j = Math.floor(n * i / 3); j < Math.floor(n * (i + 1) / 3); j++){ const t = mv[j]; if (Number.isFinite(Pc[t])) p.push(Pc[t]); if (hrOK(t)) h.push(g.HR[t]); }
+      const pm = mean(p), hm = mean(h);
+      peak['pw' + (i + 1)] = Number.isFinite(pm) ? r0(pm) : '';
+      peak['hr' + (i + 1)] = Number.isFinite(hm) && h.length > 30 ? r0(hm) : '';
+    });
+  }
   return {run, peak};
 }
 
@@ -221,6 +243,7 @@ function swimFromCSV(rows, meta){
   const sws = lengths.map(l => l.swolf), ts = lengths.map(l => l.time).filter(x => x > 0);
   const swimPeak = lengths.length ? {date: meta.date, dist_m: swim.distance_m, best_swolf: Math.min(...sws), worst_swolf: Math.max(...sws),
     fastest_lap_s: r1(Math.min(...ts)), slowest_lap_s: r1(Math.max(...ts)), lane: ''} : null;
+  if (swimPeak) Object.assign(swimPeak, swimThirds(lengths));
   return {swim, strokes, swimPeak};
 }
 
@@ -397,6 +420,7 @@ function fromFIT(buf, tz){
     const sw = L.map(l => l.swolf), ts = L.map(l => l.time);
     if (L.length) swim.swimPeak = {date, dist_m: swim.distance_m, best_swolf: Math.min(...sw), worst_swolf: Math.max(...sw),
       fastest_lap_s: r1(Math.min(...ts)), slowest_lap_s: r1(Math.max(...ts)), lane: ''};
+    if (swim.swimPeak) Object.assign(swim.swimPeak, swimThirds(L));
     return swim;
   }
   const pts = o.record.filter(r => r[253] != null).map(r => ({ms: T(r[253]),

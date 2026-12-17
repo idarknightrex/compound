@@ -3,7 +3,7 @@
 (function(){
   'use strict';
   const FOLDER_KEY = 'compound-folder-v1';
-  const READER = 2, READER_KEY = 'compound-reader';   // 2: distance kept for walks, hikes and other activities
+  const READER = 3, READER_KEY = 'compound-reader';   // 2: distance kept for walks and other activities; 3: thirds of each run and swim
   const WANT = /\.(csv|json|md|zip|gpx|tcx|fit|gz)$/i;
   const el = (tag, attrs, ...kids) => {
     const n = document.createElement(tag);
@@ -35,7 +35,7 @@
     const fresh = files.filter(f => !seen.has(f.key));
     setFolder({name: folderName || (getFolder() || {}).name || '', at: new Date().toISOString()});
     if (!fresh.length){ ui.status('No new files ' + (folderName ? 'in ' + folderName : 'there') + '. ' + files.length + ' already imported.'); return; }
-    ui.status(again && seen.size === 0 && reader ? 'This version reads more from your files (distance for walks, hikes and other activities), so all ' + fresh.length + ' are read once more…'
+    ui.status(again && seen.size === 0 && reader ? 'This version reads more from your files (thirds of each run and swim), so all ' + fresh.length + ' are read once more…'
       : 'Reading ' + fresh.length + ' new file' + (fresh.length === 1 ? '' : 's') + '…');
     const w = new Worker('import-worker.js');
     const result = await new Promise((res, rej) => {
@@ -48,7 +48,7 @@
       w.postMessage({timeZone: tz, files: fresh.map(f => ({name: f.name, file: f.file, key: f.key}))});
     }).finally(() => w.terminate());
     await CompoundStore.add(result.records, result.nights, result.done);
-    try { localStorage.setItem(READER_KEY, String(READER)); } catch (e) {}
+    try { localStorage.setItem(READER_KEY, String(READER)); localStorage.setItem('compound-last-import', String(Date.now())); } catch (e) {}
     if (result.settings) CompoundSettings.write(result.settings);
     if (result.notes) { try { localStorage.setItem('compound-notes-v1', JSON.stringify(result.notes)); } catch (e) {} }
     // ask the browser to keep this site's storage rather than clear it when space runs low or after a quiet week
@@ -149,6 +149,7 @@
     dlg.append(el('div', {},
       el('h2', {id: 'imp-title'}, 'Import'),
       el('p', {class: 'note'}, 'Your files are read here and never leave this device.'),
+      el('p', {class: 'note imp-devices'}, 'Your data stays in this browser on this device. Nothing is uploaded, so a phone and a laptop each keep their own copy. To see the same data on both, import the same files on each.'),
       el('details', {class: 'imp-help'}, el('summary', {}, 'Which files work?'),
         el('ul', {},
           el('li', {}, el('strong', {}, 'Health Export Kit'), ' (recommended): its JSON or Markdown exports, with verbose on. One app covers workouts, second-by-second runs and sleep.'),

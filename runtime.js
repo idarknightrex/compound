@@ -75,7 +75,23 @@
       CompoundSettings.open(loaded.settings, shoes, types);
     });
     const imp = document.getElementById('open-import');
-    if (imp) imp.addEventListener('click', () => CompoundImport.open());
+    if (imp) {
+      imp.addEventListener('click', () => CompoundImport.open());
+      /* the button says how long since the last import, and stands out after a day,
+         so new workouts get brought in without a pop-up asking */
+      const label = () => {
+        let last = 0; try { last = +localStorage.getItem('compound-last-import') || 0; } catch (e) {}
+        if (!loaded.mine) { imp.textContent = 'Import your data'; imp.classList.add('due'); imp.title = 'This is sample data. Import your own exports to see yours.'; return; }
+        if (!last) { imp.textContent = 'Import'; imp.classList.remove('due'); imp.title = ''; return; }
+        const h = (Date.now() - last) / 36e5, d = Math.floor(h / 24);
+        const ago = h < 1 ? 'just now' : h < 24 ? Math.floor(h) + ' h ago' : d === 1 ? 'yesterday' : d + ' days ago';
+        imp.replaceChildren(document.createTextNode('Import'), Object.assign(document.createElement('span'), {className: 'ago', textContent: ' · ' + ago}));
+        imp.classList.toggle('due', h >= 24);
+        imp.title = h >= 24 ? 'Last import was ' + ago + '. Bring in any new workout files.' : 'Last import ' + ago + '.';
+      };
+      label(); setInterval(label, 10 * 60 * 1000);
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) label(); });
+    }
     const nb = document.getElementById('open-notes');
     if (nb) { nb.hidden = !loaded.mine; nb.addEventListener('click', () => CompoundNotes.open()); }
     window.startApp();

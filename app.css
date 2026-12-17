@@ -215,3 +215,5 @@ dialog.importer .imp-help ul{margin:6px 0;padding-left:20px;display:flex;flex-di
 dialog.settings .set-chks{display:flex;flex-wrap:wrap;gap:8px 18px}
 dialog.settings .set-chk{display:flex;align-items:center;gap:6px;min-height:32px}
 dialog.importer .imp-file{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none}
+.rt .tb-btns button.due{border-color:var(--color-fg);background:var(--color-fg);color:var(--color-bg, var(--color-panel))}
+.rt .tb-btns button .ago{opacity:.7}
