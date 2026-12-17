@@ -84,9 +84,9 @@
     const dlg = el('dialog', {class: 'settings importer', 'aria-labelledby': 'imp-title'});
     const status = el('p', {class: 'set-msg', role: 'status'});
     const bar = el('progress', {max: 1, value: 0, hidden: ''});
-    const input = el('input', {type: 'file', webkitdirectory: '', multiple: '', hidden: ''});
+    const input = el('input', {type: 'file', webkitdirectory: '', multiple: '', class: 'imp-file', tabindex: '-1', 'aria-hidden': 'true'});
     /* iPhone and iPad cannot pick a folder, so files can be picked too */
-    const pick = el('input', {type: 'file', multiple: '', hidden: ''});
+    const pick = el('input', {type: 'file', multiple: '', class: 'imp-file', tabindex: '-1', 'aria-hidden': 'true'});
     const drop = el('div', {class: 'imp-drop', tabindex: '0'},
       el('strong', {}, 'Drop your exports folder or files here'),
       el('span', {}, 'or'),
@@ -111,15 +111,21 @@
       busy = false;
     };
     input.addEventListener('change', () => {
-      const list = Array.from(input.files).map(file => ({file, path: file.webkitRelativePath || file.name}));
+      const list = Array.from(input.files || []).map(file => ({file, path: file.webkitRelativePath || file.name}));
+      ui.status('Got ' + list.length + (list.length === 1 ? ' file' : ' files') + '. Checking which are new…');
       const name = (list[0] && list[0].path.split('/')[0]) || '';
       go(list, name);
       input.value = '';
     });
-    pick.addEventListener('change', () => {
-      go(Array.from(pick.files).map(file => ({file, path: file.name})), '');
+    /* iPhone Safari: say at once what the picker handed over, so a silent picker is visible */
+    const picked = () => {
+      const list = Array.from(pick.files || []).map(file => ({file, path: file.name}));
+      if (!list.length){ ui.status('The picker returned no files. In the Files picker, tap Select, tick the files, then tap Open.'); return; }
+      ui.status('Got ' + list.length + (list.length === 1 ? ' file' : ' files') + '. Checking which are new…');
+      go(list, '');
       pick.value = '';
-    });
+    };
+    pick.addEventListener('change', picked);
     drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('on'); });
     drop.addEventListener('dragleave', () => drop.classList.remove('on'));
     drop.addEventListener('drop', async e => {
