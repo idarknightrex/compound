@@ -31,11 +31,12 @@ dash.calc('weekly',{title:'Weekly run km and efficiency',description:'Run km, ru
   out.push({week:new Date(w).toISOString().slice(0,10),km:Math.round(km*10)/10,runs:sel.length,eff:sh>0?Math.round(sp/sh*100)/100:null,partial:w===endW&&(last-w)<6*day});
  }
  return out;}});
-dash.calc('five',{title:'5 km-class runs',description:'Runs between 4.9 and 5.6 km, with pace and power.',inputs:['runs'],fn:(runs)=>{
- const D=s=>Date.UTC(+s.slice(0,4),+s.slice(5,7)-1,+s.slice(8,10));
- const F=runs.map(r=>({date:r.date,t:D(r.date),km:+r.distance_km,pace:+r.pace_s_per_km,power:+r.avg_power_w,shoe:r.shoe})).filter(r=>r.km>=4.9&&r.km<=5.6&&r.pace>0);
+dash.calc('five',{title:'Runs by distance and effort',description:'Every run with pace and power, its distance class (Settings) and an effort band: the rated effort when there is one, otherwise heart rate as a share of heart-rate reserve.',inputs:['runs'],fn:(runs)=>{
+ const D=s=>Date.UTC(+s.slice(0,4),+s.slice(5,7)-1,+s.slice(8,10)),cl=CFG.classOf||(()=>'all'),HM=CFG.hrMax||185,HR=CFG.hrRest||60;
+ const F=runs.map(r=>({date:r.date,t:D(r.date),km:+r.distance_km,pace:+r.pace_s_per_km,power:+r.avg_power_w,hr:+r.avg_hr_bpm,eff:+r.effort,shoe:r.shoe})).filter(r=>r.km>0&&r.pace>0);
+ F.forEach(r=>{r.cls=cl(r.km);if(r.eff>0){r.band=r.eff<=3?'easy':r.eff<=6?'moderate':'hard';r.by='rating'}else if(r.hr>0){const q=(r.hr-HR)/(HM-HR);r.band=q<.65?'easy':q<.8?'moderate':'hard';r.by='heart rate'}else{r.band=null;r.by=null}});
  const last=Math.max(...F.map(r=>r.t));
- return F.sort((a,b)=>a.t-b.t).map(r=>({date:r.date,pace:r.pace,power:r.power,shoe:r.shoe,block:r.t>=D(CFG.cut),latest:r.t===last}));}});
+ return F.sort((a,b)=>a.t-b.t).map(r=>({date:r.date,km:r.km,cls:r.cls,band:r.band,by:r.by,eff:r.eff>0?r.eff:null,hr:r.hr||null,pace:r.pace,power:r.power,shoe:r.shoe,block:r.t>=D(CFG.cut),latest:r.t===last}));}});
 dash.calc('powerTemp',{title:'Runs with a temperature',description:'Runs with a logged temperature: power, watts per bpm, pace and shoe.',inputs:['runs'],fn:(runs)=>runs.filter(r=>r.temp_c!==''&&r.temp_c!=null&&+r.avg_power_w>0&&+r.avg_hr_bpm>0).map(r=>({date:r.date,temp:+r.temp_c,power:+r.avg_power_w,eff:Math.round(+r.avg_power_w/+r.avg_hr_bpm*100)/100,pace:+r.pace_s_per_km,km:+r.distance_km,shoe:r.shoe}))});
 dash.calc('tempStats',{title:'Temperature relationships',description:'Straight-line fits of power, watts per bpm and pace against run temperature.',inputs:['powerTemp'],fn:(p)=>{
  const n=p.length;if(n<3)return [];
@@ -586,19 +587,35 @@ dash.draw('pwtxt',el=>{const g=dash.data('powerTemp');if(g.status!=='ok'||!g.dat
  const link=r=>Math.abs(r)<.2?'no real link':Math.abs(r)<.4?'a weak link':'a clear link',dir=(v,up,down)=>v>0?up:down;
  el.textContent='Across '+s.n+' runs with a logged temperature: each degree warmer goes with '+(Math.round(Math.abs(s.slopePower)*10)/10)+' W '+dir(s.slopePower,'more','less')+' power ('+link(s.rPower)+'), '+(Math.abs(s.rEff)<.2?'no real change in watts per beat':(Math.round(Math.abs(s.slopeEff)*1000)/1000)+' '+dir(s.slopeEff,'more','fewer')+' watts per beat ('+link(s.rEff)+')')+' and pace '+(Math.round(Math.abs(s.slopePace)*10)/10)+' s/km '+dir(s.slopePace,'slower','faster')+' ('+link(s.rPace)+').'});
 
-dash.draw('five',el=>{if(!need(el,'five'))return;const s=rt.sum(),rows=rt.W(dash.data('five').data),H=320,m={l:44,r:14,t:16,b:30};
- const b=rt.base(el,H,'Pace of every 5 km-class run over time'),W=b.W,svg=b.svg;
+rt.paceSel=()=>{let c='',e='all';try{c=localStorage.getItem('compound-pace-cls')||'';e=localStorage.getItem('compound-pace-eff')||'all'}catch(x){}return {cls:c,eff:e}};
+dash.draw('five',el=>{if(!need(el,'five'))return;const all=rt.W(dash.data('five').data),H=320,m={l:44,r:14,t:16,b:30};
+ /* classes present in this window, shortest first; default is the class holding 5 km */
+ const byCls={};all.forEach(r=>{(byCls[r.cls]=byCls[r.cls]||[]).push(r.km)});
+ const classes=Object.keys(byCls).sort((a,b)=>d3.min(byCls[a])-d3.min(byCls[b]));
+ const sel=rt.paceSel(),def=(CFG.classOf?CFG.classOf(5):classes[0]);
+ const cls=classes.includes(sel.cls)?sel.cls:classes.includes(def)?def:classes[0],eff=['all','easy','moderate','hard'].includes(sel.eff)?sel.eff:'all';
+ const rows=all.filter(r=>r.cls===cls&&(eff==='all'||r.band===eff));
+ const save=(k,v)=>{try{localStorage.setItem(k,v)}catch(x){}if(rt._re.five)rt._re.five()};
+ const ctl=mk('div','pk-ctl');
+ const seg=(label,opts,cur,key)=>{const g=mk('div','pk-seg');opts.forEach(([v,t])=>{const n=(key==='compound-pace-cls'?all.filter(r=>r.cls===v&&(eff==='all'||r.band===eff)):all.filter(r=>r.cls===cls&&(v==='all'||r.band===v))).length;const b=mk('button',null,t+' ('+n+')');b.type='button';b.setAttribute('aria-pressed',String(v===cur));b.addEventListener('click',()=>save(key,v));g.append(b)});const w=mk('span','pk-sl');w.append(mk('span',null,label),g);return w};
+ const sh=c=>c.replace('under ','<').replace(' to ','–').replace(' km','');ctl.append(seg('Distance, km',classes.map(c=>[c,sh(c)]),cls,'compound-pace-cls'),seg('Effort',[['all','All'],['easy','Easy'],['moderate','Moderate'],['hard','Hard']],eff,'compound-pace-eff'));
+ const what=(eff==='all'?'':eff+' ')+cls+' runs';
+ if(rows.length<2){const p=mk('p','note',rows.length?'Only one '+what+' in this window.':'No '+what+' in this window.');el.replaceChildren(ctl,p);return}
+ const b=rt.base(el,H,'Pace of every '+what+' over time'),W=b.W,svg=b.svg;
  const T=r=>new Date(r.date+'T00:00:00Z');
  const x=d3.scaleUtc().domain(d3.extent(rows,T)).nice().range([m.l,W-m.r-8]);
  const y=d3.scaleLinear().domain([d3.max(rows,r=>r.pace)+12,d3.min(rows,r=>r.pace)-12]).range([H-m.b,m.t]);
  rt.grid(svg,y,5,W,m,v=>rt.pace(v));
- x.ticks(Math.max(2,Math.floor(W/110))).forEach(v=>svg.append('text').attr('x',x(v)).attr('y',H-10).attr('text-anchor','middle').style('fill','var(--cds-text-secondary)').style('font-size','12px').text(d3.utcFormat('%b %Y')(v)));
- const cut=new Date(CFG.cut+'T00:00:00Z'),xs=x.range();
- [[s.fiveBeforeMedian,xs[0],x(cut)-4,0],[s.fiveBlockMedian,x(cut),xs[1],1]].forEach(a=>{if(a[0]!=null&&a[2]>a[1]+2){svg.append('line').attr('x1',a[1]).attr('x2',a[2]).attr('y1',y(a[0])).attr('y2',y(a[0])).style('stroke',dash.colors[a[3]]).style('stroke-dasharray','5 4').style('stroke-width',1.5);svg.append('text').attr('x',a[1]+4).attr('y',y(a[0])-5).style('fill','var(--cds-text-secondary)').style('font-size','12px').text('median '+rt.pace(a[0]))}});
- svg.selectAll('circle').data(rows).join('circle').attr('cx',r=>x(T(r))).attr('cy',r=>y(r.pace)).attr('r',r=>r.latest?9:6).style('fill',r=>dash.colors[r.block?1:0]).style('fill-opacity',.85).style('stroke',r=>r.latest?'var(--color-fg)':'none').style('stroke-width',2);
- const l=rows.find(r=>r.latest);if(l)svg.append('text').attr('x',x(T(l))-12).attr('y',y(l.pace)-12).attr('text-anchor','end').style('fill','var(--color-fg)').style('font-size','13px').text('Latest '+rt.pace(l.pace));
- el.replaceChildren(svg.node());const t=rt.tip(el);
- svg.selectAll('circle').on('mousemove',(ev,r)=>t.show(ev,rt.md(r.date)+': '+rt.pace(r.pace)+' /km, '+r.power+' W, '+r.shoe)).on('mouseleave',t.hide)});
+ const span=(x.domain()[1]-x.domain()[0])/864e5,tf=d3.utcFormat(span<150?'%b %-d':'%b %Y');
+ x.ticks(Math.max(2,Math.floor(W/110))).forEach(v=>svg.append('text').attr('x',x(v)).attr('y',H-10).attr('text-anchor','middle').style('fill','var(--cds-text-secondary)').style('font-size','12px').text(tf(v)));
+ const cut=new Date(CFG.cut+'T00:00:00Z'),xs=x.range(),med=a=>a.length?d3.median(a):null;
+ [[med(rows.filter(r=>!r.block).map(r=>r.pace)),xs[0],x(cut)-4,0],[med(rows.filter(r=>r.block).map(r=>r.pace)),Math.max(xs[0],x(cut)),xs[1],1]].forEach(a=>{if(a[0]!=null&&a[2]>a[1]+2){svg.append('line').attr('x1',a[1]).attr('x2',a[2]).attr('y1',y(a[0])).attr('y2',y(a[0])).style('stroke',dash.colors[a[3]]).style('stroke-dasharray','5 4').style('stroke-width',1.5);svg.append('text').attr('x',a[1]+4).attr('y',y(a[0])-5).style('fill','var(--cds-text-secondary)').style('font-size','12px').text('median '+rt.pace(Math.round(a[0])))}});
+ const lt=d3.max(rows,r=>+T(r));
+ svg.selectAll('circle').data(rows).join('circle').attr('cx',r=>x(T(r))).attr('cy',r=>y(r.pace)).attr('r',r=>+T(r)===lt?9:6).style('fill',r=>dash.colors[r.block?1:0]).style('fill-opacity',.85).style('stroke',r=>+T(r)===lt?'var(--color-fg)':'none').style('stroke-width',2);
+ const l=rows.find(r=>+T(r)===lt);if(l)svg.append('text').attr('x',x(T(l))-12).attr('y',y(l.pace)-12).attr('text-anchor','end').style('fill','var(--color-fg)').style('font-size','13px').text('Latest '+rt.pace(l.pace));
+ el.replaceChildren(ctl,svg.node());const t=rt.tip(el);
+ const effTxt=r=>r.band==null?'effort unknown':r.by==='rating'?r.band+' (rated '+r.eff+')':r.band+' (by heart rate, '+r.hr+' bpm)';
+ svg.selectAll('circle').on('mousemove',(ev,r)=>t.show(ev,rt.md(r.date)+': '+r.km.toFixed(1)+' km, '+rt.pace(r.pace)+' /km'+(r.power>0?', '+r.power+' W':'')+(r.shoe?', '+r.shoe:'')+'; '+effTxt(r))).on('mouseleave',t.hide)});
 
 dash.draw('swim',el=>{if(!need(el,'swimsTyped'))return;const s=rt.sum(),rows=rt.W(dash.data('swimsTyped').data).filter(r=>r.swolf!=null&&r.dist>=950&&r.dist<=1100),H=320,m={l:40,r:14,t:16,b:30};
  if(!rows.length){el.textContent='—';return}

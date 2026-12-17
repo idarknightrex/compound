@@ -29,6 +29,7 @@ Early. The views run in the browser on the synthetic sample data. Importing your
 | `runtime.js` | The small layer the views draw through |
 | `vendor/` | d3, bundled so the app works offline, with its licence |
 | `docs/design.md` | The decisions behind the views: stance, load and recovery, ranks, colour, data-quality rules |
+| `docs/design-history.md` | How the design developed, and a log of significant changes |
 | `docs/schemas.md` | The tables the views read, column by column |
 | `docs/ingest-notes.md` | What real export folders look like and what trips importers up, including Safari limits |
 | `tools/make_sample_data.py` | Generates the synthetic data in `sample-data/` |

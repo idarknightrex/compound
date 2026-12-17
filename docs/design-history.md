@@ -1,0 +1,103 @@
+# Design history
+
+How Compound got to its current shape, and a running log of significant design changes. `design.md` records the decisions; this file records how and why they were reached.
+
+The app was built by one person who trains most days, working with an AI assistant (Claude) as analyst and then as co-developer. The author's own training log was the test data throughout. None of that data is in this repo.
+
+---
+
+## 1. Before there was an app (mid 2026)
+
+It started as analysis, not software. Each morning's workout and sleep exports went into a set of master CSV files, and every read had to answer three questions:
+
+1. What is trending across the whole log?
+2. What did the surrounding days (prior sessions, sleep) do to this session?
+3. What do conditions (weather, pool, shoes) change about the read?
+
+Early on, single-session summaries were rejected because they repeated what the watch already shows. That became the founding rule: **show what the watch can't.**
+
+Several later features started as analysis rules here:
+- excluding heart rate where the optical sensor locks onto step rate (cadence lock);
+- spotting unlabelled mobility sessions from their heart-rate profile;
+- treating sleep fragmentation and overnight recovery (sleeping HR, HRV) as different signals;
+- reading recovery as a long arc across the year, not night by night.
+
+## 2. "Pulse", which stalled at the start (early to mid November 2026)
+
+The first plan was a native iPhone app called Pulse:
+- **Build:** SwiftUI, HealthKit and a local database, with no server.
+- **Home screen:** three recent-metric tiles, sessions since the app was last opened, and a readiness score.
+- **Extras:** a watch complication and Home Screen widget, designed in from the start.
+
+It stalled at the first step. Reading HealthKit on a real device needs a paid Apple Developer membership, so no native code was written.
+
+Design carried on without it. A brief written in mid November set down the visual language that is still in use:
+- session cards with a slight lean, so they don't read as standard rectangles;
+- a hexagon glyph per session: four stretching measure axes, with shoe colour and weather on the remaining sides;
+- a "tapestry" of those hexagons over time, aiming at pattern recognition rather than readback;
+- research on weather-adjusted pace (dew point bands, WBGT);
+- blending sleep data from more than one sleep app.
+
+## 3. The reframe (late November 2026)
+
+The key observation was that every app keeps each sport in its own ledger. Comparing running efficiency (power per heart beat) and swimming efficiency week by week in the author's log showed they were close to independent. The exception was a stretch after long-haul travel, when both dropped together.
+
+That gave the core idea: **when sports move together, something whole-body is happening; when they diverge, the cause is in the sport.**
+
+Three other things changed the framing:
+- **Small and single-purpose is viable.** Talking with the developer of a small running-weather app showed one person can sustain a focused tool.
+- **Work in public.** The author works in teaching-and-learning research, so the build became a public research artifact as well as a tool. The process is part of the output.
+- **The name.** Pulse became Compound: for the way sessions compound, and for pounding out reps.
+
+## 4. Ideas tested in a prototype dashboard (late November to mid December 2026)
+
+Before any app existed, a dashboard rebuilt from each morning's data became the place to try ideas. Each ingest tested one more:
+- training blocks that reset baselines;
+- ranks by distance class;
+- colour rules: red only for warnings; navy to green for rank;
+- peaks and valleys within a session;
+- rest shown as earned, never a deficit;
+- the mosaic replacing the hexagon tapestry;
+- a Main / Mix / All toggle;
+- separate baselines for each watch generation;
+- explanatory text moved into pop-outs;
+- three lane-density tiers for swims;
+- backtesting any estimate the app shows.
+
+## 5. The web-app pivot (15–16 December 2026)
+
+An app that reads any export file overtook the HealthKit-only plan. The order became: a web app first, desktop-first, then iOS later.
+
+Its hard rules:
+- **No user data leaves the device.** Data is read in the browser and stays there.
+- **The repo holds no personal data.** Sample data is synthetic.
+- MIT licence.
+
+Building it meant importers for Health Export Kit, HealthFit, FIT, GPX and TCX files; matching sessions on their true start time so one workout from several files isn't counted twice; and a cache that lets new versions actually load.
+
+## 6. Changes from daily use (16–17 December 2026, v0.9.x)
+
+Once the author used it every day, the method changed: a screenshot and a critique in the morning, a fix the same day. That produced:
+- **Data:** any activity promotable to "main"; a 1–10 effort rating; a lower heart-rate ceiling for swim load; thirds and middle-80% views of each session.
+- **Charts:** a stretched recent axis with a slider; best and weakest marked on each chart; a filled view; repeat charts removed.
+- **Mosaic:** links between days, redrawn as a shared tile edge in the colour of the sport that caused it (black for a poor night).
+- **Use:** a phone file picker, an import reminder, and a check on whether the night before agreed with the session.
+
+## What the process shows
+
+- **Principles that held throughout:** don't repeat the watch; don't prescribe workouts; keep data on the device; treat rest as earned; show the makeup of a number, not just "graph goes up".
+- **Where the AI went wrong:** mostly by building more than the read needed, then cutting back after pushback: canned paragraphs, colours with no key, charts unreadable on a phone, cards too tall, repeated charts. The corrections shaped the app as much as the plans did.
+- **A recurring pattern:** something noticed in a morning read (cadence lock, swim lanes, cross-sport links) turned into a feature.
+
+---
+
+## Log
+
+Significant design changes from here on, newest first. One entry per change that alters what the app shows, how it reads data, or a stated principle. Bug fixes and small tweaks stay in the commit history.
+
+Format: `version · date · what changed · why`.
+
+- **0.9.23 · 2026-12-17** · The 5 km pace chart became "Runs by distance": pick any distance class from Settings and an effort band (Easy, Moderate, Hard: the rating when given, else heart rate as a share of heart-rate reserve). · One fixed class hid how short, mid and long runs moved, and pace means little without the effort it was run at.
+- **0.9.22 · 2026-12-17** · Session cards fold thirds, agreement, effort and excluded-HR lines into a "more" row. · Cards had grown too tall to scan.
+- **0.9.21 · 2026-12-17** · Peak charts gain a middle-80% band option alongside points and filled views. · The middle 80% was computed but never shown.
+- **0.9.20 · 2026-12-17** · Repeat gap charts removed; section renamed "Gap and finish". · Different views of the same data are toggles, not extra charts.
