@@ -3,7 +3,8 @@
 (function(){
   'use strict';
   const FOLDER_KEY = 'compound-folder-v1';
-  const READER = 4, READER_KEY = 'compound-reader';   // 2: distance for walks and others; 3: thirds; 4: cadence-lock stretches left out of run heart rate
+  const READER = 5, READER_KEY = 'compound-reader';   // 5: middle 80% of running minutes and of swim lengths
+  // earlier: 2: distance for walks and others; 3: thirds; 4: cadence-lock stretches left out of run heart rate
   const WANT = /\.(csv|json|md|zip|gpx|tcx|fit|gz)$/i;
   const el = (tag, attrs, ...kids) => {
     const n = document.createElement(tag);
@@ -35,7 +36,7 @@
     const fresh = files.filter(f => !seen.has(f.key));
     setFolder({name: folderName || (getFolder() || {}).name || '', at: new Date().toISOString()});
     if (!fresh.length){ ui.status('No new files ' + (folderName ? 'in ' + folderName : 'there') + '. ' + files.length + ' already imported.'); return; }
-    ui.status(again && seen.size === 0 && reader ? 'This version reads more from your files (thirds of each run and swim, and heart rate that locked onto the step rate), so all ' + fresh.length + ' are read once more…'
+    ui.status(again && seen.size === 0 && reader ? 'This version reads more from your files (thirds, the middle 80% of each session, and heart rate that locked onto the step rate), so all ' + fresh.length + ' are read once more…'
       : 'Reading ' + fresh.length + ' new file' + (fresh.length === 1 ? '' : 's') + '…');
     const w = new Worker('import-worker.js');
     const result = await new Promise((res, rej) => {

@@ -71,7 +71,7 @@
 
 </details>
 <details class='sec' id='sec-peaks' open><summary><h2 id='peaks'>Peaks over time</h2></summary>
-<p class='note'>Each filled dot is one session's best effort: the best minute of power and pace for runs, and the best SWOLF and fastest length for swims. Hollow navy dots are the other end, the valley: a run's weakest running minute (after the first minute, and only minutes moving at 1.8 m/s or faster, so walk breaks and stops are not counted), and a swim's worst SWOLF and slowest length. The dashed lines are the average peak and the average valley, and higher is better on every panel. The panels under the next heading show the gap between the two; Filled shows it here as a shaded band. Only runs with second-by-second data appear, since a run with a reading every few minutes has no real best minute. Swim lap times are rounded to whole seconds in most exports. Fastest lengths are mostly freestyle, so they move with how much freestyle was swum. Faded dots are shared-lane swims. Shaded bands are blocks marked as injured in Settings.</p>
+<p class='note'>Each filled dot is one session's best effort: the best minute of power and pace for runs, and the best SWOLF and fastest length for swims. Hollow navy dots are the other end, the valley: a run's weakest running minute (after the first minute, and only minutes moving at 1.8 m/s or faster, so walk breaks and stops are not counted), and a swim's worst SWOLF and slowest length. The dashed lines are the average peak and the average valley, and higher is better on every panel. Best to weakest shows the gap between the two as a shaded band; Middle 80% shows the range most of the session sat in. Only runs with second-by-second data appear, since a run with a reading every few minutes has no real best minute. Swim lap times are rounded to whole seconds in most exports. Fastest lengths are mostly freestyle, so they move with how much freestyle was swum. Faded dots are shared-lane swims. Shaded bands are blocks marked as injured in Settings.</p>
 <div class='strip' data-draw='peaktiles' data-source='peakStats'>—</div>
 <div data-draw='peakctl' data-source='summary'></div>
 <div class='pgrid'>
@@ -82,14 +82,10 @@
 </div>
 
 </details>
-<details class='sec' id='sec-gap' open><summary><h2 id='gap'>Peak to valley gap</h2></summary>
-<p class='note'>Each dot is the distance between a session's best and its weakest: watts for run power, seconds per km for run pace, SWOLF points and seconds per length for swims. A wider gap means a more uneven session, whether from pacing, terrain or fatigue. Neither direction is better on its own, so read it against how the session was meant to go. Same sessions and same shaded block as above.</p>
+<details class='sec' id='sec-gap' open><summary><h2 id='gap'>Gap and finish</h2></summary>
+<p class='note'>The gap is the distance between a session's best and its weakest (watts and seconds per km for runs, SWOLF and seconds per length for swims). Over time it is the width of the band on the peak charts above: switch them to Best to weakest to see it. A wider gap means a more uneven session, from pacing, terrain or fatigue; neither direction is better on its own. The two charts here show how each session finished against how it started.</p>
 <div class='strip' data-draw='gaptiles' data-source='peakStats'>—</div>
 <div class='pgrid'>
-<div data-sport-only='run'><p class='note'>Run: power gap, best minute minus weakest</p><div class='chart' data-draw='gpow' data-source='peakRuns'>—</div></div>
-<div data-sport-only='run'><p class='note'>Run: pace gap, seconds per km</p><div class='chart' data-draw='gpace' data-source='peakRuns'>—</div></div>
-<div data-sport-only='swim'><p class='note'>Swim: SWOLF spread, worst minus best</p><div class='chart' data-draw='gswolf' data-source='swimPeakRows'>—</div></div>
-<div data-sport-only='swim'><p class='note'>Swim: length-time spread, seconds</p><div class='chart' data-draw='glap' data-source='swimPeakRows'>—</div></div>
 <div data-sport-only='run'><p class='note'>Run: start to finish. Watts per heartbeat in the last third against the first, in percent. Below zero, heart rate rose faster than power (drift or fatigue); near zero or above, the finish held. The thirds themselves are on each session card.</p><div class='chart' data-draw='gthr' data-source='peakRuns'>—</div></div>
 <div data-sport-only='swim'><p class='note'>Swim: start to finish. SWOLF of the last third minus the first. Below zero, the swim finished stronger than it started; above zero, it faded. Swims in shared or busy lanes are faded.</p><div class='chart' data-draw='gths' data-source='swimPeakRows'>—</div></div>
 <div data-sport-only='swim'><p class='note'>Swim: context for the spread. A narrow band around a slow average is a steady swim; a wide band is mixed or sprints. Overall SWOLF:</p><div class='chart' data-draw='ctxswolf' data-source='swimPeakRows'>—</div></div>

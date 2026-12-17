@@ -161,7 +161,9 @@ function thirds(xs){
 const swimThirds = L => {
   const sw = thirds(L.map(l => l.swolf)), sc = thirds(L.map(l => l.strokes)), tl = thirds(L.map(l => l.time));
   const f = v => Number.isFinite(v) ? r1(v) : '';
-  return {sw1: f(sw[0]), sw2: f(sw[1]), sw3: f(sw[2]), sc1: f(sc[0]), sc2: f(sc[1]), sc3: f(sc[2]), tl1: f(tl[0]), tl2: f(tl[1]), tl3: f(tl[2])};
+  const P = (k, q) => { const v = L.map(l => l[k]).filter(Number.isFinite).sort((a, b) => a - b); if (v.length < 8) return ''; const i = (v.length - 1) * q, lo = Math.floor(i), hi = Math.ceil(i); return r1(v[lo] + (v[hi] - v[lo]) * (i - lo)); };
+  return {sw1: f(sw[0]), sw2: f(sw[1]), sw3: f(sw[2]), sc1: f(sc[0]), sc2: f(sc[1]), sc3: f(sc[2]), tl1: f(tl[0]), tl2: f(tl[1]), tl3: f(tl[2]),
+    swolf10: P('swolf', .1), swolf90: P('swolf', .9), time10: P('time', .1), time90: P('time', .9)};
 };
 
 function runFromCSV(rows, meta){ return runFromGrid(perSecond(rows), meta); }
@@ -228,6 +230,17 @@ function runFromGrid(g, meta){
     if (m < low){ low = m; lowPace = 1000 / (ssum / sn); }
   }
 
+  // the middle 80% of running minutes: whole minutes after the first, run at 1.8 m/s or faster with no stop;
+  // the 10th and 90th percentile of their power and pace, so one stop or one surge does not set the range
+  const mins = [];
+  for (let i = 60; i + 60 <= g.N; i += 60){
+    let ssum = 0, sn = 0, smin = Infinity, psum = 0, pn = 0;
+    for (let t = i; t < i + 60; t++){ const s = g.S[t]; if (Number.isFinite(s)){ ssum += s; sn++; if (s < smin) smin = s; } const p = Pc[t]; if (Number.isFinite(p)){ psum += p; pn++; } }
+    if (sn >= 45 && ssum / sn >= 1.8 && smin >= 1.0 && pn >= 54) mins.push({p: psum / pn, pace: 1000 / (ssum / sn)});   // same rule as the weakest minute
+  }
+  const pct = (v, q) => { const s = v.slice().sort((x, y) => x - y), k = (s.length - 1) * q, lo = Math.floor(k), hi = Math.ceil(k); return s[lo] + (s[hi] - s[lo]) * (k - lo); };
+  const mid = mins.length >= 8 ? {p10: r1(pct(mins.map(m => m.p), .1)), p90: r1(pct(mins.map(m => m.p), .9)), pace10: r0(pct(mins.map(m => m.pace), .1)), pace90: r0(pct(mins.map(m => m.pace), .9))} : {p10: '', p90: '', pace10: '', pace90: ''};
+
   // hold and drift: middle 80% of moving time, first half vs second half
   const mv = []; for (let t = 0; t < g.N; t++) if (moving(t)) mv.push(t);
   let hold = '', drift = '';
@@ -243,6 +256,7 @@ function runFromGrid(g, meta){
     pace60_s_per_km: s60 > 0 ? r0(1000 / s60) : '', pace300_s_per_km: s300 > 0 ? r0(1000 / s300) : '',
     low60_w: Number.isFinite(low) ? r1(low) : '', lowpace60_s_per_km: Number.isFinite(lowPace) ? r0(lowPace) : '',
     hold_pct: hold, hr_drift_bpm: drift,
+    p10_w: mid.p10, p90_w: mid.p90, pace10_s_per_km: mid.pace10, pace90_s_per_km: mid.pace90,
     hr_excl: locks.map(([a, b]) => Math.floor(a / 60) + '-' + Math.ceil(b / 60)).join(' ')
   };
   // thirds of moving time: power, heart rate and watts per beat in each
