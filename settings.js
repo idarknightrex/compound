@@ -86,7 +86,7 @@
     const collect = () => {
       // keep anything this panel does not edit (for example a start date from compound-settings.json)
       const out = {};
-      ['start'].forEach(k => { if (s[k] != null) out[k] = s[k]; });
+      ['start', 'swimHrDrop'].forEach(k => { if (s[k] != null) out[k] = s[k]; });
       if (who.value.trim()) out.name = who.value.trim();
       if (+hrMax.value) out.hrMax = +hrMax.value;
       if (+hrRest.value) out.hrRest = +hrRest.value;

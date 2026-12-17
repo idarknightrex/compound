@@ -10,6 +10,11 @@
   const md = d => new Date(d + 'T12:00:00Z').toLocaleDateString(undefined, {month: 'short', day: 'numeric', timeZone: 'UTC'});
   const hhmm = r => String(r.start || '').slice(11, 16);
   const LANES = [['clear', 'Clear'], ['shared', 'Shared (2)'], ['busy', 'Busy (3+)'], ['', 'Not sure']];
+  /* effort, rated the way the Apple Watch asks: 1-3 easy, 4-6 moderate, 7-8 hard, 9-10 all out */
+  const BAND = n => n <= 3 ? 'easy' : n <= 6 ? 'moderate' : n <= 8 ? 'hard' : 'all out';
+  const effortPicker = (r) => el('select', {'aria-label': 'Effort for ' + md(r.date)},
+    el('option', {value: ''}, 'Effort not rated'),
+    ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => el('option', {value: String(n), selected: String(r.note.effort || '') === String(n)}, n + ' · ' + BAND(n))));
 
   function lengthsOf(r){
     const n = (+r.breast_len || 0) + (+r.free_len || 0);
@@ -69,11 +74,14 @@
         sel.addEventListener('change', () => { if (sel.value === '__add'){ add.hidden = false; add.focus(); } else add.hidden = true; });
         add.addEventListener('change', () => { const v = add.value.trim(); if (!v) return; added.add(v); shoes.includes(v) || shoes.push(v); add.hidden = true; document.querySelectorAll('dialog.notes select[aria-label^="Shoe"]').forEach(s => s.dispatchEvent(new Event('refill'))); sel.value = v; });
         sel.addEventListener('refill', () => { const v = sel.value; fill(); if (v && v !== '__add') sel.value = v; });
+        const eff = effortPicker(r);
         get = () => {
-          const v = sel.value === '__add' ? add.value.trim() : sel.value;
-          return v === (r.note.shoe || '') ? null : {shoe: v};
+          const v = sel.value === '__add' ? add.value.trim() : sel.value, out = {};
+          if (v !== (r.note.shoe || '')) out.shoe = v;
+          if (eff.value !== String(r.note.effort || '')) out.effort = eff.value;
+          return Object.keys(out).length ? out : null;
         };
-        rows.append(el('div', {class: 'nt-row'}, head, el('div', {class: 'nt-in'}, sel, add)));
+        rows.append(el('div', {class: 'nt-row'}, head, el('div', {class: 'nt-in'}, sel, add, eff)));
       } else {
         const total = lengthsOf(r), name = 'lane-' + r.start;
         const radios = LANES.map(([v, t]) => el('label', {class: 'nt-pill'}, el('input', {type: 'radio', name, value: v, checked: (r.note.lane || '') === v}), t));
@@ -81,13 +89,16 @@
         const lastN = el('input', {type: 'number', min: 1, max: total - 1, value: 10, 'aria-label': 'How many lengths at the end', hidden: true});
         const lab = el('span', {class: 'nt-t', hidden: true}, 'of ' + total + ' lengths');
         change.addEventListener('change', () => { lastN.hidden = lab.hidden = !change.value; });
+        const eff = effortPicker(r);
         get = () => {
           const v = (rows.querySelector('input[name="' + CSS.escape(name) + '"]:checked') || {}).value || '';
-          const f = laneFields(v, change.value, +lastN.value, total);
-          return f.lane === (r.note.lane || '') && f.lane_seq === (r.note.lane_seq || '') ? null : f;
+          const f = laneFields(v, change.value, +lastN.value, total), out = {};
+          if (!(f.lane === (r.note.lane || '') && f.lane_seq === (r.note.lane_seq || ''))) Object.assign(out, f);
+          if (eff.value !== String(r.note.effort || '')) out.effort = eff.value;
+          return Object.keys(out).length ? out : null;
         };
         rows.append(el('div', {class: 'nt-row'}, head, el('div', {class: 'nt-in'}, el('div', {class: 'nt-pills', role: 'radiogroup', 'aria-label': 'Lane'}, ...radios),
-          el('div', {class: 'nt-change'}, change, lastN, lab))));
+          el('div', {class: 'nt-change'}, change, lastN, lab), eff)));
       }
       rows.lastChild._save = () => { const f = get(); return f ? Object.assign({date: r.date, start: hhmm(r), kind: r.kind}, f) : null; };
     });
@@ -109,7 +120,8 @@
       el('h2', {id: 'notes-title'}, opts.onlyNew ? 'A few notes on the new sessions' : 'Notes'),
       el('p', {class: 'note'}, opts.onlyNew
         ? 'Your files do not record these. Pick what applies, or skip; you can change them later from Notes.'
-        : 'The 20 most recent runs and swims. Shoe for runs; lane for swims, and whether it changed partway.'),
+        : opts.date ? 'What your files do not record for this session.' : 'The 20 most recent runs and swims. Shoe for runs; lane for swims, and whether it changed partway.'),
+      el('p', {class: 'note'}, 'Effort works like the Apple Watch rating: 1–3 easy, 4–6 moderate, 7–8 hard, 9–10 all out. Most sessions land in 4–6. When you rate a session, its load uses your rating (minutes × effort); without one, it falls back on heart rate, which undercounts hard swim sets.'),
       list.length ? rows : el('p', {class: 'note'}, 'No runs or swims imported yet.'),
       msg,
       el('div', {class: 'set-actions'},

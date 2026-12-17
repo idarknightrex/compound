@@ -112,11 +112,11 @@
       const a = A(r);
       if (r.kind === 'run'){
         runs.push({date: r.date, distance_km: r.distance_km, pace_s_per_km: r.pace_s_per_km, avg_hr_bpm: pick(a.avg_hr_bpm, r.avg_hr_bpm),
-          avg_power_w: r.avg_power_w, cadence_spm: r.cadence_spm, shoe: pick(a.shoe, r.shoe || ''), temp_c: pick(a.temp_c, r.temp_c)});
+          avg_power_w: r.avg_power_w, cadence_spm: r.cadence_spm, shoe: pick(a.shoe, r.shoe || ''), temp_c: pick(a.temp_c, r.temp_c), effort: a.effort || ''});
         if (r.peak) peaks.push(r.peak);
       } else if (r.kind === 'swim'){
         swims.push({date: r.date, distance_m: r.distance_m, avg_swolf: r.avg_swolf, avg_hr_bpm: r.avg_hr_bpm, lane: pick(a.lane, r.lane || ''),
-          duration_min: r.duration_min, breast_len: r.breast_len, free_len: r.free_len, clear_pct: pick(a.clear_pct, r.clear_pct), lane_seq: pick(a.lane_seq, r.lane_seq)});
+          duration_min: r.duration_min, breast_len: r.breast_len, free_len: r.free_len, clear_pct: pick(a.clear_pct, r.clear_pct), lane_seq: pick(a.lane_seq, r.lane_seq), effort: a.effort || ''});
         (r.strokes || []).forEach(s => strokes.push(s));
         if (r.swimPeak) swimPeaks.push(Object.assign({}, r.swimPeak, {lane: a.lane || ''}));
       } else {
@@ -152,7 +152,7 @@
     list.sort((a, b) => (a.date + (a.start || '')) < (b.date + (b.start || '')) ? -1 : 1);
     return writeNotes(list);
   }
-  const COLS = ['date', 'start', 'kind', 'shoe', 'lane', 'clear_pct', 'lane_seq', 'temp_c', 'avg_hr_bpm', 'note'];
+  const COLS = ['date', 'start', 'kind', 'shoe', 'lane', 'clear_pct', 'lane_seq', 'effort', 'temp_c', 'avg_hr_bpm', 'note'];
   function notesCSV(){
     const q = v => { v = v == null ? '' : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
     return [COLS.join(',')].concat(readNotes().map(n => COLS.map(c => q(n[c])).join(','))).join('\n') + '\n';

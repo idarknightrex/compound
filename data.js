@@ -82,7 +82,9 @@
       timeZone: s.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone,
       start, asof, cut, blocks, shoeColors,
       // activities you have promoted next to runs and swims (Settings, Main activities)
-      main: (Array.isArray(s.main) ? s.main : []).map(String).filter(Boolean)
+      main: (Array.isArray(s.main) ? s.main : []).map(String).filter(Boolean),
+      // heart rate runs lower in the water: swims are scored against a ceiling this many bpm below hrMax
+      swimHrDrop: Number.isFinite(+s.swimHrDrop) && s.swimHrDrop !== '' && s.swimHrDrop != null ? +s.swimHrDrop : 10
     };
   }
 

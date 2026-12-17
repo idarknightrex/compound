@@ -27,7 +27,7 @@
         step(3, 'Every day after: add the new files',
           'Choose Import, then Choose files, and pick only the new ones. A phone is fine for this. The Import button shows how long since the last import.'),
         step(4, 'Add what no export records',
-          'Shoe for each run and lane for each swim (clear, shared or busy). You are asked after each import, and each session card has a Notes button.')),
+          'Shoe for each run, lane for each swim (clear, shared or busy), and effort from 1 to 10 the way the Apple Watch asks. You are asked after each import, and each session card has a notes button.')),
       el('p', {class: 'set-h'}, 'Each browser keeps its own copy. A phone and a laptop each show only what was imported on that device.'),
       el('div', {class: 'set-actions'},
         mine ? '' : el('button', {type: 'button', class: 'primary', onclick: () => { close(); if (window.CompoundImport) CompoundImport.open(); }}, 'Import my files'),
