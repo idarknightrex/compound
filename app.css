@@ -233,3 +233,4 @@ dialog.welcome button.primary{background:var(--color-fg);color:var(--color-panel
 .rt .sesskey .sk-sw{display:inline-block;width:22px;height:8px;border-radius:2px}
 .rt .sesskey .sk-sw.tall{width:6px;height:16px}
 .rt .sesskey .sk-n{flex-basis:100%}
+.mo-key span{flex:0 1 auto;min-width:0;max-width:100%}
