@@ -97,6 +97,7 @@ Significant design changes from here on, newest first. One entry per change that
 
 Format: `version · date · what changed · why`.
 
+- **0.9.24 · 2026-12-17** · Runs by distance gains an All option (every run in the window) and a straight-line pace trend, labelled weak or no clear change when the runs scatter. · Medians say where pace sits; a trend says which way it is moving.
 - **0.9.23 · 2026-12-17** · The 5 km pace chart became "Runs by distance": pick any distance class from Settings and an effort band (Easy, Moderate, Hard: the rating when given, else heart rate as a share of heart-rate reserve). · One fixed class hid how short, mid and long runs moved, and pace means little without the effort it was run at.
 - **0.9.22 · 2026-12-17** · Session cards fold thirds, agreement, effort and excluded-HR lines into a "more" row. · Cards had grown too tall to scan.
 - **0.9.21 · 2026-12-17** · Peak charts gain a middle-80% band option alongside points and filled views. · The middle 80% was computed but never shown.

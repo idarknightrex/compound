@@ -593,13 +593,13 @@ dash.draw('five',el=>{if(!need(el,'five'))return;const all=rt.W(dash.data('five'
  const byCls={};all.forEach(r=>{(byCls[r.cls]=byCls[r.cls]||[]).push(r.km)});
  const classes=Object.keys(byCls).sort((a,b)=>d3.min(byCls[a])-d3.min(byCls[b]));
  const sel=rt.paceSel(),def=(CFG.classOf?CFG.classOf(5):classes[0]);
- const cls=classes.includes(sel.cls)?sel.cls:classes.includes(def)?def:classes[0],eff=['all','easy','moderate','hard'].includes(sel.eff)?sel.eff:'all';
- const rows=all.filter(r=>r.cls===cls&&(eff==='all'||r.band===eff));
+ const cls=(sel.cls==='all'||classes.includes(sel.cls))?sel.cls:classes.includes(def)?def:classes[0],eff=['all','easy','moderate','hard'].includes(sel.eff)?sel.eff:'all';
+ const inC=r=>cls==='all'||r.cls===cls,rows=all.filter(r=>inC(r)&&(eff==='all'||r.band===eff));
  const save=(k,v)=>{try{localStorage.setItem(k,v)}catch(x){}if(rt._re.five)rt._re.five()};
  const ctl=mk('div','pk-ctl');
- const seg=(label,opts,cur,key)=>{const g=mk('div','pk-seg');opts.forEach(([v,t])=>{const n=(key==='compound-pace-cls'?all.filter(r=>r.cls===v&&(eff==='all'||r.band===eff)):all.filter(r=>r.cls===cls&&(v==='all'||r.band===v))).length;const b=mk('button',null,t+' ('+n+')');b.type='button';b.setAttribute('aria-pressed',String(v===cur));b.addEventListener('click',()=>save(key,v));g.append(b)});const w=mk('span','pk-sl');w.append(mk('span',null,label),g);return w};
- const sh=c=>c.replace('under ','<').replace(' to ','–').replace(' km','');ctl.append(seg('Distance, km',classes.map(c=>[c,sh(c)]),cls,'compound-pace-cls'),seg('Effort',[['all','All'],['easy','Easy'],['moderate','Moderate'],['hard','Hard']],eff,'compound-pace-eff'));
- const what=(eff==='all'?'':eff+' ')+cls+' runs';
+ const seg=(label,opts,cur,key)=>{const g=mk('div','pk-seg');opts.forEach(([v,t])=>{const n=(key==='compound-pace-cls'?all.filter(r=>(v==='all'||r.cls===v)&&(eff==='all'||r.band===eff)):all.filter(r=>inC(r)&&(v==='all'||r.band===v))).length;const b=mk('button',null,t+' ('+n+')');b.type='button';b.setAttribute('aria-pressed',String(v===cur));b.addEventListener('click',()=>save(key,v));g.append(b)});const w=mk('span','pk-sl');w.append(mk('span',null,label),g);return w};
+ const sh=c=>c.replace('under ','<').replace(' to ','–').replace(' km','');ctl.append(seg('Distance, km',[['all','All'],...classes.map(c=>[c,sh(c)])],cls,'compound-pace-cls'),seg('Effort',[['all','All'],['easy','Easy'],['moderate','Moderate'],['hard','Hard']],eff,'compound-pace-eff'));
+ const what=(eff==='all'?'':eff+' ')+(cls==='all'?'':cls+' ')+'runs';
  if(rows.length<2){const p=mk('p','note',rows.length?'Only one '+what+' in this window.':'No '+what+' in this window.');el.replaceChildren(ctl,p);return}
  const b=rt.base(el,H,'Pace of every '+what+' over time'),W=b.W,svg=b.svg;
  const T=r=>new Date(r.date+'T00:00:00Z');
@@ -610,10 +610,15 @@ dash.draw('five',el=>{if(!need(el,'five'))return;const all=rt.W(dash.data('five'
  x.ticks(Math.max(2,Math.floor(W/110))).forEach(v=>svg.append('text').attr('x',x(v)).attr('y',H-10).attr('text-anchor','middle').style('fill','var(--cds-text-secondary)').style('font-size','12px').text(tf(v)));
  const cut=new Date(CFG.cut+'T00:00:00Z'),xs=x.range(),med=a=>a.length?d3.median(a):null;
  [[med(rows.filter(r=>!r.block).map(r=>r.pace)),xs[0],x(cut)-4,0],[med(rows.filter(r=>r.block).map(r=>r.pace)),Math.max(xs[0],x(cut)),xs[1],1]].forEach(a=>{if(a[0]!=null&&a[2]>a[1]+2){svg.append('line').attr('x1',a[1]).attr('x2',a[2]).attr('y1',y(a[0])).attr('y2',y(a[0])).style('stroke',dash.colors[a[3]]).style('stroke-dasharray','5 4').style('stroke-width',1.5);svg.append('text').attr('x',a[1]+4).attr('y',y(a[0])-5).style('fill','var(--cds-text-secondary)').style('font-size','12px').text('median '+rt.pace(Math.round(a[0])))}});
+ let trendTxt=''; if(rows.length>=3){const P=rows.map(r=>[+T(r)/864e5,r.pace]),n=P.length,mx=d3.mean(P,q=>q[0]),my=d3.mean(P,q=>q[1]);let sxy=0,sxx=0,syy=0;P.forEach(q=>{sxy+=(q[0]-mx)*(q[1]-my);sxx+=(q[0]-mx)**2;syy+=(q[1]-my)**2});
+  if(sxx>0){const bb=sxy/sxx,rr=syy>0?sxy/Math.sqrt(sxx*syy):0,d0=d3.min(P,q=>q[0]),d1=d3.max(P,q=>q[0]),f=d=>my+bb*(d-mx),X=d=>x(new Date(d*864e5));
+   svg.append('line').attr('x1',X(d0)).attr('x2',X(d1)).attr('y1',y(f(d0))).attr('y2',y(f(d1))).style('stroke','var(--color-fg)').style('stroke-opacity',.55).style('stroke-width',2);
+   const m30=Math.round(Math.abs(bb*30)),txt=Math.abs(rr)<.2||m30<1?'trend: no clear change':'trend: '+m30+' s/km '+(bb<0?'faster':'slower')+' a month'+(Math.abs(rr)<.4?' (weak)':'');
+   trendTxt=txt[0].toUpperCase()+txt.slice(1)+', across '+n+' runs (solid line).'}}
  const lt=d3.max(rows,r=>+T(r));
  svg.selectAll('circle').data(rows).join('circle').attr('cx',r=>x(T(r))).attr('cy',r=>y(r.pace)).attr('r',r=>+T(r)===lt?9:6).style('fill',r=>dash.colors[r.block?1:0]).style('fill-opacity',.85).style('stroke',r=>+T(r)===lt?'var(--color-fg)':'none').style('stroke-width',2);
  const l=rows.find(r=>+T(r)===lt);if(l)svg.append('text').attr('x',x(T(l))-12).attr('y',y(l.pace)-12).attr('text-anchor','end').style('fill','var(--color-fg)').style('font-size','13px').text('Latest '+rt.pace(l.pace));
- el.replaceChildren(ctl,svg.node());const t=rt.tip(el);
+ el.replaceChildren(ctl,...(trendTxt?[mk('p','note',trendTxt)]:[]),svg.node());const t=rt.tip(el);
  const effTxt=r=>r.band==null?'effort unknown':r.by==='rating'?r.band+' (rated '+r.eff+')':r.band+' (by heart rate, '+r.hr+' bpm)';
  svg.selectAll('circle').on('mousemove',(ev,r)=>t.show(ev,rt.md(r.date)+': '+r.km.toFixed(1)+' km, '+rt.pace(r.pace)+' /km'+(r.power>0?', '+r.power+' W':'')+(r.shoe?', '+r.shoe:'')+'; '+effTxt(r))).on('mouseleave',t.hide)});
 
