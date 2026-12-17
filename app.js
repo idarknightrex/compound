@@ -177,7 +177,7 @@ base:(el,h,label)=>{const W=Math.max(300,el.clientWidth||600);const svg=d3.creat
   if(o.nRuns<3)RK.forEach(k=>o[k]='—');if(o.nRuns<=5)old.forEach(k=>o[k]='—');if(o.nValley<3)val.forEach(k=>o[k]='—');if(o.nBest<3||o.nSw<3)SK.forEach(k=>o[k]='—');
   Object.keys(o).forEach(k=>{if(o[k]==null||Number.isNaN(o[k]))o[k]='—'});return o}
 };
-(()=>{try{const od=dash.draw,ids=new Set(['winbar','extra','agree','sessions','tapestry','weekly','eff','pw','ew','pwtxt','five','swim','lead','pkpow','pkpace','pkswolf','pklap','gpow','gpace','gswolf','glap','gthr','gths','gaptiles','peaktxt','peaktiles','stime','scount']);
+(()=>{try{const od=dash.draw,ids=new Set(['winbar','extra','agree','sesskey','sessions','tapestry','weekly','eff','pw','ew','pwtxt','five','swim','lead','pkpow','pkpace','pkswolf','pklap','gpow','gpace','gswolf','glap','gthr','gths','gaptiles','peaktxt','peaktiles','stime','scount']);
  dash.draw=function(id,fn){return ids.has(id)?od.call(dash,id,el=>{rt._re[id]=()=>fn(el);fn(el)}):od.call(dash,id,fn)}}catch(e){}})();
 /* main activities beyond runs and swims (Settings, Main activities) */
 rt.agreeLine=r=>{const g=dash.data('agree');if(g.status!=='ok'||!g.data)return null;const a=g.data.find(q=>q.date===r.date&&q.kind===r.kind);if(!a||a.read==='none')return null;
@@ -225,9 +225,19 @@ dash.draw('a3',el=>{const s=rt.sum();el.textContent=s?s.swolfLatest:'—'});
 dash.draw('a3s',el=>{const s=rt.sum();el.textContent=s?'block median '+s.swolfBlock+' · before '+s.swolfBefore+(s.laneLatest==='shared'||s.laneLatest==='busy'?' · '+s.laneLatest+' lane, comparison suspended':''):'—'});
 dash.draw('foot',el=>{const s=rt.sum();el.textContent=s?'Data through '+rt.md(s.asof)+(s.lastRun?' (latest run '+rt.md(s.lastRun)+')':'')+'. Built from the run, swim and sleep logs; notes are not included.':'—'});
 
+dash.draw('sesskey',el=>{const g=dash.data('recent');if(g.status!=='ok'||!g.data){el.textContent='';return}
+ const sw=(bg,txt,tall)=>{const w=mk('span','sk-i'),b=mk('span','sk-sw'+(tall?' tall':''));b.style.background=bg;w.append(b,mk('span',null,txt));return w};
+ const row=(lab,...items)=>{const r=mk('div','sk-row');r.append(mk('span','sk-l',lab),...items);return r};
+ const shoes=Array.from(new Set(g.data.filter(r=>r.kind==='run').map(r=>r.shoe||'')));
+ const rs=row('Left edge, runs: shoe',...shoes.map(sh=>sw(rt.shoeCol(sh),sh||'not recorded',true)));rs.setAttribute('data-sport-only','run');
+ const ss=row('Left edge, swims: lane',sw(rt.laneBand('C40','clear'),'clear',true),sw(rt.laneBand('S40','shared'),'shared (2 swimmers)',true),sw(rt.laneBand('B40','busy'),'busy (3+)',true),sw(rt.laneBand('','')||'#64748b','not recorded',true),mk('span','sk-n','two colours: the lane changed partway; top is the first length, bottom the last'));ss.setAttribute('data-sport-only','swim');
+ const grad='linear-gradient(90deg,'+[-25,-15,-5,5,15,25].map(t=>rt.wxCol(t)).join(',')+')';
+ const tr=row('Top strip: temperature',sw(grad,'−25 °C to +25 °C'));
+ const rk=row('Right tiles: rank against your runs of the same distance',sw(rt.rank(.9),'top'),sw(rt.rank(.1),'bottom'),sw('var(--color-border-line)','no rank yet'),sw('#f5c518','yellow edge: top 20%'));rk.setAttribute('data-sport-only','run');
+ el.replaceChildren(rs,ss,tr,rk)});
 dash.draw('sessions',el=>{const g=dash.data('recent');if(g.status!=='ok'||!g.data||!g.data.length){el.textContent='—';return}
  const _rs=g.data.filter(r=>!rt.sport||rt.sport==='both'||r.kind===rt.sport).map(r=>{const c=mk('div','sess'),band=mk('div','band'),wx=mk('div','wx');
-  band.style.background=r.kind==='run'?rt.shoeCol(r.shoe):rt.laneBand(r.seq,r.lane);wx.style.background=rt.wxCol(r.temp);
+  band.style.background=r.kind==='run'?rt.shoeCol(r.shoe):rt.laneBand(r.seq,r.lane);wx.style.background=rt.wxCol(r.temp);band.title=r.kind==='run'?'Shoe: '+(r.shoe||'not recorded'):'Lane: '+(r.lane||'not recorded');wx.title=r.temp!=null?r.temp+' °C':'temperature not recorded';
   const top=mk('div','top');c.append(band,wx,top);top.append(mk('div','k',rt.md(r.date)+' · '+(r.kind==='run'?'Run':'Swim')));
   if(r.kind==='run'){top.append(mk('div','v',rt.pace(r.pace)+' /km'),mk('div','m',r.km+' km · '+r.power+' W · HR '+r.hr+(r.temp!=null?' · '+r.temp+' °C':'')),mk('div','m',r.shoe||'shoe not recorded'))}
   else{top.append(mk('div','v',(r.swolf!=null?'SWOLF '+r.swolf:'SWOLF n/a')),mk('div','m',rt.mmss(r.dur)+' · '+(r.km*1000)+' m · HR '+r.hr),mk('div','m',(r.breast!=null?r.breast+' breast · '+r.free+' free':'mix not recorded')+' · '+(r.lane==='shared'?'shared lane (2 swimmers)':r.lane==='busy'?'busy lane (3+ swimmers)':r.lane==='clear'?(r.clear!=null&&r.clear<100?'clear lane, '+r.clear+'% of lengths clear (rest shared)':'clear lane'):'lane not recorded')))}

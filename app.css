@@ -226,3 +226,10 @@ dialog.welcome button{font:inherit;padding:7px 14px;border-radius:8px;border:1px
 dialog.welcome button.primary{background:var(--color-fg);color:var(--color-panel);border-color:var(--color-fg)}
 .rt .sess .sess-note{align-self:flex-start;margin-top:6px;font:inherit;font-size:12.5px;padding:3px 10px;border-radius:999px;border:1px solid var(--color-border-line);background:transparent;color:var(--color-fg-muted);cursor:pointer}
 .rt .sess .m.th,.rt .sess .m.ag{font-size:12.5px;white-space:pre-line;margin-top:4px}
+.rt .sesskey{display:flex;flex-direction:column;gap:6px;margin:0 0 12px;font-size:12.5px;color:var(--color-fg-muted)}
+.rt .sesskey .sk-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}
+.rt .sesskey .sk-l{font-weight:600;color:var(--color-fg)}
+.rt .sesskey .sk-i{display:inline-flex;align-items:center;gap:6px}
+.rt .sesskey .sk-sw{display:inline-block;width:22px;height:8px;border-radius:2px}
+.rt .sesskey .sk-sw.tall{width:6px;height:16px}
+.rt .sesskey .sk-n{flex-basis:100%}
