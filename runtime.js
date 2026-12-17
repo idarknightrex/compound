@@ -94,6 +94,12 @@
     }
     const nb = document.getElementById('open-notes');
     if (nb) { nb.hidden = !loaded.mine; nb.addEventListener('click', () => CompoundNotes.open()); }
+    window.COMPOUND_MINE = !!loaded.mine;
+    const help = document.getElementById('open-help');
+    if (help) help.addEventListener('click', () => CompoundWelcome.open(loaded.mine));
+    // first visit on sample data: say what this is and what to export
+    let seen = false; try { seen = !!localStorage.getItem('compound-welcomed'); } catch (e) {}
+    if (!loaded.mine && !seen) setTimeout(() => CompoundWelcome.open(false), 600);
     window.startApp();
   };
   document.addEventListener('DOMContentLoaded', () => Compound.boot());

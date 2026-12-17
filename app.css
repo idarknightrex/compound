@@ -217,3 +217,12 @@ dialog.settings .set-chk{display:flex;align-items:center;gap:6px;min-height:32px
 dialog.importer .imp-file{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none}
 .rt .tb-btns button.due{border-color:var(--color-fg);background:var(--color-fg);color:var(--color-bg, var(--color-panel))}
 .rt .tb-btns button .ago{opacity:.7}
+dialog.settings{box-sizing:border-box;max-height:calc(100dvh - 32px);overflow:auto;overscroll-behavior:contain}
+@media (max-width:520px){dialog.settings{width:calc(100% - 24px);padding:16px 14px}dialog.settings h2{font-size:21px}}
+dialog.welcome .wl-steps{display:flex;flex-direction:column;gap:12px;margin:14px 0;padding-left:20px}
+dialog.welcome .wl-steps li p{margin:2px 0 0}
+dialog.welcome .set-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:14px}
+dialog.welcome button{font:inherit;padding:7px 14px;border-radius:8px;border:1px solid var(--color-border-line);background:var(--color-bg);color:var(--color-fg);cursor:pointer}
+dialog.welcome button.primary{background:var(--color-fg);color:var(--color-panel);border-color:var(--color-fg)}
+.rt .sess .sess-note{align-self:flex-start;margin-top:6px;font:inherit;font-size:12.5px;padding:3px 10px;border-radius:999px;border:1px solid var(--color-border-line);background:transparent;color:var(--color-fg-muted);cursor:pointer}
+.rt .sess .m.th,.rt .sess .m.ag{font-size:12.5px;white-space:pre-line;margin-top:4px}

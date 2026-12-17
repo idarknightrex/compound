@@ -38,8 +38,9 @@
       const cutoff = newest ? new Date(Date.parse(newest + 'T00:00:00Z') - 13 * 864e5).toISOString().slice(0, 10) : '';
       list = all.filter(r => keys.has(r.start + '|' + r.kind) && r.date >= cutoff &&
         (r.kind === 'run' ? !r.note.shoe : !r.note.lane));
-    } else list = all.slice(0, 20);
-    if (opts.onlyNew && !list.length) return false;
+    } else if (opts.date) list = all.filter(r => r.date === opts.date && (!opts.kind || r.kind === opts.kind));
+    else list = all.slice(0, 20);
+    if ((opts.onlyNew || opts.date) && !list.length) return false;
 
     const settings = CompoundSettings.read() || {};
     // shoes you have set colours for, plus any you have noted before

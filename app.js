@@ -182,10 +182,10 @@ base:(el,h,label)=>{const W=Math.max(300,el.clientWidth||600);const svg=d3.creat
 /* main activities beyond runs and swims (Settings, Main activities) */
 rt.agreeLine=r=>{const g=dash.data('agree');if(g.status!=='ok'||!g.data)return null;const a=g.data.find(q=>q.date===r.date&&q.kind===r.kind);if(!a||a.read==='none')return null;
  const night='Night before '+a.read+' (HRV '+(a.hrv!=null?Math.round(a.hrv):'–')+' against '+Math.round(a.mv)+', sleep HR '+(a.hr!=null?Math.round(a.hr):'–')+' against '+Math.round(a.mh)+')';
- return night+' · session '+a.perf+(a.tag==='agreed'?' · they agreed':a.tag==='split'?' · they did not agree':'')};
+ return night+'\nSession '+a.perf+(a.tag==='agreed'?' · they agreed':a.tag==='split'?' · they did not agree':'')};
 rt.thirdsLine=r=>{const j=a=>a.every(v=>v!=null)?a.join(' → '):null;
- if(r.kind==='run'){const g=dash.data('peakRuns');if(g.status!=='ok'||!g.data)return null;const p=g.data.find(q=>q.date===r.date);if(!p)return null;const w=j(p.pw),h=j(p.hr),x=p.hrx?' · HR left out '+p.hrx.split(' ').map(s=>s.replace('-','–')+' min').join(', ')+' (it followed the step rate)':'';const hd=p.hold!=null?' · Middle 80%: watts per beat '+(p.hold>0?'+':'')+p.hold+'%'+(p.drift!=null?', HR '+(p.drift>0?'+':'')+p.drift+' bpm':''):'';return w?'Thirds '+w+' W'+(h?' · HR '+h:'')+hd+x:((hd+x).slice(3)||null)}
- if(r.kind==='swim'){const g=dash.data('swimPeakRows');if(g.status!=='ok'||!g.data)return null;const p=g.data.find(q=>q.date===r.date);if(!p||!p.sw)return null;const w=j(p.sw),c=j(p.sc);return w?'Thirds SWOLF '+w+(c?' · strokes '+c:''):null}
+ if(r.kind==='run'){const g=dash.data('peakRuns');if(g.status!=='ok'||!g.data)return null;const p=g.data.find(q=>q.date===r.date);if(!p)return null;const w=j(p.pw),h=j(p.hr),x=p.hrx?'\nHR left out '+p.hrx.split(' ').map(s=>s.replace('-','–')+' min').join(', ')+' (it followed the step rate)':'';const hd=p.hold!=null?'\nMiddle 80%: watts per beat '+(p.hold>0?'+':'')+p.hold+'%'+(p.drift!=null?', HR '+(p.drift>0?'+':'')+p.drift+' bpm':''):'';return w?'Thirds '+w+' W'+(h?'\nThirds HR '+h:'')+hd+x:((hd+x).slice(1)||null)}
+ if(r.kind==='swim'){const g=dash.data('swimPeakRows');if(g.status!=='ok'||!g.data)return null;const p=g.data.find(q=>q.date===r.date);if(!p||!p.sw)return null;const w=j(p.sw),c=j(p.sc);return w?'Thirds SWOLF '+w+(c?'\nThirds strokes '+c:''):null}
  return null};
 rt.exSlug=t=>'x-'+String(t).toLowerCase().replace(/[^a-z0-9]+/g,'-');
 rt.exName=t=>/(ing|s|yoga|pilates|tai chi)$/i.test(t)?t:t+'s';
@@ -245,7 +245,7 @@ dash.draw('sessions',el=>{const g=dash.data('recent');if(g.status!=='ok'||!g.dat
    if(t)chips.append(chip('Power',t.pPower,rk(t.pPower),'Power '+t.power+' W',why(t.pPower,pv('pPower',t))),chip('Pace',t.pPace,rk(t.pPace),'Pace '+rt.pace(t.pace)+' /km',why(t.pPace,pv('pPace',t))),chip('Cadence',t.pCad,rk(t.pCad),'Cadence '+t.cad+' spm',why(t.pCad,pv('pCad',t))),chip('W/bpm',t.pEff,rk(t.pEff),'Watts per bpm '+(r.hr>0?(r.power/r.hr).toFixed(2):'n/a'),why(t.pEff,pv('pEff',t))));
    const pg=dash.data('peakRank'),pr=pg.status==='ok'&&pg.data?pg.data.find(x=>x.date===r.date):null;
    if(pr){const bm=q=>Math.max(q.pPow==null?-1:q.pPow,q.pPace==null?-1:q.pPace),bp=bm(pr)<0?null:bm(pr),prev=pg.data.filter(x=>x.date<pr.date).slice(-4).map(bm);
-    chips.append(chip('Best min',bp,pr.p60+' W · '+rt.pace(pr.pace60),'Best minute '+pr.p60+' W ('+rt.sig(pr.gapW,'%')+' on the run average) at '+rt.pace(pr.pace60)+' /km ('+pr.gapPace+' s/km faster than the run average). Power '+rk(pr.pPow)+' and pace '+rk(pr.pPace)+' among '+pr.n+' runs with second-by-second data.',why(bp,prev)))}}
+    chips.append(chip('Best min',bp,pr.p60+' W','Best minute '+pr.p60+' W ('+rt.sig(pr.gapW,'%')+' on the run average) at '+rt.pace(pr.pace60)+' /km ('+pr.gapPace+' s/km faster than the run average). Power '+rk(pr.pPow)+' and pace '+rk(pr.pPace)+' among '+pr.n+' runs with second-by-second data.',why(bp,prev)))}}
   if(r.kind==='swim'&&sg.status==='ok'&&sg.data){const s2=sg.data.find(x=>x.date===r.date);if(s2){
    const pr=k=>sg.data.filter(x=>x.bucket===s2.bucket&&x.mix===s2.mix&&x.date<s2.date&&x.lane!=='shared'&&x.lane!=='busy'&&x[k]!=null).slice(-4).map(x=>x[k]);
    const sh=s2.lane==='shared'||s2.lane==='busy',rkx=p=>sh?'shared lane':rk(p),pace=(s2.time/(s2.dist/100)).toFixed(2);
@@ -262,6 +262,7 @@ dash.draw('sessions',el=>{const g=dash.data('recent');if(g.status!=='ok'||!g.dat
    c.addEventListener('click',tog);c.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();tog()}})}
   {const th=rt.thirdsLine(r);if(th)top.append(mk('div','m th',th))}
   {const ag=rt.agreeLine(r);if(ag)top.append(mk('div','m ag',ag))}
+  if(window.COMPOUND_MINE&&window.CompoundNotes&&(r.kind==='run'||r.kind==='swim')){const nb=mk('button','sess-note',r.kind==='run'?'Shoe and notes':'Lane and notes');nb.type='button';nb.addEventListener('click',ev=>{ev.stopPropagation();CompoundNotes.open({date:r.date,kind:r.kind})});top.append(nb)}
   c._d=r.date;return c});
  const xs=rt.exRows().filter(r=>rt.sport==='both'||r.slug===rt.sport).sort((a,b)=>a.date<b.date?1:-1).slice(0,6).map(rt.exCard);
  const all=_rs.concat(xs).sort((a,b)=>a._d<b._d?1:a._d>b._d?-1:0).slice(0,Math.max(6,_rs.length));
@@ -544,7 +545,8 @@ dash.draw('ew',el=>{if(!need(el,'powerTemp','tempStats'))return;const st=dash.da
  rt.scatterT(el,rt.W(dash.data('powerTemp').data),st,'eff','interceptEff','slopeEff','Watts per bpm against run temperature',v=>v.toFixed(2),r=>r.eff.toFixed(2)+' W per bpm')});
 dash.draw('pwtxt',el=>{const g=dash.data('powerTemp');if(g.status!=='ok'||!g.data){el.textContent='—';return}const P=rt.W(g.data),fp=rt.fit(P,'power'),fe=rt.fit(P,'eff'),fc=rt.fit(P,'pace');if(!fp||!fe||!fc){el.textContent='Too few runs with a logged temperature in this window ('+P.length+').';return}
  const r2=x=>Math.round(x*100)/100,s={n:P.length,slopePower:r2(fp.b),rPower:r2(fp.r),slopeEff:Math.round(fe.b*1000)/1000,rEff:r2(fe.r),slopePace:r2(fc.b),rPace:r2(fc.r)};
- el.textContent='Across '+s.n+' runs with a logged temperature, average power changes '+s.slopePower+' W per °C warmer (r = '+s.rPower+'), watts per bpm changes '+s.slopeEff+' per °C warmer (r = '+s.rEff+'), and pace changes '+s.slopePace+' s/km per °C warmer (r = '+s.rPace+').'});
+ const link=r=>Math.abs(r)<.2?'no real link':Math.abs(r)<.4?'a weak link':'a clear link',dir=(v,up,down)=>v>0?up:down;
+ el.textContent='Across '+s.n+' runs with a logged temperature: each degree warmer goes with '+(Math.round(Math.abs(s.slopePower)*10)/10)+' W '+dir(s.slopePower,'more','less')+' power ('+link(s.rPower)+'), '+(Math.abs(s.rEff)<.2?'no real change in watts per beat':(Math.round(Math.abs(s.slopeEff)*1000)/1000)+' '+dir(s.slopeEff,'more','fewer')+' watts per beat ('+link(s.rEff)+')')+' and pace '+(Math.round(Math.abs(s.slopePace)*10)/10)+' s/km '+dir(s.slopePace,'slower','faster')+' ('+link(s.rPace)+').'});
 
 dash.draw('five',el=>{if(!need(el,'five'))return;const s=rt.sum(),rows=rt.W(dash.data('five').data),H=320,m={l:44,r:14,t:16,b:30};
  const b=rt.base(el,H,'Pace of every 5 km-class run over time'),W=b.W,svg=b.svg;
@@ -577,7 +579,7 @@ dash.draw('swim',el=>{if(!need(el,'swimsTyped'))return;const s=rt.sum(),rows=rt.
  svg.selectAll('circle').on('mousemove',(ev,r)=>t.show(ev,rt.md(r.date)+': SWOLF '+r.swolf+', HR '+r.hr+', '+(r.lane==='unknown'?'lane not recorded':r.lane+' lane'))).on('mouseleave',t.hide)});
 
 dash.draw('leadtxt',el=>{const g=dash.data('leadStats');if(g.status!=='ok'||!g.data||!g.data[0]){el.textContent='—';return}const s=g.data[0];
- el.textContent=(s.mS==null||s.mN==null)?'Not enough runs in the current block to compare.':'Since '+rt.md(CFG.cut)+', among '+s.n+' runs under 7.6 km, the '+s.nS+' that followed a swim the day before averaged '+s.mS+' W and the '+s.nN+' that did not averaged '+s.mN+' W ('+rt.sig(s.diff,' W')+'). The groups are small and the block is also drifting up, so this is a pattern to watch.'});
+ el.textContent=(s.mS==null||s.mN==null)?'Not enough runs in the current block to compare.':'Since '+rt.md(CFG.cut)+', among '+s.n+' runs under 7.6 km, the '+s.nS+' that followed a swim the day before averaged '+s.mS+' W and the '+s.nN+' that did not averaged '+s.mN+' W ('+rt.sig(s.diff,' W')+')'+(Math.min(s.nS,s.nN)<8?'. With '+Math.min(s.nS,s.nN)+' runs in the smaller group, treat this as a lead to check, not a finding.':'.')});
 dash.draw('lead',el=>{if(!need(el,'lead','swimsTyped'))return;const rows=rt.W(dash.data('lead').data),sw=rt.W(dash.data('swimsTyped').data).filter(r=>r.date>=CFG.cut),rg=rt.range(),s0=rg&&rg.from>CFG.cut?rg.from:CFG.cut,H=320,m={l:52,r:14,t:16,b:30};
  const b=rt.base(el,H,'Run power since November with swim days marked'),W=b.W,svg=b.svg,T=s=>new Date(s+'T00:00:00Z'),dayMs=864e5;
  const x=d3.scaleUtc().domain([T(s0),new Date(+T(d3.max(rows,r=>r.date))+dayMs)]).range([m.l,W-m.r-8]);
