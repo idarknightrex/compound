@@ -84,7 +84,7 @@ dash.calc('peakRank',{title:'Burst peaks',description:'Best 1-minute power and p
  const n=P.length,pc=(k,s)=>r=>n<5?null:Math.round(P.filter(x=>s*x[k]<s*r[k]).length/(n-1)*100)/100;
  const fp=pc('p60',1),fq=pc('pace60',-1);
  return P.sort((a,b)=>a.date<b.date?-1:1).map(r=>({date:r.date,km:r.km,p60:r.p60,pace60:r.pace60,gapW:Math.round((r.p60/r.ap-1)*100),gapPace:Math.round(r.apace-r.pace60),pPow:fp(r),pPace:fq(r),n:n}))}});
-dash.calc('peakRuns',{title:'Run peaks',description:'Best minute of power and pace per run with per-second data, beside the run average.',inputs:['peaks'],fn:(pk)=>pk.map(r=>{const nn=v=>v===''||v==null||!Number.isFinite(+v)?null:+v;const o={date:r.date,km:+r.km,pPow:+r.p60_w,aPow:+r.avg_power_w,pPace:+r.pace60_s_per_km,aPace:+r.avg_pace_s_per_km,lPow:nn(r.low60_w),lPace:nn(r.lowpace60_s_per_km)};o.gPow=o.lPow==null?null:Math.round(o.pPow-o.lPow);o.gPace=o.lPace==null?null:Math.round(o.lPace-o.pPace);o.hrx=r.hr_excl||'';o.pw=[nn(r.pw1),nn(r.pw2),nn(r.pw3)];o.hr=[nn(r.hr1),nn(r.hr2),nn(r.hr3)];o.gTh=o.pw[0]&&o.pw[2]&&o.hr[0]&&o.hr[2]?Math.round(((o.pw[2]/o.hr[2])/(o.pw[0]/o.hr[0])-1)*1000)/10:null;return o}).filter(r=>r.pPow>0&&r.pPace>0).sort((a,b)=>a.date<b.date?-1:1)});
+dash.calc('peakRuns',{title:'Run peaks',description:'Best minute of power and pace per run with per-second data, beside the run average.',inputs:['peaks'],fn:(pk)=>pk.map(r=>{const nn=v=>v===''||v==null||!Number.isFinite(+v)?null:+v;const o={date:r.date,km:+r.km,pPow:+r.p60_w,aPow:+r.avg_power_w,pPace:+r.pace60_s_per_km,aPace:+r.avg_pace_s_per_km,lPow:nn(r.low60_w),lPace:nn(r.lowpace60_s_per_km)};o.gPow=o.lPow==null?null:Math.round(o.pPow-o.lPow);o.gPace=o.lPace==null?null:Math.round(o.lPace-o.pPace);o.hrx=r.hr_excl||'';o.hold=nn(r.hold_pct);o.drift=nn(r.hr_drift_bpm);o.pw=[nn(r.pw1),nn(r.pw2),nn(r.pw3)];o.hr=[nn(r.hr1),nn(r.hr2),nn(r.hr3)];o.gTh=o.pw[0]&&o.pw[2]&&o.hr[0]&&o.hr[2]?Math.round(((o.pw[2]/o.hr[2])/(o.pw[0]/o.hr[0])-1)*1000)/10:null;return o}).filter(r=>r.pPow>0&&r.pPace>0).sort((a,b)=>a.date<b.date?-1:1)});
 dash.calc('swimPeakRows',{title:'Swim peaks',description:'Best and worst SWOLF and fastest and slowest length per swim.',inputs:['swimPeaks'],fn:(s)=>{const n=v=>v===''||v==null||!Number.isFinite(+v)?null:+v;return s.map(r=>({date:r.date,dist:+r.dist_m,best:n(r.best_swolf),worst:n(r.worst_swolf),fast:n(r.fastest_lap_s),slow:n(r.slowest_lap_s),lane:r.lane,sw:[n(r.sw1),n(r.sw2),n(r.sw3)],sc:[n(r.sc1),n(r.sc2),n(r.sc3)]})).map(o=>({...o,gThS:o.sw[0]!=null&&o.sw[2]!=null?Math.round((o.sw[2]-o.sw[0])*10)/10:null,gBest:o.best!=null&&o.worst!=null?Math.round((o.worst-o.best)*10)/10:null,gLap:o.fast!=null&&o.slow!=null?Math.round((o.slow-o.fast)*10)/10:null})).sort((a,b)=>a.date<b.date?-1:1)}});
 window.pstats=(R,S)=>{
  if(!R.length&&!S.length)return [];
@@ -98,6 +98,24 @@ dash.calc('recent',{title:'Recent sessions',description:'The six most recent run
  const A=runs.map(r=>({date:r.date,kind:'run',km:+r.distance_km,pace:+r.pace_s_per_km,power:+r.avg_power_w,hr:+r.avg_hr_bpm,shoe:r.shoe||'',temp:r.temp_c===''||r.temp_c==null?null:+r.temp_c,swolf:null,lane:''}))
   .concat(swims.map(r=>({date:r.date,kind:'swim',km:+r.distance_m/1000,pace:null,power:null,hr:+r.avg_hr_bpm,shoe:'',temp:null,swolf:r.avg_swolf===''?null:+r.avg_swolf,lane:r.lane,clear:r.clear_pct===''||r.clear_pct==null?null:+r.clear_pct,seq:r.lane_seq||'',dur:+r.duration_min,breast:r.breast_len===''||r.breast_len==null?null:+r.breast_len,free:r.free_len===''||r.free_len==null?null:+r.free_len})));
  return A.sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:(a.kind<b.kind?1:-1)).slice(0,6);}});
+dash.calc('agree',{title:'Recovery against the session',description:'For each run and swim: the night before (sleep HR and HRV against the 28 nights before it) and the session (watts per beat against earlier runs of its distance class, or SWOLF against earlier swims in the same lane tier), and whether the two agreed.',inputs:['runs','swims','nights'],fn:(runs,swims,nights)=>{
+ const num=v=>v===''||v==null||!Number.isFinite(+v)?null:+v,med=a=>{const s=a.filter(v=>v!=null).sort((x,y)=>x-y);if(!s.length)return null;const m=s.length>>1;return s.length%2?s[m]:(s[m-1]+s[m])/2};
+ const N=nights.map(n=>({date:n.date,hr:num(n.sleep_hr),hrv:num(n.hrv)})).filter(n=>n.hr!=null||n.hrv!=null).sort((a,b)=>a.date<b.date?-1:1);
+ const rec=date=>{const i=N.findIndex(n=>n.date===date);if(i<0)return {read:'none'};const n=N[i],B=N.slice(Math.max(0,i-28),i);if(B.length<10)return {read:'none'};
+  const mh=med(B.map(b=>b.hr)),mv=med(B.map(b=>b.hrv));let sc=0;
+  if(n.hrv!=null&&mv){if(n.hrv>=mv*1.15)sc++;else if(n.hrv<=mv*.85)sc--}
+  if(n.hr!=null&&mh!=null){if(n.hr<=mh-1.5)sc++;else if(n.hr>=mh+1.5)sc--}
+  return {read:sc>=1?'good':sc<=-1?'poor':'typical',hrv:n.hrv,mv,hr:n.hr,mh}};
+ const out=[],cls=CFG.classOf||(()=>'all');
+ const R=runs.map(r=>({date:r.date,km:num(r.distance_km),p:num(r.avg_power_w),h:num(r.avg_hr_bpm)})).filter(r=>r.km&&r.p&&r.h).sort((a,b)=>a.date<b.date?-1:1);
+ R.forEach((r,i)=>{const c=cls(r.km),prior=R.slice(0,i).filter(q=>cls(q.km)===c).slice(-15);if(prior.length<5)return;const e=r.p/r.h,m=med(prior.map(q=>q.p/q.h)),d=(e/m-1)*100;
+  out.push({date:r.date,kind:'run',perf:d>=3?'good':d<=-3?'poor':'typical',perfTxt:'watts per beat '+(d>0?'+':'')+(Math.round(d*10)/10)+'% against '+prior.length+' earlier '+c+' runs',...rec(r.date)})});
+ const S=swims.map(r=>({date:r.date,m:num(r.distance_m),sw:num(r.avg_swolf),lane:r.lane||'unknown'})).filter(r=>r.sw).sort((a,b)=>a.date<b.date?-1:1);
+ const tier=l=>l==='shared'||l==='busy'?'crowded':l==='clear'?'clear':'unknown';
+ S.forEach((r,i)=>{const prior=S.slice(0,i).filter(q=>tier(q.lane)===tier(r.lane)&&Math.abs(q.m-r.m)<=100).slice(-15);if(prior.length<4)return;const m=med(prior.map(q=>q.sw)),d=r.sw-m;
+  out.push({date:r.date,kind:'swim',perf:d<=-1?'good':d>=1?'poor':'typical',perfTxt:'SWOLF '+(d>0?'+':'')+(Math.round(d*10)/10)+' against '+prior.length+' earlier '+(tier(r.lane)==='crowded'?'shared or busy':tier(r.lane))+'-lane swims',...rec(r.date)})});
+ out.forEach(o=>{o.tag=o.read==='none'||o.perf==='typical'||o.read==='typical'?'':o.read===o.perf?'agreed':'split'});
+ return out.sort((a,b)=>a.date<b.date?-1:1)}});
 dash.calc('sleepStats',{title:'Sleep signals',description:'Latest night against the average of the nights logged: sleep HR, HR floor and HRV.',inputs:['sleep'],fn:(sleep)=>{
  const S=sleep.map(r=>({date:r.date,hr:+r.sleep_hr_avg,floor:+r.sleep_hr_floor,hrv:+r.hrv_ms})).sort((a,b)=>a.date<b.date?-1:1);
  if(!S.length)return [];
@@ -159,11 +177,14 @@ base:(el,h,label)=>{const W=Math.max(300,el.clientWidth||600);const svg=d3.creat
   if(o.nRuns<3)RK.forEach(k=>o[k]='—');if(o.nRuns<=5)old.forEach(k=>o[k]='—');if(o.nValley<3)val.forEach(k=>o[k]='—');if(o.nBest<3||o.nSw<3)SK.forEach(k=>o[k]='—');
   Object.keys(o).forEach(k=>{if(o[k]==null||Number.isNaN(o[k]))o[k]='—'});return o}
 };
-(()=>{try{const od=dash.draw,ids=new Set(['winbar','extra','sessions','tapestry','weekly','eff','pw','ew','pwtxt','five','swim','lead','pkpow','pkpace','pkswolf','pklap','gpow','gpace','gswolf','glap','gthr','gths','gaptiles','peaktxt','peaktiles','stime','scount']);
+(()=>{try{const od=dash.draw,ids=new Set(['winbar','extra','agree','sessions','tapestry','weekly','eff','pw','ew','pwtxt','five','swim','lead','pkpow','pkpace','pkswolf','pklap','gpow','gpace','gswolf','glap','gthr','gths','gaptiles','peaktxt','peaktiles','stime','scount']);
  dash.draw=function(id,fn){return ids.has(id)?od.call(dash,id,el=>{rt._re[id]=()=>fn(el);fn(el)}):od.call(dash,id,fn)}}catch(e){}})();
 /* main activities beyond runs and swims (Settings, Main activities) */
+rt.agreeLine=r=>{const g=dash.data('agree');if(g.status!=='ok'||!g.data)return null;const a=g.data.find(q=>q.date===r.date&&q.kind===r.kind);if(!a||a.read==='none')return null;
+ const night='Night before '+a.read+' (HRV '+(a.hrv!=null?Math.round(a.hrv):'–')+' against '+Math.round(a.mv)+', sleep HR '+(a.hr!=null?Math.round(a.hr):'–')+' against '+Math.round(a.mh)+')';
+ return night+' · session '+a.perf+(a.tag==='agreed'?' · they agreed':a.tag==='split'?' · they did not agree':'')};
 rt.thirdsLine=r=>{const j=a=>a.every(v=>v!=null)?a.join(' → '):null;
- if(r.kind==='run'){const g=dash.data('peakRuns');if(g.status!=='ok'||!g.data)return null;const p=g.data.find(q=>q.date===r.date);if(!p)return null;const w=j(p.pw),h=j(p.hr),x=p.hrx?' · HR left out '+p.hrx.split(' ').map(s=>s.replace('-','–')+' min').join(', ')+' (it followed the step rate)':'';return w?'Thirds '+w+' W'+(h?' · HR '+h:'')+x:(x?x.slice(3):null)}
+ if(r.kind==='run'){const g=dash.data('peakRuns');if(g.status!=='ok'||!g.data)return null;const p=g.data.find(q=>q.date===r.date);if(!p)return null;const w=j(p.pw),h=j(p.hr),x=p.hrx?' · HR left out '+p.hrx.split(' ').map(s=>s.replace('-','–')+' min').join(', ')+' (it followed the step rate)':'';const hd=p.hold!=null?' · Middle 80%: watts per beat '+(p.hold>0?'+':'')+p.hold+'%'+(p.drift!=null?', HR '+(p.drift>0?'+':'')+p.drift+' bpm':''):'';return w?'Thirds '+w+' W'+(h?' · HR '+h:'')+hd+x:((hd+x).slice(3)||null)}
  if(r.kind==='swim'){const g=dash.data('swimPeakRows');if(g.status!=='ok'||!g.data)return null;const p=g.data.find(q=>q.date===r.date);if(!p||!p.sw)return null;const w=j(p.sw),c=j(p.sc);return w?'Thirds SWOLF '+w+(c?' · strokes '+c:''):null}
  return null};
 rt.exSlug=t=>'x-'+String(t).toLowerCase().replace(/[^a-z0-9]+/g,'-');
@@ -240,6 +261,7 @@ dash.draw('sessions',el=>{const g=dash.data('recent');if(g.status!=='ok'||!g.dat
    const tog=()=>{const o=c.classList.toggle('open');c.setAttribute('aria-expanded',o?'true':'false')};
    c.addEventListener('click',tog);c.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();tog()}})}
   {const th=rt.thirdsLine(r);if(th)top.append(mk('div','m th',th))}
+  {const ag=rt.agreeLine(r);if(ag)top.append(mk('div','m ag',ag))}
   c._d=r.date;return c});
  const xs=rt.exRows().filter(r=>rt.sport==='both'||r.slug===rt.sport).sort((a,b)=>a.date<b.date?1:-1).slice(0,6).map(rt.exCard);
  const all=_rs.concat(xs).sort((a,b)=>a._d<b._d?1:a._d>b._d?-1:0).slice(0,Math.max(6,_rs.length));
@@ -253,6 +275,13 @@ dash.draw('insights',el=>{const s=rt.sum();if(!s){el.textContent='—';return}
   h('Load',s.ratio+'×','Rolling 7 days is '+s.w7+' km against a 28-day weekly average of '+s.w28+' km.'),
   s.laneLatest==='shared'||s.laneLatest==='busy'?h('Swim','SWOLF '+s.swolfLatest,(s.laneLatest==='busy'?'Busy lane':'Shared lane')+', so not ranked against clear-lane swims. Block median is '+s.swolfBlock+'.'):h('Swim','SWOLF '+s.swolfLatest,'Block median is '+s.swolfBlock+' and the median before the block was '+s.swolfBefore+'.'))});
 
+dash.draw('agree',el=>{const g=dash.data('agree');if(g.status!=='ok'||!g.data){el.textContent='—';return}
+ const tile=(lab,big,unit,sub)=>{const t=mk('div','tile'),b=mk('div','big',big);if(unit)b.append(' ',mk('span','unit',unit));t.append(mk('div','lab',lab),b,mk('div','sub',sub));return t};
+ const W=rt.W(g.data),out=[];
+ [['run','Runs'],['swim','Swims']].forEach(([k,name])=>{const T=W.filter(r=>r.kind===k&&r.tag);if(!W.some(r=>r.kind===k))return;const ag=T.filter(r=>r.tag==='agreed').length;
+  const t=tile(name+': did the night call it?',T.length?ag+' of '+T.length:'–','',T.length?(ag/T.length>=.7?'Mostly agreed: your overnight numbers have been a fair guide to the next session.':ag/T.length<=.5?'No better than a coin toss so far: the night before has not told you much about the session.':'Mixed: the night before has been a rough guide at best.')+' Sessions where either side was typical are left out ('+(W.filter(r=>r.kind===k).length-T.length)+').':'No session yet where both the night and the session stood out.');
+  t.setAttribute('data-sport-only',k);out.push(t)});
+ el.replaceChildren(...out)});
 dash.draw('ready',el=>{const g=dash.data('sleepStats');if(g.status!=='ok'||!g.data||!g.data[0]){el.textContent='—';return}const s=g.data[0];
  const h=(k,n,t,good)=>{const c=mk('div','hex');if(k==='Load')c.setAttribute('data-sport-only','run');c.append(mk('div','k',k),mk('div','n',n),mk('div','t',t));c.firstChild.style.color=good===true?'var(--good)':good===false?'var(--low)':'';return c};
  el.replaceChildren(
@@ -620,6 +649,12 @@ window.rt.peakChart=(el,rows,pk,vk,label,yfmt,inv,tipfn,opts)=>{opts=opts||{};co
    svg.append('circle').attr('class','p').datum(r).attr('cx',cx).attr('cy',cy).attr('r',6.5).style('fill','var(--gapc)').style('stroke','var(--color-fg)').style('stroke-width',2);
    const right=cx<(m.l+W-m.r)/2;
    svg.append('text').attr('x',cx+(right?11:-11)).attr('y',Math.max(m.t+4,Math.min(H-m.b-4,cy+4))).attr('text-anchor',right?'start':'end').style('fill','var(--color-fg)').style('font-size','12px').style('font-weight','600').style('paint-order','stroke').style('stroke','var(--color-panel)').style('stroke-width',3).text(lab+' '+yfmt(r[pk])+' · '+rt.md(r.date))})}
+ if(!opts.smooth&&vk){/* peak charts: the best peak and the weakest valley on screen, each named */
+  const better=(u,v)=>inv?u<v:u>v,vp=rows.filter(r=>r[vk]!=null);
+  const top=pts.length?pts.reduce((a,r)=>better(r[pk],a[pk])?r:a):null,bot=vp.length?vp.reduce((a,r)=>better(a[vk],r[vk])?r:a):null;
+  [[top,pk,'best','var(--color-fg)',PC],[bot,vk,'weakest','var(--valc)','var(--color-panel)']].forEach(([r,k,lab,ring,fill])=>{if(!r)return;const cx=x(T(r)),cy=y(r[k]),right=cx<(m.l+W-m.r)/2;
+   svg.append('circle').attr('class',k===pk?'p':'v').datum(r).attr('cx',cx).attr('cy',cy).attr('r',7).style('fill',fill).style('stroke',ring).style('stroke-width',2.5);
+   svg.append('text').attr('x',cx+(right?11:-11)).attr('y',Math.max(m.t+4,Math.min(H-m.b-4,cy+4))).attr('text-anchor',right?'start':'end').style('fill','var(--color-fg)').style('font-size','12px').style('font-weight','600').style('paint-order','stroke').style('stroke','var(--color-panel)').style('stroke-width',3).text(lab+' '+yfmt(r[k])+' · '+rt.md(r.date))})}
  const last=pts[pts.length-1];if(last)svg.append('circle').attr('cx',x(T(last))).attr('cy',y(last[pk])).attr('r',9).style('fill','none').style('stroke','var(--color-fg)').style('stroke-width',1.5).style('stroke-dasharray','3 3');
  el.replaceChildren(svg.node());const t=rt.tip(el);
  svg.selectAll('circle.p,circle.v').on('mousemove',(ev,r)=>t.show(ev,rt.md(r.date)+': '+tipfn(r))).on('mouseleave',t.hide)};
@@ -653,18 +688,27 @@ dash.draw('peaktiles',el=>{const s=rt.ps();if(!s){el.textContent='—';return}
   tile('Average best SWOLF',String(s.bsAll),'','Last 5 swims '+s.bsRec+' · average worst SWOLF '+s.wsAll+' (last 5: '+s.wsRec+') · '+s.nBest+' swims'),
   tile('Average fastest length',String(s.flAll),'s','Last 5 swims '+s.flRec+' s · average slowest '+s.slAll+' s (last 5: '+s.slRec+' s) · '+s.nSw+' swims'))});
 window.rt.strokeChart=(el,rows,key,label,fmt)=>{
- const dates=[...new Set(rows.map(r=>r.date))].sort(),H=300,m={l:44,r:14,t:28,b:48},b=rt.base(el,H,label),W=b.W,svg=b.svg;
- const x0=d3.scaleBand().domain(dates).range([m.l,W-m.r]).padding(.25),x1=d3.scaleBand().domain(['breast','free']).range([0,x0.bandwidth()]).padding(.08);
- const y=d3.scaleLinear().domain([0,d3.max(rows,r=>r[key])*1.2]).range([H-m.b,m.t]);
- rt.grid(svg,y,4,W,m);
- const col=s=>dash.colors[s==='breast'?0:1];
- svg.selectAll('rect.b').data(rows).join('rect').attr('class','b').attr('x',r=>x0(r.date)+x1(r.stroke)).attr('width',x1.bandwidth()).attr('y',r=>y(r[key])).attr('height',r=>y(0)-y(r[key])).attr('rx',2).style('fill',r=>col(r.stroke));
- svg.selectAll('text.v').data(rows).join('text').attr('class','v').attr('x',r=>x0(r.date)+x1(r.stroke)+x1.bandwidth()/2).attr('y',r=>y(r[key])-5).attr('text-anchor','middle').style('fill','var(--color-fg)').style('font-size','12px').style('font-variant-numeric','tabular-nums').text(r=>fmt(r[key])+' ('+r.n+')');
- dates.forEach(d=>{svg.append('text').attr('x',x0(d)+x0.bandwidth()/2).attr('y',H-28).attr('text-anchor','middle').style('fill','var(--cds-text-secondary)').style('font-size','12px').text(rt.md(d));
-  if(rows.some(r=>r.date===d&&!r.inMaster))svg.append('text').attr('x',x0(d)+x0.bandwidth()/2).attr('y',H-12).attr('text-anchor','middle').style('fill','var(--cds-text-secondary)').style('font-size','11px').text('not in master')});
- [['breast','Breaststroke'],['free','Freestyle']].forEach((a,i)=>{const gx=m.l+i*120;svg.append('rect').attr('x',gx).attr('y',6).attr('width',11).attr('height',11).attr('rx',2).style('fill',col(a[0]));svg.append('text').attr('x',gx+16).attr('y',16).style('fill','var(--cds-text-secondary)').style('font-size','12px').text(a[1])});
+ /* one line per stroke over time, dots sized by how many lengths of that stroke the swim had;
+    the axis starts near the data, not at zero, so a one-stroke change is visible */
+ const H=280,m={l:44,r:56,t:30,b:30},b=rt.base(el,H,label),W=b.W,svg=b.svg,T=r=>new Date(r.date+'T00:00:00Z');
+ const R=rows.filter(r=>Number.isFinite(r[key])&&r.n>0);if(!R.length){el.textContent='—';return}
+ const x=d3.scaleUtc().domain(d3.extent(R,T)).range([m.l+6,W-m.r]);
+ const lo=d3.min(R,r=>r[key]),hi=d3.max(R,r=>r[key]),pad=Math.max(1,(hi-lo)*.12);
+ const y=d3.scaleLinear().domain([lo-pad,hi+pad]).nice().range([H-m.b,m.t]);
+ rt.grid(svg,y,4,W,m,fmt);
+ const col=s=>dash.colors[s==='breast'?0:1],rr=d3.scaleSqrt().domain([1,40]).range([2.5,6]).clamp(true);
+ let lastX=-1e9;x.ticks(Math.max(2,Math.floor(W/80))).forEach(v=>{const px=x(v);if(px-lastX<56)return;lastX=px;svg.append('text').attr('x',px).attr('y',H-10).attr('text-anchor','middle').style('fill','var(--cds-text-secondary)').style('font-size','12px').text(d3.utcFormat('%b %-d')(v))});
+ [['breast','Breaststroke'],['free','Freestyle']].forEach(([k,name],i)=>{
+  const P=R.filter(r=>r.stroke===k).sort((a,b)=>a.date<b.date?-1:1);if(!P.length)return;
+  const solid=P.filter(r=>r.n>=4);
+  if(solid.length>1)svg.append('path').datum(solid).attr('d',d3.line().curve(d3.curveMonotoneX).x(r=>x(T(r))).y(r=>y(r[key]))).style('fill','none').style('stroke',col(k)).style('stroke-width',2.25).style('opacity',.85);
+  svg.selectAll('circle.s'+k).data(P).join('circle').attr('class','sd').attr('cx',r=>x(T(r))).attr('cy',r=>y(r[key])).attr('r',r=>rr(r.n)).style('fill',col(k)).style('opacity',r=>r.n>=4?.95:.35);
+  const L=solid[solid.length-1]||P[P.length-1];
+  svg.append('text').attr('x',x(T(L))+9).attr('y',y(L[key])+4).style('fill',col(k)).style('font-size','12px').style('font-weight','600').style('paint-order','stroke').style('stroke','var(--color-panel)').style('stroke-width',3).text(fmt(L[key]));
+  const gx=m.l+i*120;svg.append('circle').attr('cx',gx+5).attr('cy',12).attr('r',5).style('fill',col(k));svg.append('text').attr('x',gx+14).attr('y',16).style('fill','var(--cds-text-secondary)').style('font-size','12px').text(name)});
+ svg.append('text').attr('x',W-m.r+52).attr('y',16).attr('text-anchor','end').style('fill','var(--cds-text-secondary)').style('font-size','11px').text('faint: under 4 lengths');
  el.replaceChildren(svg.node());const t=rt.tip(el);
- svg.selectAll('rect.b').on('mousemove',(ev,r)=>t.show(ev,rt.md(r.date)+' '+r.stroke+': '+r.time+' s, '+r.strokes+' strokes, SWOLF '+r.swolf+', '+r.n+' lengths')).on('mouseleave',t.hide)};
+ svg.selectAll('circle.sd').on('mousemove',(ev,r)=>t.show(ev,rt.md(r.date)+' '+(r.stroke==='breast'?'breaststroke':'freestyle')+': '+fmt(r[key])+(key==='time'?' s per length':' strokes per length')+', '+r.n+' length'+(r.n===1?'':'s')+(r.swolf!=null?', SWOLF '+r.swolf:''))).on('mouseleave',t.hide)};
 dash.draw('stime',el=>{if(!need(el,'strokeRows'))return;rt.strokeChart(el,rt.W(dash.data('strokeRows').data),'time','Seconds per length by stroke for each swim',v=>v.toFixed(1))});
 dash.draw('scount',el=>{if(!need(el,'strokeRows'))return;rt.strokeChart(el,rt.W(dash.data('strokeRows').data),'strokes','Strokes per length by stroke for each swim',v=>v.toFixed(1))});
 dash.draw('stroketxt',el=>{const g=dash.data('strokeText');if(g.status!=='ok'||!g.data||!g.data[0]){el.textContent='—';return}const s=g.data[0];

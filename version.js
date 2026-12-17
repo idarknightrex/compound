@@ -1,2 +1,2 @@
 /* Set at build time. Shown in the page so you can tell which version is running. */
-window.COMPOUND_VERSION = {version: '0.9.7', built: '2026-12-17 13:26 UTC'};
+window.COMPOUND_VERSION = {version: '0.9.10', built: '2026-12-17 13:42 UTC'};
