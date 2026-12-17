@@ -101,6 +101,58 @@ function perSecond(rows){
 
 function cadenceLocked(hr, spm){ return Number.isFinite(hr) && Number.isFinite(spm) && Math.abs(hr - spm) <= 4; }
 
+/* cadence lock by stretch: heart rate that follows the step rate (or half of it), then
+   breaks away by 15 bpm or more within a few samples while pace holds. The stretch on the
+   cadence side is dropped. Returns [[from, to], ...] in seconds. */
+function lockStretches(g){
+  const N = g.N, ts = [];
+  for (let t = 0; t < N; t++) if (Number.isFinite(g.HR[t])) ts.push(t);
+  if (ts.length < 10) return [];
+  const lb = x => { let lo = 0, hi = ts.length; while (lo < hi){ const m = (lo + hi) >> 1; if (ts[m] < x) lo = m + 1; else hi = m; } return lo; };
+  const isNear = t => Number.isFinite(g.C[t]) && (Math.abs(g.HR[t] - g.C[t]) <= 12 || Math.abs(g.HR[t] - g.C[t] / 2) <= 6);
+  const nearf = (a, b) => { let k = 0, n = 0; for (let i = lb(a); i < ts.length && ts[i] < b; i++){ const t = ts[i]; if (!Number.isFinite(g.C[t])) continue; n++; if (isNear(t)) k++; } return [n ? k / n : 0, n]; };
+  const med = v => { if (!v.length) return NaN; const s = v.slice().sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+  const medOf = A => (a, b) => { const v = []; for (let t = Math.max(0, a); t < Math.min(N, b); t++) if (Number.isFinite(A[t])) v.push(A[t]); return v.length >= 10 ? med(v) : NaN; };
+  const medS = medOf(g.S), medC = medOf(g.C);
+  const out = [];
+  for (const mode of ['time', 'samples']){
+    for (let i = 0; i + 1 < ts.length; i++){
+      const t0 = ts[i], t1 = ts[i + 1];
+      if (t1 - t0 > 360) continue;
+      let A, B;
+      if (mode === 'time'){ A = ts.slice(lb(t0 - 60), i + 1); B = ts.slice(i + 1, lb(t1 + 61)); }
+      else { A = ts.slice(lb(t0 - 180), i + 1).slice(-5); B = ts.slice(i + 1, lb(t1 + 181)).slice(0, 5); }
+      if (A.length < 3 || B.length < 3) continue;
+      const a = med(A.map(t => g.HR[t])), b = med(B.map(t => g.HR[t]));
+      if (Math.abs(a - b) < 15) continue;
+      const aS = mode === 'time' ? t0 - 90 : A[0], bE = mode === 'time' ? t1 + 91 : B[B.length - 1] + 1;
+      const sa = medS(aS, t0 + 1), sb = medS(t1, bE);
+      if (!(sa >= 1.5) || !(sb > 0) || Math.abs(sa - sb) / sa > 0.10) continue;   // pace held
+      if ([medS(t0 - 30, t0 + 1), medS(t1, t1 + 31), medS(t1 + 30, t1 + 61)].some(v => Number.isFinite(v) && Math.abs(v - sa) / sa > 0.10)) continue;   // no slowdown right at the break
+      const ca = medC(aS, t0 + 1), cb = medC(t1, bE);
+      if (!(ca > 0) || !(cb > 0) || Math.abs(ca - cb) / ca > 0.05) continue;   // and so did the step rate
+      if (a > b){
+        const hi = nearf(aS, t0 + 1), lo = nearf(t1, bE);
+        if (hi[1] < 3 || hi[0] < 0.7 || lo[0] > 0.3) continue;
+        let s = t0;
+        while (s > 0){ const [f, n] = nearf(s - 60, s); if (n && f < 0.7) break; s -= 60; }
+        out.push([s <= 180 ? 0 : s, t1]);   // a lock that starts in the first 3 minutes is a cold start: drop from 0
+      } else {
+        if (t0 < 300) continue;                       // a rise in the first minutes is the warm-up
+        const hi = nearf(t1, bE), lo = nearf(aS, t0 + 1);
+        if (hi[1] < 3 || hi[0] < 0.7 || lo[0] > 0.3) continue;
+        let e = t1;
+        while (e < N){ const [f, n] = nearf(e, e + 60); if (n && f < 0.7) break; e += 60; }
+        out.push([t0, Math.min(N, e)]);
+      }
+    }
+  }
+  out.sort((x, y) => x[0] - y[0]);
+  const m = [];
+  for (const [a, b] of out){ if (m.length && a <= m[m.length - 1][1] + 30) m[m.length - 1][1] = Math.max(b, m[m.length - 1][1]); else m.push([a, b]); }
+  return m.filter(([a, b]) => b - a >= 20);
+}
+
 /* a session in three equal parts, start to finish: mean of each part */
 function thirds(xs){
   const n = xs.length; if (n < 6) return ['', '', ''];
@@ -133,7 +185,8 @@ function runFromGrid(g, meta){
   let sp = 0, ss = 0; for (let t = 0; t < g.N; t++) if (moving(t) && Number.isFinite(g.P[t]) && Number.isFinite(g.S[t])){ sp += g.P[t]; ss += g.S[t]; }
   const k = ss ? sp / ss : NaN;
   const Pc = g.P.slice(); if (Number.isFinite(k)) for (let t = 0; t < g.N; t++) if (Pc[t] > 1.5 * k * g.S[t] + 30) Pc[t] = NaN;
-  const hrOK = t => t >= 60 && Number.isFinite(g.HR[t]) && !cadenceLocked(g.HR[t], g.C[t]);
+  const locks = lockStretches(g), inLock = t => locks.some(([a, b]) => t >= a && t < b);
+  const hrOK = t => t >= 60 && Number.isFinite(g.HR[t]) && !cadenceLocked(g.HR[t], g.C[t]) && !inLock(t);
 
   const hrs = [], pw = [], cad = [];
   for (let t = 0; t < g.N; t++){ if (hrOK(t)) hrs.push(g.HR[t]); if (moving(t)){ pw.push(Pc[t]); cad.push(g.C[t]); } }
@@ -189,7 +242,8 @@ function runFromGrid(g, meta){
     p60_w: r1(p60), p300_w: r1(p300),
     pace60_s_per_km: s60 > 0 ? r0(1000 / s60) : '', pace300_s_per_km: s300 > 0 ? r0(1000 / s300) : '',
     low60_w: Number.isFinite(low) ? r1(low) : '', lowpace60_s_per_km: Number.isFinite(lowPace) ? r0(lowPace) : '',
-    hold_pct: hold, hr_drift_bpm: drift
+    hold_pct: hold, hr_drift_bpm: drift,
+    hr_excl: locks.map(([a, b]) => Math.floor(a / 60) + '-' + Math.ceil(b / 60)).join(' ')
   };
   // thirds of moving time: power, heart rate and watts per beat in each
   if (mv.length > 300){
