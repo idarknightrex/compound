@@ -762,6 +762,7 @@ dash.draw('peakctl',el=>{const wrap=mk('div','pk-ctl');
  const seg=mk('div','pk-seg'),curV={pts:'0',band:'1',mid:'2'}[rt.peakFill()];[['0','Points'],['1','Best to weakest'],['2','Middle 80%']].forEach(([v,t])=>{const b=mk('button',null,t);b.type='button';b.setAttribute('aria-pressed',String(curV===v));b.addEventListener('click',()=>{try{localStorage.setItem('compound-peakfill',v)}catch(e){}seg.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));rt.redrawPeaks()});seg.append(b)});
  const fl=mk('span','pk-sl');fl.append(mk('span',null,'Peak charts'),seg);
  wrap.append(lab,fl,mk('span','pk-n','Best to weakest shades the band between each session’s best and weakest: its width is the gap. Middle 80% leaves out the top and bottom 10% of minutes (or lengths), so one stop or one surge does not set it: it shows how the bulk of the session was held.'));el.replaceChildren(wrap)});
+window.rt.trendFit=(P)=>{/* P: [[day, value]]; least squares slope per day, r, and ends */const n=P.length;if(n<3)return null;const mx=d3.mean(P,q=>q[0]),my=d3.mean(P,q=>q[1]);let sxy=0,sxx=0,syy=0;P.forEach(q=>{sxy+=(q[0]-mx)*(q[1]-my);sxx+=(q[0]-mx)**2;syy+=(q[1]-my)**2});if(!(sxx>0))return null;const b=sxy/sxx;return {n,b,r:syy>0?sxy/Math.sqrt(sxx*syy):0,d0:d3.min(P,q=>q[0]),d1:d3.max(P,q=>q[0]),f:d=>my+b*(d-mx)}};
 window.rt.strokeChart=(el,rows,key,label,fmt)=>{
  /* one line per stroke over time, dots sized by how many lengths of that stroke the swim had;
     the axis starts near the data, not at zero, so a one-stroke change is visible */
@@ -773,16 +774,20 @@ window.rt.strokeChart=(el,rows,key,label,fmt)=>{
  rt.grid(svg,y,4,W,m,fmt);
  const col=s=>dash.colors[s==='breast'?0:1],rr=d3.scaleSqrt().domain([1,40]).range([2.5,6]).clamp(true);
  let lastX=-1e9;x.ticks(Math.max(2,Math.floor(W/80))).forEach(v=>{const px=x(v);if(px-lastX<56)return;lastX=px;svg.append('text').attr('x',px).attr('y',H-10).attr('text-anchor','middle').style('fill','var(--cds-text-secondary)').style('font-size','12px').text(d3.utcFormat('%b %-d')(v))});
- [['breast','Breaststroke'],['free','Freestyle']].forEach(([k,name],i)=>{
+ const trends=[];[['breast','Breaststroke'],['free','Freestyle']].forEach(([k,name],i)=>{
   const P=R.filter(r=>r.stroke===k).sort((a,b)=>a.date<b.date?-1:1);if(!P.length)return;
   const solid=P.filter(r=>r.n>=4);
-  if(solid.length>1)svg.append('path').datum(solid).attr('d',d3.line().curve(d3.curveMonotoneX).x(r=>x(T(r))).y(r=>y(r[key]))).style('fill','none').style('stroke',col(k)).style('stroke-width',2.25).style('opacity',.85);
+  if(solid.length>1)svg.append('path').datum(solid).attr('d',d3.line().curve(d3.curveMonotoneX).x(r=>x(T(r))).y(r=>y(r[key]))).style('fill','none').style('stroke',col(k)).style('stroke-width',1.25).style('opacity',.45);
+  const tf=rt.trendFit(solid.map(r=>[+T(r)/864e5,r[key]]));
+  if(tf){const X=d=>x(new Date(d*864e5));svg.append('line').attr('x1',X(tf.d0)).attr('x2',X(tf.d1)).attr('y1',y(tf.f(tf.d0))).attr('y2',y(tf.f(tf.d1))).style('stroke',col(k)).style('stroke-width',2.5).style('opacity',.9);
+   const per=Math.abs(tf.b*30),unit=key==='time'?' s per length':' strokes per length',dir=key==='time'?(tf.b<0?'faster':'slower'):(tf.b<0?'fewer':'more');
+   trends.push(name+': '+(Math.abs(tf.r)<.2||per<.05?'no clear change':per.toFixed(1)+(key==='time'?' s per length '+dir:' '+dir+' strokes per length')+' a month'+(Math.abs(tf.r)<.4?' (weak)':''))+', '+tf.n+' swims')}else trends.push(name+': too few swims of 4+ lengths for a trend');
   svg.selectAll('circle.s'+k).data(P).join('circle').attr('class','sd').attr('cx',r=>x(T(r))).attr('cy',r=>y(r[key])).attr('r',r=>rr(r.n)).style('fill',col(k)).style('opacity',r=>r.n>=4?.95:.35);
   const L=solid[solid.length-1]||P[P.length-1];
   svg.append('text').attr('x',x(T(L))+9).attr('y',y(L[key])+4).style('fill',col(k)).style('font-size','12px').style('font-weight','600').style('paint-order','stroke').style('stroke','var(--color-panel)').style('stroke-width',3).text(fmt(L[key]));
   const gx=m.l+i*120;svg.append('circle').attr('cx',gx+5).attr('cy',12).attr('r',5).style('fill',col(k));svg.append('text').attr('x',gx+14).attr('y',16).style('fill','var(--cds-text-secondary)').style('font-size','12px').text(name)});
  svg.append('text').attr('x',W-m.r+52).attr('y',16).attr('text-anchor','end').style('fill','var(--cds-text-secondary)').style('font-size','11px').text('faint: under 4 lengths');
- el.replaceChildren(svg.node());const t=rt.tip(el);
+ el.replaceChildren(...(trends.length?[mk('p','note','Trend (solid line, swims of 4+ lengths): '+trends.join('; ')+'.')]:[]),svg.node());const t=rt.tip(el);
  svg.selectAll('circle.sd').on('mousemove',(ev,r)=>t.show(ev,rt.md(r.date)+' '+(r.stroke==='breast'?'breaststroke':'freestyle')+': '+fmt(r[key])+(key==='time'?' s per length':' strokes per length')+', '+r.n+' length'+(r.n===1?'':'s')+(r.swolf!=null?', SWOLF '+r.swolf:''))).on('mouseleave',t.hide)};
 dash.draw('stime',el=>{if(!need(el,'strokeRows'))return;rt.strokeChart(el,rt.W(dash.data('strokeRows').data),'time','Seconds per length by stroke for each swim',v=>v.toFixed(1))});
 dash.draw('scount',el=>{if(!need(el,'strokeRows'))return;rt.strokeChart(el,rt.W(dash.data('strokeRows').data),'strokes','Strokes per length by stroke for each swim',v=>v.toFixed(1))});
