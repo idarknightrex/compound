@@ -612,9 +612,9 @@ dash.draw('five',el=>{if(!need(el,'five'))return;const all=rt.W(dash.data('five'
  [[med(rows.filter(r=>!r.block).map(r=>r.pace)),xs[0],x(cut)-4,0],[med(rows.filter(r=>r.block).map(r=>r.pace)),Math.max(xs[0],x(cut)),xs[1],1]].forEach(a=>{if(a[0]!=null&&a[2]>a[1]+2){svg.append('line').attr('x1',a[1]).attr('x2',a[2]).attr('y1',y(a[0])).attr('y2',y(a[0])).style('stroke',dash.colors[a[3]]).style('stroke-dasharray','5 4').style('stroke-width',1.5);svg.append('text').attr('x',a[1]+4).attr('y',y(a[0])-5).style('fill','var(--cds-text-secondary)').style('font-size','12px').text('median '+rt.pace(Math.round(a[0])))}});
  let trendTxt=''; if(rows.length>=3){const P=rows.map(r=>[+T(r)/864e5,r.pace]),n=P.length,mx=d3.mean(P,q=>q[0]),my=d3.mean(P,q=>q[1]);let sxy=0,sxx=0,syy=0;P.forEach(q=>{sxy+=(q[0]-mx)*(q[1]-my);sxx+=(q[0]-mx)**2;syy+=(q[1]-my)**2});
   if(sxx>0){const bb=sxy/sxx,rr=syy>0?sxy/Math.sqrt(sxx*syy):0,d0=d3.min(P,q=>q[0]),d1=d3.max(P,q=>q[0]),f=d=>my+bb*(d-mx),X=d=>x(new Date(d*864e5));
-   svg.append('line').attr('x1',X(d0)).attr('x2',X(d1)).attr('y1',y(f(d0))).attr('y2',y(f(d1))).style('stroke','var(--color-fg)').style('stroke-opacity',.55).style('stroke-width',2);
+   svg.append('line').attr('x1',X(d0)).attr('x2',X(d1)).attr('y1',y(f(d0))).attr('y2',y(f(d1))).style('stroke','var(--color-fg)').style('stroke-opacity',.35).style('stroke-width',1.25).style('stroke-dasharray','2 4').style('stroke-linecap','round');
    const m30=Math.round(Math.abs(bb*30)),txt=Math.abs(rr)<.2||m30<1?'trend: no clear change':'trend: '+m30+' s/km '+(bb<0?'faster':'slower')+' a month'+(Math.abs(rr)<.4?' (weak)':'');
-   trendTxt=txt[0].toUpperCase()+txt.slice(1)+', across '+n+' runs (solid line).'}}
+   trendTxt=txt[0].toUpperCase()+txt.slice(1)+', across '+n+' runs (dotted line).'}}
  const lt=d3.max(rows,r=>+T(r));
  svg.selectAll('circle').data(rows).join('circle').attr('cx',r=>x(T(r))).attr('cy',r=>y(r.pace)).attr('r',r=>+T(r)===lt?9:6).style('fill',r=>dash.colors[r.block?1:0]).style('fill-opacity',.85).style('stroke',r=>+T(r)===lt?'var(--color-fg)':'none').style('stroke-width',2);
  const l=rows.find(r=>+T(r)===lt);if(l)svg.append('text').attr('x',x(T(l))-12).attr('y',y(l.pace)-12).attr('text-anchor','end').style('fill','var(--color-fg)').style('font-size','13px').text('Latest '+rt.pace(l.pace));
@@ -777,9 +777,9 @@ window.rt.strokeChart=(el,rows,key,label,fmt)=>{
  const trends=[];[['breast','Breaststroke'],['free','Freestyle']].forEach(([k,name],i)=>{
   const P=R.filter(r=>r.stroke===k).sort((a,b)=>a.date<b.date?-1:1);if(!P.length)return;
   const solid=P.filter(r=>r.n>=4);
-  if(solid.length>1)svg.append('path').datum(solid).attr('d',d3.line().curve(d3.curveMonotoneX).x(r=>x(T(r))).y(r=>y(r[key]))).style('fill','none').style('stroke',col(k)).style('stroke-width',1.25).style('opacity',.45);
+  if(solid.length>1)svg.append('path').datum(solid).attr('d',d3.line().curve(d3.curveMonotoneX).x(r=>x(T(r))).y(r=>y(r[key]))).style('fill','none').style('stroke',col(k)).style('stroke-width',2.25).style('opacity',.85);
   const tf=rt.trendFit(solid.map(r=>[+T(r)/864e5,r[key]]));
-  if(tf){const X=d=>x(new Date(d*864e5));svg.append('line').attr('x1',X(tf.d0)).attr('x2',X(tf.d1)).attr('y1',y(tf.f(tf.d0))).attr('y2',y(tf.f(tf.d1))).style('stroke',col(k)).style('stroke-width',2.5).style('opacity',.9);
+  if(tf){const X=d=>x(new Date(d*864e5));svg.append('line').attr('x1',X(tf.d0)).attr('x2',X(tf.d1)).attr('y1',y(tf.f(tf.d0))).attr('y2',y(tf.f(tf.d1))).style('stroke',col(k)).style('stroke-width',1.25).style('stroke-dasharray','2 4').style('stroke-linecap','round').style('opacity',.5);
    const per=Math.abs(tf.b*30),unit=key==='time'?' s per length':' strokes per length',dir=key==='time'?(tf.b<0?'faster':'slower'):(tf.b<0?'fewer':'more');
    trends.push(name+': '+(Math.abs(tf.r)<.2||per<.05?'no clear change':per.toFixed(1)+(key==='time'?' s per length '+dir:' '+dir+' strokes per length')+' a month'+(Math.abs(tf.r)<.4?' (weak)':''))+', '+tf.n+' swims')}else trends.push(name+': too few swims of 4+ lengths for a trend');
   svg.selectAll('circle.s'+k).data(P).join('circle').attr('class','sd').attr('cx',r=>x(T(r))).attr('cy',r=>y(r[key])).attr('r',r=>rr(r.n)).style('fill',col(k)).style('opacity',r=>r.n>=4?.95:.35);
@@ -787,7 +787,7 @@ window.rt.strokeChart=(el,rows,key,label,fmt)=>{
   svg.append('text').attr('x',x(T(L))+9).attr('y',y(L[key])+4).style('fill',col(k)).style('font-size','12px').style('font-weight','600').style('paint-order','stroke').style('stroke','var(--color-panel)').style('stroke-width',3).text(fmt(L[key]));
   const gx=m.l+i*120;svg.append('circle').attr('cx',gx+5).attr('cy',12).attr('r',5).style('fill',col(k));svg.append('text').attr('x',gx+14).attr('y',16).style('fill','var(--cds-text-secondary)').style('font-size','12px').text(name)});
  svg.append('text').attr('x',W-m.r+52).attr('y',16).attr('text-anchor','end').style('fill','var(--cds-text-secondary)').style('font-size','11px').text('faint: under 4 lengths');
- el.replaceChildren(...(trends.length?[mk('p','note','Trend (solid line, swims of 4+ lengths): '+trends.join('; ')+'.')]:[]),svg.node());const t=rt.tip(el);
+ el.replaceChildren(...(trends.length?[mk('p','note','Trend (dotted line, swims of 4+ lengths): '+trends.join('; ')+'.')]:[]),svg.node());const t=rt.tip(el);
  svg.selectAll('circle.sd').on('mousemove',(ev,r)=>t.show(ev,rt.md(r.date)+' '+(r.stroke==='breast'?'breaststroke':'freestyle')+': '+fmt(r[key])+(key==='time'?' s per length':' strokes per length')+', '+r.n+' length'+(r.n===1?'':'s')+(r.swolf!=null?', SWOLF '+r.swolf:''))).on('mouseleave',t.hide)};
 dash.draw('stime',el=>{if(!need(el,'strokeRows'))return;rt.strokeChart(el,rt.W(dash.data('strokeRows').data),'time','Seconds per length by stroke for each swim',v=>v.toFixed(1))});
 dash.draw('scount',el=>{if(!need(el,'strokeRows'))return;rt.strokeChart(el,rt.W(dash.data('strokeRows').data),'strokes','Strokes per length by stroke for each swim',v=>v.toFixed(1))});

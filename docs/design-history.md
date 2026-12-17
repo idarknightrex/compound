@@ -97,6 +97,7 @@ Significant design changes from here on, newest first. One entry per change that
 
 Format: `version · date · what changed · why`.
 
+- **0.9.26 · 2026-12-17** · Trend lines on the pace and stroke charts are now faint and dotted; the sessions themselves carry the emphasis again. · A bold trend line makes the chart say "line go up"; the trend is context for the sessions, not the headline.
 - **0.9.25 · 2026-12-17** · Stroke by stroke charts gain a straight-line trend per stroke, stated above each chart (weak or no clear change when swims scatter); the swim-to-swim line is thinned so the trend reads first. · Same reasoning as the pace chart: direction, not just position.
 - **0.9.24 · 2026-12-17** · Runs by distance gains an All option (every run in the window) and a straight-line pace trend, labelled weak or no clear change when the runs scatter. · Medians say where pace sits; a trend says which way it is moving.
 - **0.9.23 · 2026-12-17** · The 5 km pace chart became "Runs by distance": pick any distance class from Settings and an effort band (Easy, Moderate, Hard: the rating when given, else heart rate as a share of heart-rate reserve). · One fixed class hid how short, mid and long runs moved, and pace means little without the effort it was run at.
