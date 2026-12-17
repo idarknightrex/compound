@@ -244,3 +244,8 @@ dialog.welcome button.primary{background:var(--color-fg);color:var(--color-panel
 .rt .pk-seg button{font:inherit;font-size:13px;padding:4px 12px;border:0;background:transparent;color:var(--color-fg-muted);cursor:pointer}
 .rt .pk-seg button[aria-pressed=true]{background:var(--color-fg);color:var(--color-panel)}
 .rt .pk-n{flex-basis:100%;font-size:12.5px}
+.rt .sess .sess-more{margin-top:6px;font-size:12.5px}
+.rt .sess .sess-more>summary{cursor:pointer;color:var(--color-fg-muted);list-style:none;font-weight:400}
+.rt .sess .sess-more>summary::-webkit-details-marker{display:none}
+.rt .sess .sess-more>summary::before{content:'+ ';}
+.rt .sess .sess-more[open]>summary::before{content:'− ';}

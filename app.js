@@ -276,6 +276,11 @@ dash.draw('sessions',el=>{const g=dash.data('recent');if(g.status!=='ok'||!g.dat
   {const th=rt.thirdsLine(r);if(th)top.append(mk('div','m th',th))}
   {const RW=dash.data(r.kind==='run'?'runs':'swims');const raw=RW.status==='ok'&&RW.data?RW.data.find(q=>q.date===r.date&&q.effort):null;if(raw){const e=+raw.effort;top.append(mk('div','m th','Effort '+e+' of 10, '+(e<=3?'easy':e<=6?'moderate':e<=8?'hard':'all out')))}}
   {const ag=rt.agreeLine(r);if(ag)top.append(mk('div','m ag',ag))}
+  {/* keep the card short: the detail lines fold into one line that opens on tap */
+   const extra=Array.from(top.querySelectorAll('.m.th,.m.ag'));if(extra.length){const dt=document.createElement('details');dt.className='sess-more';const sm=document.createElement('summary');
+    const g=dash.data('agree'),A=g.status==='ok'&&g.data?g.data.find(q=>q.date===r.date&&q.kind===r.kind):null,eff=extra.find(e=>/^Effort /.test(e.textContent));
+    const bits=[];if(eff)bits.push(eff.textContent.replace(' of 10',''));if(A&&A.tag)bits.push(A.tag==='agreed'?'night and session agreed':'night and session disagreed');
+    sm.textContent='Details'+(bits.length?' · '+bits.join(' · '):'');dt.append(sm,...extra);top.append(dt)}}
   if(window.COMPOUND_MINE&&window.CompoundNotes&&(r.kind==='run'||r.kind==='swim')){const nb=mk('button','sess-note',r.kind==='run'?'Shoe and notes':'Lane and notes');nb.type='button';nb.addEventListener('click',ev=>{ev.stopPropagation();CompoundNotes.open({date:r.date,kind:r.kind})});top.append(nb)}
   c._d=r.date;return c});
  const xs=rt.exRows().filter(r=>rt.sport==='both'||r.slug===rt.sport).sort((a,b)=>a.date<b.date?1:-1).slice(0,6).map(rt.exCard);
