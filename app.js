@@ -61,15 +61,6 @@ dash.calc('swimRank',{title:'Swims by stroke mix',description:'Each swim ranked 
   r.pSwolf=g&&g.length>=5?Math.round(g.filter(x=>x.swolf>r.swolf).length/(g.length-1)*100)/100:null;
   r.pTime=g&&g.length>=5?Math.round(g.filter(x=>x.time>r.time).length/(g.length-1)*100)/100:null});
  return S.sort((a,b)=>a.date<b.date?-1:1);}});
-dash.calc('lead',{title:'Runs and what came before',description:'Runs in the current block with power, distance, shoe, whether a swim fell the day before and days since the previous run.',inputs:['runs','swims'],fn:(runs,swims)=>{
- const D=s=>Date.UTC(+s.slice(0,4),+s.slice(5,7)-1,+s.slice(8,10)),day=864e5;
- const sw=swims.map(r=>D(r.date));
- const R=runs.map(r=>({date:r.date,t:D(r.date),km:+r.distance_km,power:+r.avg_power_w,shoe:r.shoe||''})).filter(r=>r.power>0).sort((a,b)=>a.t-b.t);
- return R.map((r,i)=>({date:r.date,km:r.km,power:r.power,shoe:r.shoe,swimPrev:sw.some(s=>r.t-s===day),gap:i?Math.round((r.t-R[i-1].t)/day):null,latest:i===R.length-1})).filter(r=>r.date>=CFG.cut);}});
-dash.calc('leadStats',{title:'Power after a swim',description:'Average power of runs under 7.6 km in the current block, split by whether a swim fell the day before.',inputs:['lead'],fn:(L)=>{
- const sh=L.filter(r=>r.km<7.6),m=a=>a.length?Math.round(a.reduce((s,r)=>s+r.power,0)/a.length*10)/10:null;
- const a=sh.filter(r=>r.swimPrev),b=sh.filter(r=>!r.swimPrev),ma=m(a),mb=m(b);
- return [{n:sh.length,nS:a.length,nN:b.length,mS:ma,mN:mb,diff:ma!=null&&mb!=null?Math.round((ma-mb)*10)/10:null}];}});
 dash.calc('strokeRows',{title:'Strokes per swim',description:'Per-stroke averages for each swim with a raw length file.',inputs:['strokes'],fn:(s)=>s.map(r=>({date:r.date,stroke:r.stroke,n:+r.lengths,swolf:+r.swolf,time:+r.time_s,strokes:+r.strokes,inMaster:r.in_master==='yes'}))});
 dash.calc('strokeText',{title:'Free-length pace by volume',description:'Seconds per freestyle length, grouped by how many freestyle lengths were swum.',inputs:['strokeRows'],fn:(R)=>{
  const med=a=>{a=a.filter(Number.isFinite).sort((x,y)=>x-y);const n=a.length;return n?(n%2?a[(n-1)/2]:(a[n/2-1]+a[n/2])/2):null};
@@ -342,8 +333,12 @@ dash.draw('tapestry',el=>{
   days.push(o)}
  /* movement beyond an ordinary day: steps outside runs above the window's median, as walking minutes (100 steps a minute).
     Days without a step count fall back to logged walks. Ordinary days add nothing; a big weekend or holiday on foot counts. */
- {const offs=days.filter(d=>d.off!=null).map(d=>d.off),medOff=offs.length>=7?d3.median(offs):null;rt.medOff=medOff;
-  days.forEach(d=>{d.extra=d.off!=null&&medOff!=null?Math.max(0,d.off-medOff):null;d.mv=d.extra!=null?d.extra/100:d.walk;
+ /* the usual day moves with you: the baseline is the median of steps outside runs over the 28 days before each day
+    (needs 7 days with a count). A new habit counts as extra at first and becomes the usual day within a month or so. */
+ {const RS={};{const RR=dash.data('runs');if(RR.status==='ok'&&RR.data)RR.data.forEach(r=>{const km=+r.distance_km,pc=+r.pace_s_per_km,cd=+r.cadence_spm;if(km>0&&pc>0)RS[r.date]=(RS[r.date]||0)+(cd>0?cd:160)*km*pc/60})}
+  const OFF={};Object.keys(STEPS).forEach(k=>{OFF[k]=Math.max(0,STEPS[k]-(RS[k]||0))});
+  const base=d=>{const t=D(d),v=[];for(let i=1;i<=28;i++){const k=iso(t-i*DAY);if(OFF[k]!=null)v.push(OFF[k])}return v.length>=7?d3.median(v):null};
+  days.forEach(d=>{if(OFF[d.d]!=null)d.off=OFF[d.d];d.base=d.off!=null?base(d.d):null;d.base28=d.base!=null?base(iso(D(d.d)-28*DAY)):null;d.extra=d.base!=null?Math.max(0,d.off-d.base):null;d.mv=d.extra!=null?d.extra/100:d.walk;
    if(d.rest&&d.mv>=50)d.rest=false;d.foot=!d.run&&!d.swims.length&&!d.mob.length&&d.mv>=50})}
  const nh=days.filter(d=>d.sleep).map(d=>d.sleep.hr),medHR=nh.length?d3.median(nh):null;
  const wkN=Math.ceil(days.length/7),R=50,PITCH=R*Math.sqrt(3),ROWH=R*1.5,X0=170,Y0=84,VH=Y0+wkN*ROWH+40;
@@ -457,7 +452,8 @@ dash.draw('tapestry',el=>{
    const q=seqText(s.seq);det.push(line(q?'Lane by length: '+q+'. The shape runs from the first length (at the edge of the day) to the last (the far tip): red is clear, blue is shared or busy.':'Lane was not recorded for this swim.','mo-m'))});
   if(f!=='main')d.mob.forEach(m=>{card.append(line(m.type+', '+Math.round(m.min)+' min.'));det.push(line(m.type+', '+Math.round(m.min)+' min.'))});
   if(f==='all'&&d.walk>0){const t='Logged walking: '+Math.round(d.walk)+' min.';card.append(line(t,'mo-m'));det.push(line(t+(d.steps!=null?' Its steps are in the day’s count below.':' Shown as the amber wash.'),'mo-m'))}
-  if(d.steps!=null){const k=v=>Math.round(v/100)*100,t='Steps: '+d.steps.toLocaleString()+(d.run?', about '+k(d.off).toLocaleString()+' outside the run':'')+(d.extra>0?'; '+k(d.extra).toLocaleString()+' more than your usual day, shown as the amber wash and counted in the day’s load':d.extra!=null?'; an ordinary day on foot':'')+'.';card.append(line(t,'mo-m'))}
+  if(d.steps!=null){const k=v=>Math.round(v/100)*100,t='Steps: '+d.steps.toLocaleString()+(d.run?', about '+k(d.off).toLocaleString()+' outside the run':'')+(d.extra>0?'; '+k(d.extra).toLocaleString()+' more than your usual day, shown as the amber wash and counted in the day’s load':d.extra!=null?'; an ordinary day on foot':'')+'.';card.append(line(t,'mo-m'));
+   if(d.base!=null)card.append(line('Your usual day: about '+k(d.base).toLocaleString()+' steps outside runs (median of the 28 days before)'+(d.base28!=null?', against '+k(d.base28).toLocaleString()+' a month earlier'+(Math.abs(d.base-d.base28)>=1000?(d.base>d.base28?': you have been moving more, so the bar has risen':': you have been moving less, so the bar has dropped'):'')+'.':'.'),'mo-m'))}
   const ld=load(d);if(ld.ratio!=null)card.append(line('Load: 7-day running '+ld.k7.toFixed(1)+' km against a 28-day weekly average of '+ld.k28.toFixed(1)+' km ('+ld.ratio.toFixed(2)+'×).','mo-m'));
   if(d.ch!=null)card.append(line('Overnight charge '+Math.round(d.ch*100)+'%'+(d.use>.005?'. The day’s activity used about '+Math.round(d.use*100)+' points of it, leaving '+Math.round((d.ch-d.use)*100)+'%. This is heart-rate weighted (TRIMP, against your busiest days in this window), so long easy sessions count for less than short hard ones. It was minutes alone at first, which overstated long yoga days.':', and the day was left open.'),'mo-m'));
   if(d.low>0)card.append(line('Thin spot in the fabric: recovery lagged. Sleep HR '+d.sleep.hr+' bpm against your usual '+Math.round(medHR)+(d.sleep.hrv!=null?', HRV '+Math.round(d.sleep.hrv)+' ms':'')+'.'));
@@ -476,7 +472,7 @@ dash.draw('tapestry',el=>{
   'Run stones: size is distance, colour is the average percentile of power, cadence, watts per bpm (and pace on runs of 10 km or more) against your runs in the same distance class, and opacity is time on feet. A class with fewer than five runs stays neutral.',
   'Yellow edge: a measure in the top fifth of its class. Swim shapes: lane by length from the first (at the edge) to the last (the far tip), red clear, blue shared, deep blue busy, grey not recorded.',
   'Rest glows: the glow fills the day on an average night and spills past it when that night’s sleep heart rate was lower than your usual for this window. Rest is a result, never a gap. A day with no sleep record and no activity is not logged.',
-  'Steps: where your exports carry a daily step count, steps outside runs above your median day become the amber wash in the upper right and count toward the day’s load as easy walking (100 steps a minute). An ordinary day adds nothing; a big day on foot, like a weekend out or a holiday, does, and a day with no training but plenty of walking reads on foot, not rest. Without a step count, logged walks are used instead.','Main shows runs and swims. Mix adds yoga, rolling and strength. All adds walking as an amber wash. The day panel always keeps load and recovery beside the activity.',
+  'Steps: where your exports carry a daily step count, steps outside runs above your usual day (the median of the 28 days before) become the amber wash in the upper right and count toward the day’s load as easy walking (100 steps a minute). An ordinary day adds nothing; a big day on foot, like a weekend out or a holiday, does. A new habit counts at first and becomes the usual day within about a month, and a day with no training but plenty of walking reads on foot, not rest. Without a step count, logged walks are used instead.','Main shows runs and swims. Mix adds yoga, rolling and strength. All adds walking as an amber wash. The day panel always keeps load and recovery beside the activity.',
   'Glow: the warm light in each day is last night’s recovery, ranked against the other nights in this window (sleep heart rate and HRV). A rest day shows it whole. On a day with activity the glow is spent: it shrinks by the share of your busiest days that the activity used, measured as heart-rate-weighted load (TRIMP: duration scaled by how hard the heart worked, with max '+HRMAX+' and resting '+HRREST+' bpm; swims use a ceiling '+(HRMAX-SWMAX)+' bpm lower, because heart rate runs lower in the water for the same effort; yoga and rolling use a typical 72 bpm), and is pushed away from the activity, which sits on top of it. This replaced a minutes-only version, which overstated long easy sessions. Tap a day to open a close-up with the details.','Holes: where recovery lagged (sleep heart rate high or HRV low against the rest of this window, the worst quarter of nights) the fabric has a hole, bigger the further behind. Activities also change shape with the day around them: a crowded day squeezes and bends each activity around the others, a poorly recovered day frays the edges, and a well recovered day plumps them.','Shared edges: the edge between two days is drawn when a hard day (top 30% of load in this window) was followed by a day that went badly (when the week wraps, it is the left edge of the next day): coloured by the hard day’s main sport when the next session came out poor against your earlier sessions of its kind, black when the next night was among the worst quarter (a possible recovery deficit). An edge pairs two days; it does not prove the first caused the second. Late meals, stress or a short night can do the same.','Swims and load: heart rate is a weak gauge in the water. It runs about 10 bpm lower than on land for the same effort, so swims are scored against a lower ceiling here. Even so, heart-rate load treats a swim by its average, so an easy recovery swim reads as light (as it should) but a set of hard repeats with rest between them reads lighter than it was. Studies of swimmers suggest rating each session’s effort (session RPE) as a steadier measure; that is not in the app yet.','Zoom with the + and − buttons (they hold the selected day), pinch, or hold Ctrl and scroll. Once zoomed, scroll or drag to move around; Fit shows the whole calendar. Opacity thins the layers so dense days stay readable.'];
   dlg.replaceChildren(mk('h3','','How to read the mosaic'),...t.map(x=>line(x)),mk('button','mo-close','Close'));dlg.lastChild.onclick=()=>dlg.close();dlg.showModal()};
  const kk=(inner,t)=>{const s=mk('span');const v=document.createElementNS('http://www.w3.org/2000/svg','svg');v.setAttribute('width',26);v.setAttribute('height',22);v.setAttribute('viewBox','0 0 26 22');v.setAttribute('aria-hidden','true');v.innerHTML=inner;s.append(v,document.createTextNode(t));key.append(s)};
@@ -649,32 +645,61 @@ dash.draw('swim',el=>{if(!need(el,'swimsTyped'))return;const s=rt.sum(),rows=rt.
  el.replaceChildren(svg.node());const t=rt.tip(el);
  svg.selectAll('circle').on('mousemove',(ev,r)=>t.show(ev,rt.md(r.date)+': SWOLF '+r.swolf+', HR '+r.hr+', '+(r.lane==='unknown'?'lane not recorded':r.lane+' lane'))).on('mouseleave',t.hide)});
 
-dash.draw('leadtxt',el=>{const g=dash.data('leadStats');if(g.status!=='ok'||!g.data||!g.data[0]){el.textContent='—';return}const s=g.data[0];
- el.textContent=(s.mS==null||s.mN==null)?'Not enough runs in the current block to compare.':'Since '+rt.md(CFG.cut)+', among '+s.n+' runs under 7.6 km, the '+s.nS+' that followed a swim the day before averaged '+s.mS+' W and the '+s.nN+' that did not averaged '+s.mN+' W ('+rt.sig(s.diff,' W')+')'+(Math.min(s.nS,s.nN)<8?'. With '+Math.min(s.nS,s.nN)+' runs in the smaller group, treat this as a lead to check, not a finding.':'.')});
-dash.draw('lead',el=>{if(!need(el,'lead','swimsTyped'))return;const rows=rt.W(dash.data('lead').data),sw=rt.W(dash.data('swimsTyped').data).filter(r=>r.date>=CFG.cut),rg=rt.range(),s0=rg&&rg.from>CFG.cut?rg.from:CFG.cut,H=320,m={l:52,r:14,t:16,b:30};
- const b=rt.base(el,H,'Run power since November with swim days marked'),W=b.W,svg=b.svg,T=s=>new Date(s+'T00:00:00Z'),dayMs=864e5;
- const x=d3.scaleUtc().domain([T(s0),new Date(+T(d3.max(rows,r=>r.date))+dayMs)]).range([m.l,W-m.r-8]);
- const lo=d3.min(rows,r=>r.power),hi=d3.max(rows,r=>r.power),pad=(hi-lo)*.15||5;
- const y=d3.scaleLinear().domain([lo-pad,hi+pad]).range([H-m.b,m.t]);
- rt.grid(svg,y,5,W,m,v=>Math.round(v)+' W');
+dash.draw('lead',el=>{if(!need(el,'runs','swims','other'))return;
+ /* What came before each session: pick the session kind and the activity on the day before.
+    Runs: average power, compared within their most common distance class. Swims: SWOLF, clear lanes only.
+    Other main activities: speed when they carry a distance, otherwise minutes. */
+ const num=v=>v===''||v==null||!Number.isFinite(+v)?null:+v,T=s=>new Date(s+'T00:00:00Z'),dayMs=864e5,prev=d=>new Date(+T(d)-dayMs).toISOString().slice(0,10);
+ const RU=dash.data('runs').data,SWM=dash.data('swims').data,OT=dash.data('other').data,mains=rt.exTypes?rt.exTypes():[],mainSet=new Set(mains);
+ const days=k=>{const m=new Set();(k==='run'?RU:k==='swim'?SWM:k==='mob'?OT.filter(r=>r.kind==='mob'&&!mainSet.has(r.type)):OT.filter(r=>r.type===k)).forEach(r=>m.add(r.date));return m};
+ const cls=CFG.classOf||(()=>'all');
+ const rowsOf=k=>k==='run'?RU.map(r=>({date:r.date,v:num(r.avg_power_w),km:num(r.distance_km),shoe:r.shoe||'',cls:num(r.distance_km)?cls(+r.distance_km):''})).filter(r=>r.v>0)
+  :k==='swim'?SWM.map(r=>({date:r.date,v:num(r.avg_swolf),m:num(r.distance_m),lane:r.lane||''})).filter(r=>r.v>0)
+  :(()=>{const X=OT.filter(r=>r.type===k).map(r=>({date:r.date,km:num(r.distance_km),min:num(r.minutes)})).filter(r=>r.min>0),D=X.filter(r=>r.km>0);
+   /* speed when the activity carries distance (sessions without one are left out), otherwise minutes */
+   return D.length?D.map(r=>Object.assign(r,{v:r.km/(r.min/60)})):X.map(r=>Object.assign(r,{v:r.min}))})();
+ const kinds=[['run','Run'],['swim','Swim']].concat(mains.map(t=>[t,t]));
+ let sel={};try{sel=JSON.parse(localStorage.getItem('compound-before')||'{}')}catch(e){}
+ const have=kinds.filter(([k])=>rt.W(rowsOf(k)).length);if(!have.length){el.textContent='—';return}
+ const tgt=have.some(([k])=>k===sel.t)?sel.t:have[0][0];
+ const priors=[['swim','Swim'],['run','Run'],['mob','Yoga, rolling or strength']].concat(mains.map(t=>[t,t])).filter(([k])=>days(k).size);
+ const pri=priors.some(([k])=>k===sel.p)?sel.p:(priors.find(([k])=>k!==tgt)||priors[0]||[''])[0];
+ const save=o=>{try{localStorage.setItem('compound-before',JSON.stringify(Object.assign({t:tgt,p:pri},o)))}catch(e){}if(rt._re.lead)rt._re.lead()};
+ const isExtra=tgt!=='run'&&tgt!=='swim';
+ let rows=rt.W(rowsOf(tgt)).sort((a,b)=>a.date<b.date?-1:1);
+ const PD=days(pri);rows.forEach(r=>{r.after=PD.has(prev(r.date))});
+ const seg=(label,opts,cur,key)=>{const g=mk('div','pk-seg');opts.forEach(([v,t])=>{const b=mk('button',null,t);b.type='button';b.setAttribute('aria-pressed',String(v===cur));b.addEventListener('click',()=>save({[key]:v}));g.append(b)});const w=mk('span','pk-sl');w.append(mk('span',null,label),g);return w};
+ const ctl=mk('div','pk-ctl');ctl.append(seg('Session',have,tgt,'t'),seg('Day before had',priors,pri,'p'));
+ const tName=(have.find(([k])=>k===tgt)||[])[1].toLowerCase(),pName=(priors.find(([k])=>k===pri)||['',''])[1].toLowerCase();
+ const unit=tgt==='run'?' W':tgt==='swim'?'':isExtra&&rows.some(r=>r.km>0)?' km/h':' min',lowerBetter=tgt==='swim';
+ const metricName=tgt==='run'?'average power':tgt==='swim'?'SWOLF':unit===' km/h'?'speed':'minutes';
+ /* the comparison: like with like */
+ let pool=rows,scope='';
+ if(tgt==='run'){const c={};rows.forEach(r=>{c[r.cls]=(c[r.cls]||0)+1});const top=Object.keys(c).sort((a,b)=>c[b]-c[a])[0];pool=rows.filter(r=>r.cls===top);scope='runs of '+top}
+ else if(tgt==='swim'){pool=rows.filter(r=>r.lane==='clear');scope='clear-lane swims'}else scope=tName+' sessions';
+ const A=pool.filter(r=>r.after),B=pool.filter(r=>!r.after),mA=d3.mean(A,r=>r.v),mB=d3.mean(B,r=>r.v),f=v=>unit===' km/h'?v.toFixed(1):lowerBetter?v.toFixed(1):Math.round(v);
+ const rg=rt.range(),since=rg?'Since '+rt.md(rg.from)+', among':'Among';
+ const txt=!A.length||!B.length?'Not enough '+scope+' on both sides in this window: '+A.length+' after a '+pName+' day, '+B.length+' without.'
+  :since+' '+pool.length+' '+scope+', the '+A.length+' that followed a '+pName+' day averaged '+f(mA)+unit+(tgt==='run'?' of power':tgt==='swim'?' SWOLF':'')+' and the '+B.length+' that did not averaged '+f(mB)+unit+' ('+rt.sig(lowerBetter||unit===' km/h'?Math.round((mA-mB)*10)/10:Math.round(mA-mB),unit)+(lowerBetter?', lower is better':'')+')'+(Math.min(A.length,B.length)<8?'. With '+Math.min(A.length,B.length)+' in the smaller group, treat this as a lead to check, not a finding.':'.');
+ const lede=mk('p','lede',txt);
+ if(rows.length<2){el.replaceChildren(ctl,lede);return}
+ const H=320,m={l:52,r:14,t:16,b:30},b=rt.base(el,H,metricName+' of each '+tName+' with '+pName+' days marked'),W=b.W,svg=b.svg;
+ const x=d3.scaleUtc().domain([T(rows[0].date),new Date(+T(rows[rows.length-1].date)+dayMs)]).range([m.l,W-m.r-8]);
+ const lo=d3.min(rows,r=>r.v),hi=d3.max(rows,r=>r.v),pad=(hi-lo)*.15||5;
+ const y=d3.scaleLinear().domain(lowerBetter?[hi+pad,lo-pad]:[lo-pad,hi+pad]).range([H-m.b,m.t]);
+ rt.grid(svg,y,5,W,m,v=>(unit===' km/h'||lowerBetter?v.toFixed(1):Math.round(v))+unit);
  x.ticks(Math.max(2,Math.floor(W/90))).forEach(v=>svg.append('text').attr('x',x(v)).attr('y',H-10).attr('text-anchor','middle').style('fill','var(--cds-text-secondary)').style('font-size','12px').text(d3.utcFormat('%b %-d')(v)));
- const bw=Math.max(4,x(new Date(+x.domain()[0]+dayMs))-x.range()[0]);
- svg.selectAll('rect.s').data(sw).join('rect').attr('class','s').attr('x',r=>x(T(r.date))).attr('width',bw).attr('y',m.t).attr('height',H-m.b-m.t).style('fill','#64748b').style('opacity',.18);
- const cx=r=>x(T(r.date))+bw/2;
- const tg=dash.data('tapestry'),pg=dash.data('peakRank'),pctTxt=p=>'top '+Math.max(1,Math.round((1-p)*100))+'%';
- const pkOf=r=>{const o=[],t=tg.status==='ok'&&tg.data?tg.data.find(q=>q.date===r.date):null;
-  if(t)[['pPower','power'],['pCad','cadence'],['pPace','pace'],['pEff','watts per bpm']].forEach(a=>{if(t[a[0]]!=null&&t[a[0]]>=.8)o.push(a[1]+' '+pctTxt(t[a[0]])+' of its class')});
-  const b=pg.status==='ok'&&pg.data?pg.data.find(q=>q.date===r.date):null;
-  if(b){if(b.pPow!=null&&b.pPow>=.8)o.push('best minute '+b.p60+' W');if(b.pPace!=null&&b.pPace>=.8)o.push('best minute pace '+rt.pace(b.pace60))}
-  return o};
- const hexLeft=(x0,y0,r)=>'M'+[3,4,5,0].map(i=>{const a=(-90+60*i)*Math.PI/180;return (x0+r*Math.cos(a)).toFixed(1)+' '+(y0+r*Math.sin(a)).toFixed(1)}).join('L');
- svg.append('path').datum(rows).attr('d',d3.line().x(cx).y(r=>y(r.power))).style('fill','none').style('stroke','var(--color-border-line)').style('stroke-width',1.5);
- svg.selectAll('circle.r').data(rows.filter(r=>r.swimPrev)).join('circle').attr('class','r').attr('cx',cx).attr('cy',r=>y(r.power)).attr('r',r=>11+Math.min(r.km,12)*.8).style('fill','none').style('stroke','#14275c').style('stroke-width',2.5);
- svg.selectAll('path.h').data(rows).join('path').attr('class','h').attr('d',r=>rt.hexp(cx(r),y(r.power),6+Math.min(r.km,12)*.8)).style('fill',r=>rt.shoeCol(r.shoe)).style('fill-opacity',.92).style('stroke',r=>r.latest?'var(--color-fg)':'none').style('stroke-width',2);
- svg.selectAll('path.pk').data(rows.filter(r=>pkOf(r).length)).join('path').attr('class','pk').attr('d',r=>hexLeft(cx(r),y(r.power),7+Math.min(r.km,12)*.8)).style('fill','none').style('stroke','#f5c518').style('stroke-width',3.5).style('stroke-linecap','round').style('stroke-linejoin','round');
- const l=rows.find(r=>r.latest);if(l)svg.append('text').attr('x',cx(l)-18).attr('y',y(l.power)-14).attr('text-anchor','end').style('fill','var(--color-fg)').style('font-size','13px').text('Latest '+l.power+' W');
- el.replaceChildren(svg.node());const t=rt.tip(el);
- svg.selectAll('path.h').on('mousemove',(ev,r)=>t.show(ev,rt.md(r.date)+': '+r.power+' W, '+r.km+' km, '+(r.shoe||'shoe n/a')+(r.swimPrev?', swim the day before':', no swim the day before')+(r.gap!=null?', '+r.gap+' d since last run':'')+(pkOf(r).length?'. Peak: '+pkOf(r).join('; '):''))).on('mouseleave',t.hide)});
+ const bw=Math.max(4,x(new Date(+x.domain()[0]+dayMs))-x.range()[0]),dom=x.domain();
+ const pdays=Array.from(PD).filter(d=>T(d)>=dom[0]&&T(d)<dom[1]);
+ svg.selectAll('rect.s').data(pdays).join('rect').attr('class','s').attr('x',d=>x(T(d))).attr('width',bw).attr('y',m.t).attr('height',H-m.b-m.t).style('fill','#64748b').style('opacity',.18);
+ const cx=r=>x(T(r.date))+bw/2,sz=r=>tgt==='run'?6+Math.min(r.km||0,12)*.8:7;
+ svg.append('path').datum(rows).attr('d',d3.line().x(cx).y(r=>y(r.v))).style('fill','none').style('stroke','var(--color-border-line)').style('stroke-width',1.5);
+ svg.selectAll('circle.r').data(rows.filter(r=>r.after)).join('circle').attr('class','r').attr('cx',cx).attr('cy',r=>y(r.v)).attr('r',r=>sz(r)+5).style('fill','none').style('stroke','#14275c').style('stroke-width',2.5);
+ const col=r=>tgt==='run'?rt.shoeCol(r.shoe):tgt==='swim'?'#14b8a6':'#94a3b8',hollow=r=>tgt==='swim'&&r.lane!=='clear';
+ svg.selectAll('path.h').data(rows).join('path').attr('class','h').attr('d',r=>rt.hexp(cx(r),y(r.v),sz(r))).style('fill',r=>hollow(r)?'none':col(r)).style('stroke',r=>hollow(r)?col(r):r===rows[rows.length-1]?'var(--color-fg)':'none').style('stroke-width',2).style('fill-opacity',.92);
+ const l=rows[rows.length-1];svg.append('text').attr('x',cx(l)-18).attr('y',y(l.v)-14).attr('text-anchor','end').style('fill','var(--color-fg)').style('font-size','13px').text('Latest '+(unit===' km/h'||lowerBetter?l.v.toFixed(1):Math.round(l.v))+unit);
+ el.replaceChildren(ctl,lede,svg.node());const t=rt.tip(el);
+ svg.selectAll('path.h').on('mousemove',(ev,r)=>t.show(ev,rt.md(r.date)+': '+(unit===' km/h'||lowerBetter?r.v.toFixed(1):Math.round(r.v))+unit+' '+metricName+(tgt==='run'?', '+r.km+' km, '+(r.shoe||'shoe n/a'):tgt==='swim'?', '+(r.lane?r.lane+' lane':'lane not recorded'):'')+(r.after?', '+pName+' the day before':', no '+pName+' the day before'))).on('mouseleave',t.hide)});
 
 window.rt.smo=(a,k)=>a.map((r,i)=>({date:r.date,v:d3.median(a.slice(Math.max(0,i-2),Math.min(a.length,i+3)),q=>q[k])}));
 window.rt.bandChart=(el,rows,lk,hk,mk2,label,yfmt,tipfn)=>{const H=300,m={l:52,r:18,t:16,b:30},b=rt.base(el,H,label),W=b.W,svg=b.svg,T=r=>new Date(r.date+'T00:00:00Z');

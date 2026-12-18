@@ -84,6 +84,7 @@ Notation: HRR = (HR − HRrest) / (HRmax − HRrest), with HRmax and HRrest from
 - Runs ranked within distance class (edges in Settings) on power, cadence and watts per beat; pace only for runs of 10 km or more.
 - Swims ranked against clear-lane swims of the same distance group and stroke mix; lower SWOLF and time rank higher.
 - Weekly efficiency = Σ(km × power) / Σ(km × HR).
+- What came before: mean of the session metric (run power within its most common distance class, clear-lane SWOLF, or activity speed) for sessions after a chosen activity the day before, against sessions without; under 8 in the smaller group is labelled a lead, not a finding.
 - Trends = least-squares line over the sessions shown, × 30 days; "weak" when |r| < 0.4, "no clear change" when |r| < 0.2.
 - Effort band = your rating (1–3 easy, 4–6 moderate, 7–10 hard), else HRR (< 65% easy, 65–80% moderate, above hard).
 
@@ -91,7 +92,7 @@ Notation: HRR = (HR − HRrest) / (HRmax − HRrest), with HRmax and HRrest from
 - Heart-rate load (Banister TRIMP) = minutes × x × 0.64 × e^(1.92x), x = HRR.
 - Swims: HRR against HRmax − 10 bpm (Settings), because heart rate runs lower in the water.
 - Rated session = minutes × rating × KEFF, where KEFF = median of TRIMP / (minutes × rating) over your rated runs (0.3 until there are 5).
-- Steps: extra = max(0, steps outside runs − median day); load adds TRIMP(extra / 100 minutes, 86 bpm).
+- Steps: extra = max(0, steps outside runs − usual day), where the usual day is the median of the 28 days before; load adds TRIMP(extra / 100 minutes, 86 bpm).
 - Running load ratio = 7-day run km ÷ (28-day run km / 4). Context, not an injury predictor.
 
 **Recovery and the mosaic**

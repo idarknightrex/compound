@@ -183,8 +183,14 @@ weekly efficiency = Σ(km × power) / Σ(km × HR)
 ### 5.4 Power, pace and temperature
 Straight-line fits of average power, watts per beat and pace against the run's logged temperature. This is a description of one person's runs, not a weather adjustment. Large race studies find that performance is best around 10–17.5 °C air temperature. They also find that a combined heat-stress index (WBGT) predicts performance better than temperature alone, with about a 0.3–0.4% loss per degree WBGT outside the optimum (Mantzios et al., 2022; see also Ely et al., 2007; El Helou et al., 2012). A weather-adjusted pace is planned but not built.
 
-### 5.5 What came before each run
-For runs under 7.6 km in the current block: mean power of runs that followed a swim the day before, against runs that did not. When the smaller group has fewer than 8 runs, the result is labelled a lead to check, not a finding.
+### 5.5 What came before each session
+Pick a session kind (run, swim or any main activity) and an activity on the day before (swim, run, yoga/rolling/strength, or any main activity). Sessions in the window are split by whether the day before held that activity, and the two means are compared like with like:
+
+- **Runs**: average power, using only the distance class with the most runs in the window.
+- **Swims**: SWOLF, clear lanes only (lower is better).
+- **Other main activities**: speed (km/h) when they carry a distance, otherwise minutes.
+
+When the smaller group has fewer than 8 sessions, the result is labelled a lead to check, not a finding. Nothing else is controlled for (sleep, surface, weather, the block's own drift), so a difference is a pattern to watch, not a cause.
 
 ---
 
@@ -229,12 +235,13 @@ For each day with a step count:
 
 ```
 steps outside runs = steps − Σ(run cadence × run minutes)     (160 SPM when cadence is missing)
-extra = max(0, steps outside runs − median of that over the window)   (needs ≥ 7 days)
+usual day = median of steps outside runs over the 28 days before   (needs ≥ 7 days with a count)
+extra = max(0, steps outside runs − usual day)
 walking minutes = extra / 100
 load += TRIMP(walking minutes, 86 bpm)
 ```
 
-100 steps per minute is the widely used threshold for moderate-intensity walking in adults (Tudor-Locke et al., 2019, 2020). Using the median as the floor means an ordinary day adds nothing, while a big weekend or holiday on foot counts. A day with no training and at least 5,000 extra steps is labelled "on foot" instead of "rest". Days without a step count fall back to logged walks.
+100 steps per minute is the widely used threshold for moderate-intensity walking in adults (Tudor-Locke et al., 2019, 2020). Using a median as the floor means an ordinary day adds nothing, while a big weekend or holiday on foot counts. The floor trails behind you, so a new habit (a daily noon walk, say) counts as extra for its first weeks and becomes the usual day within about a month. The day panel shows the usual day beside the usual day a month earlier, so you can see the floor drift. Only past days set the floor, never later ones, so a day's reading does not change as new data comes in. *Judgement call:* 28 days and the 7-day minimum. A day with no training and at least 5,000 extra steps is labelled "on foot" instead of "rest". Days without a step count fall back to logged walks.
 
 ### 6.5 Running load ratio
 ```
