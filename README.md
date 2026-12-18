@@ -15,7 +15,7 @@ A descriptive, not prescriptive, local-first web app (PWA) for people who train 
 
 ## Status
 
-Early. The views run in the browser on the synthetic sample data. Importing your own files, the settings panel and the installable app are being added now.
+Pre-1.0 and in daily use. It imports your own files, keeps them in the browser, installs as an app and works offline. The synthetic sample data shows until you import.
 
 ## What is here
 
@@ -29,6 +29,7 @@ Early. The views run in the browser on the synthetic sample data. Importing your
 | `runtime.js` | The small layer the views draw through |
 | `vendor/` | d3, bundled so the app works offline, with its licence |
 | `docs/design.md` | The decisions behind the views: stance, load and recovery, ranks, colour, data-quality rules |
+| `docs/methods.md` | Every formula in full, the reasoning behind each, and the research it draws on |
 | `docs/design-history.md` | How the design developed, and a log of significant changes |
 | `docs/schemas.md` | The tables the views read, column by column |
 | `docs/ingest-notes.md` | What real export folders look like and what trips importers up, including Safari limits |
@@ -41,7 +42,7 @@ Early. The views run in the browser on the synthetic sample data. Importing your
 Use **Import** and pick (or drop) the folder your exports land in. On an iPhone or iPad, use **Choose files** and select the files instead. Only files not seen before are read, so importing again after new workouts is quick.
 
 Read today:
-- **Health Export Kit** JSON or Markdown exports (recommended; turn verbose on): workouts, second-by-second runs and sleep
+- **Health Export Kit** JSON or Markdown exports (recommended; turn verbose on): workouts, second-by-second runs, sleep and daily steps
 - **HealthFit** per-workout CSV files: add the stroke of each swim length and cleaner heart rate
 - **Strava**: an activity's GPX or original file, or the whole account export zip (its `.fit.gz` files included)
 - **Garmin Connect**: Export Original (a zip with a `.fit` file), GPX or TCX
@@ -51,6 +52,53 @@ Read today:
 Runs and swims are the main activities. In **Settings → Main activities** you can tick any other activity found in your data (walking, hiking, cycling, rowing…) to give it its own button, a section with weekly totals and a place in Recent sessions.
 
 The same session found in several files (or recorded by two apps) is counted once. Planned next: Apple Health's own export (export.zip), AutoSleep's CSV, and a lowest-data mode (time, elevation and temperature, no heart rate) so the app is still useful without a watch.
+
+## How the numbers are made
+
+Every figure is computed in your browser from your own files. The formulas are below. [`docs/methods.md`](docs/methods.md) has the full rules (thresholds, minimum counts, edge cases), why each was chosen, and the research behind it, and says plainly where a number is a judgement call rather than taken from a study.
+
+Notation: HRR = (HR − HRrest) / (HRmax − HRrest), with HRmax and HRrest from Settings. A **percentile rank** is the share of comparable sessions a value beats, given only when there are 5 or more.
+
+**Cleaning**
+- Same session in several files: same kind, start within 10 minutes → one session; the most detailed source wins and fills its blanks from the others.
+- Moving: speed > 0.8 m/s. Running minute: mean ≥ 1.8 m/s, no second < 1.0 m/s, after the first minute.
+- Power glitch: drop a second where power > 1.5 × (Σpower / Σspeed) × speed + 30 W.
+- Heart rate left out: the first 60 s; any second with |HR − steps per minute| ≤ 4; and stretches where heart rate followed the step rate (or half of it), then broke away by ≥ 15 bpm while pace (±10%) and cadence (±5%) held.
+- Swim length time = min(time between markers, (SWOLF − strokes) + median turn + 4 s), so a rest at the wall is not a slow length.
+- Lane: clear when ≥ 75% of lengths were clear.
+
+**Per run**
+- Pace = elapsed time / distance. Watts per beat = average power / average HR.
+- Best minute and best 5 minutes = highest rolling 60 s and 300 s mean power (and speed, for pace).
+- Weakest minute = lowest 60 s mean power among running minutes. Gap = best − weakest.
+- Middle 80% = 10th to 90th percentile of minute power and minute pace.
+- Thirds change = (power₃ / HR₃) ÷ (power₁ / HR₁) − 1, over thirds of moving time.
+- Hold = (e₂ − e₁) / e₁ × 100 and drift = HR₂ − HR₁, where e = power / HR over the first and second halves of the middle 80% of moving time.
+
+**Per swim**
+- SWOLF = seconds + strokes per length. Seconds per length and strokes per length are kept apart, per stroke.
+- Thirds change = SWOLF of the last third of lengths − SWOLF of the first third.
+- Middle 80% = 10th to 90th percentile of length SWOLF and length time.
+
+**Comparisons and trends**
+- Runs ranked within distance class (edges in Settings) on power, cadence and watts per beat; pace only for runs of 10 km or more.
+- Swims ranked against clear-lane swims of the same distance group and stroke mix; lower SWOLF and time rank higher.
+- Weekly efficiency = Σ(km × power) / Σ(km × HR).
+- Trends = least-squares line over the sessions shown, × 30 days; "weak" when |r| < 0.4, "no clear change" when |r| < 0.2.
+- Effort band = your rating (1–3 easy, 4–6 moderate, 7–10 hard), else HRR (< 65% easy, 65–80% moderate, above hard).
+
+**Load**
+- Heart-rate load (Banister TRIMP) = minutes × x × 0.64 × e^(1.92x), x = HRR.
+- Swims: HRR against HRmax − 10 bpm (Settings), because heart rate runs lower in the water.
+- Rated session = minutes × rating × KEFF, where KEFF = median of TRIMP / (minutes × rating) over your rated runs (0.3 until there are 5).
+- Steps: extra = max(0, steps outside runs − median day); load adds TRIMP(extra / 100 minutes, 86 bpm).
+- Running load ratio = 7-day run km ÷ (28-day run km / 4). Context, not an injury predictor.
+
+**Recovery and the mosaic**
+- Night read, against the median of the 28 nights before: HRV ±15% and sleep HR ±1.5 bpm, each scoring ±1.
+- Session read: watts per beat ±3% against up to 15 earlier runs of its class; SWOLF ±1 against up to 15 earlier swims of its lane tier and distance. Agreed when both stood out the same way.
+- Glow: charge = 1 − mean(rank of sleep HR, 1 − rank of HRV); the day spends min(1, day load / 90th-percentile day) of it.
+- Hole when the recovery shortfall is above 0.72 (about the worst quarter of nights). Shared edge when a day in the top 30% of load is followed by a poor session or a hole.
 
 ## Installing it
 

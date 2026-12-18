@@ -52,7 +52,7 @@ dash.calc('tapestry',{title:'Tapestry runs',description:'Every run with percenti
  const pc=(k,sign)=>Object.values(grp).forEach(g=>{const v=g.map(r=>sign*r[k]).sort((a,b)=>a-b);g.forEach(r=>{const x=sign*r[k];r['p_'+k]=g.length<5?null:Math.round(v.filter(y=>y<x).length/(g.length-1)*100)/100})});
  pc('power',1);pc('cad',1);pc('pace',-1);pc('eff',1);
  const last=R.length?R[R.length-1].date:'';
- return R.map(r=>({date:r.date,km:r.km,pace:r.pace,power:r.power,shoe:r.shoe,temp:r.temp,pPower:r.p_power,pCad:r.p_cad,pPace:r.p_pace,pEff:r.p_eff,cls:r.cls,clsN:grp[r.cls].length,cad:r.cad,hr:r.hr,hold:HM[r.date]==null?null:HM[r.date],hcls:r.hr<135?'easy':r.hr<150?'steady':'hard',pHold:(()=>{if(HM[r.date]==null)return null;const c=x=>x<135?'easy':x<150?'steady':'hard';const k=c(r.hr),pool=runs.filter(q=>HM[q.date]!=null&&c(q.hr)===k);return pool.length<5?null:Math.round(pool.filter(q=>HM[q.date]<HM[r.date]).length/(pool.length-1)*100)/100})(),latest:r.date===last}));}});
+ return R.map(r=>({date:r.date,km:r.km,pace:r.pace,power:r.power,shoe:r.shoe,temp:r.temp,pPower:r.p_power,pCad:r.p_cad,pPace:r.p_pace,pEff:r.p_eff,cls:r.cls,clsN:grp[r.cls].length,cad:r.cad,hr:r.hr,hold:HM[r.date]==null?null:HM[r.date],latest:r.date===last}));}});
 dash.calc('swimRank',{title:'Swims by stroke mix',description:'Each swim ranked on SWOLF and total time against clear-lane swims of the same distance and stroke mix.',inputs:['swims'],fn:(swims)=>{
  const S=swims.map(r=>({date:r.date,dist:+r.distance_m,swolf:r.avg_swolf===''||r.avg_swolf==null?null:+r.avg_swolf,time:+r.duration_min,hr:+r.avg_hr_bpm,lane:r.lane,breast:r.breast_len===''||r.breast_len==null?null:+r.breast_len,free:r.free_len===''||r.free_len==null?null:+r.free_len}));
  S.forEach(r=>{r.bucket=r.dist<1100?1000:r.dist<1400?1250:1500;const tot=(r.breast==null||r.free==null)?0:r.breast+r.free;const f=tot?r.free/tot:null;r.mix=f==null?'mix unknown':f<.15?'mostly breaststroke':f<.4?'mixed':'half freestyle'});
@@ -122,7 +122,7 @@ dash.calc('sleepStats',{title:'Sleep signals',description:'Latest night against 
  if(!S.length)return [];
  const m=k=>S.reduce((s,r)=>s+r[k],0)/S.length,l=S[S.length-1],r1=x=>Math.round(x*10)/10;
  return [{date:l.date,n:S.length,hr:l.hr,floor:l.floor,hrv:l.hrv,hrMean:r1(m('hr')),floorMean:r1(m('floor')),hrvMean:r1(m('hrv')),hrDelta:r1(l.hr-m('hr')),floorDelta:r1(l.floor-m('floor')),hrvDelta:r1(l.hrv-m('hrv'))}];}});
-dash.calc('summary',{title:'Headline numbers',description:'Load, last run, 5 km-class rank and swim SWOLF as of the latest logged date.',inputs:['runs','swims'],fn:(runs,swims)=>{
+dash.calc('summary',{title:'Headline numbers',description:'Load, last run and swim SWOLF as of the latest logged date.',inputs:['runs','swims'],fn:(runs,swims)=>{
  const day=864e5,D=s=>Date.UTC(+s.slice(0,4),+s.slice(5,7)-1,+s.slice(8,10));
  const med=a=>{a=a.filter(Number.isFinite).sort((x,y)=>x-y);const n=a.length;return n?(n%2?a[(n-1)/2]:(a[n/2-1]+a[n/2])/2):null};
  const r1=x=>x==null?null:Math.round(x*10)/10;
@@ -132,7 +132,6 @@ dash.calc('summary',{title:'Headline numbers',description:'Load, last run, 5 km-
  const mon=t=>t-((new Date(t).getUTCDay()+6)%7)*day,wk=mon(asof);
  const km=(a,b)=>R.filter(r=>r.t>=a&&r.t<b).reduce((s,r)=>s+r.km,0);
  const w7=km(asof-6*day,asof+day),w28=km(asof-27*day,asof+day)/4;
- const F=R.filter(r=>r.km>=4.9&&r.km<=5.6&&r.pace>0),lf=F.find(r=>r.t===Math.max(...F.map(x=>x.t)))||{};
  const cut=D(CFG.cut),sum0=D(CFG.start);
  const K=S.filter(r=>r.d>=950&&r.d<=1100&&Number.isFinite(r.sw)),ls=K.find(r=>r.t===Math.max(...K.map(x=>x.t)))||{};
  const prevBest=Math.max(0,...R.filter(r=>r.t>=cut&&r.t<lastRun).map(r=>r.power));
@@ -140,8 +139,6 @@ dash.calc('summary',{title:'Headline numbers',description:'Load, last run, 5 km-
   lastKm:lr.km,lastPace:lr.pace,lastPower:lr.power,lastHr:lr.hr,lastShoe:lr.shoe,lastTemp:lr.temp,powerBestPrev:prevBest,
   weekKm:r1(km(wk,wk+7*day)),weekRuns:R.filter(r=>r.t>=wk&&r.t<wk+7*day).length,prevWeekKm:r1(km(wk-7*day,wk)),
   w7:r1(w7),w28:r1(w28),ratio:Math.round(w7/w28*100)/100,
-  fiveRank:1+F.filter(r=>r.pace<lf.pace).length,fiveN:F.length,fivePace:lf.pace,fiveMedian:med(F.map(r=>r.pace)),
-  fiveBlockMedian:med(F.filter(r=>r.t>=cut).map(r=>r.pace)),fiveBeforeMedian:med(F.filter(r=>r.t<cut).map(r=>r.pace)),
   swolfLatest:ls.sw,laneLatest:ls.lane,swims28:S.filter(r=>r.t>asof-28*day).length,
   swolfBlock:r1(med(K.filter(r=>r.t>=cut).map(r=>r.sw))),swolfBefore:r1(med(K.filter(r=>r.t<cut&&r.t>=sum0).map(r=>r.sw)))}];}});
 
@@ -301,6 +298,10 @@ dash.draw('agree',el=>{const g=dash.data('agree');if(g.status!=='ok'||!g.data){e
  const W=rt.W(g.data),out=[];
  [['run','Runs'],['swim','Swims']].forEach(([k,name])=>{const T=W.filter(r=>r.kind===k&&r.tag);if(!W.some(r=>r.kind===k))return;const ag=T.filter(r=>r.tag==='agreed').length;
   const t=tile(name+': did the night call it?',T.length?ag+' of '+T.length:'–','',T.length?(ag/T.length>=.7?'Mostly agreed: your overnight numbers have been a fair guide to the next session.':ag/T.length<=.5?'No better than a coin toss so far: the night before has not told you much about the session.':'Mixed: the night before has been a rough guide at best.')+' Sessions where either side was typical are left out ('+(W.filter(r=>r.kind===k).length-T.length)+').':'No session yet where both the night and the session stood out.');
+  /* the latest session of this kind, counted or not, and the last ten that counted */
+  const A=W.filter(r=>r.kind===k),L=A[A.length-1],word={good:'good',poor:'poor',typical:'typical',none:'no reading'};
+  if(L)t.append(mk('div','sub','Latest, '+rt.md(L.date)+': night '+word[L.read]+', session '+word[L.perf]+(L.tag?' ('+L.tag+')':' (not counted: one side was typical or missing)')+'.'));
+  if(T.length>10){const R10=T.slice(-10),a10=R10.filter(r=>r.tag==='agreed').length;t.append(mk('div','sub','Last 10 counted: '+a10+' of 10 agreed.'))}
   t.setAttribute('data-sport-only',k);out.push(t)});
  el.replaceChildren(...out)});
 dash.draw('ready',el=>{const g=dash.data('sleepStats');if(g.status!=='ok'||!g.data||!g.data[0]){el.textContent='—';return}const s=g.data[0];
