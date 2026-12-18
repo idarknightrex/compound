@@ -320,6 +320,7 @@ dash.draw('tapestry',el=>{
  const t0=D(first)-dow(D(first))*DAY,t1=D(last);
  const by=(rows,f)=>{const m={};rows.forEach(r=>{(m[r.date]=m[r.date]||[]).push(f?f(r):r)});return m};
  const runs=by(S.data),swims=by(SW.data),oth=by(OT.data),nights={};NI.data.forEach(r=>{nights[r.date]=r});
+ const STEPS={};{const DY=dash.data('days');if(DY.status==='ok'&&DY.data)DY.data.forEach(r=>{if(+r.steps>0)STEPS[r.date]=+r.steps})}
  const num=v=>v===''||v==null||!Number.isFinite(+v)?null:+v;
  const EFF={};{const RR=dash.data('runs');if(RR.status==='ok'&&RR.data)RR.data.forEach(r=>{const e=num(r.effort);if(e)EFF['run|'+r.date]=e})}
  const allRuns=S.data.map(r=>({t:D(r.date),km:r.km}));
@@ -335,7 +336,14 @@ dash.draw('tapestry',el=>{
   (oth[d]||[]).forEach(x=>{if(x.kind==='walk')o.walk+=+x.minutes;else o.mob.push({type:x.type,min:+x.minutes,hr:num(x.avg_hr_bpm)})});
   const n=nights[d];if(n)o.sleep={hr:+n.sleep_hr,hrv:num(n.hrv)};
   o.rest=!o.run&&!o.swims.length&&!o.mob.length&&!!o.sleep;
+  /* steps: the day's count, less the steps of the run (cadence × minutes), is movement outside training */
+  o.steps=STEPS[d]||null;o.off=o.steps==null?null:Math.max(0,o.steps-(o.run?(o.run.cad>0?o.run.cad:160)*o.run.dur:0));
   days.push(o)}
+ /* movement beyond an ordinary day: steps outside runs above the window's median, as walking minutes (100 steps a minute).
+    Days without a step count fall back to logged walks. Ordinary days add nothing; a big weekend or holiday on foot counts. */
+ {const offs=days.filter(d=>d.off!=null).map(d=>d.off),medOff=offs.length>=7?d3.median(offs):null;rt.medOff=medOff;
+  days.forEach(d=>{d.extra=d.off!=null&&medOff!=null?Math.max(0,d.off-medOff):null;d.mv=d.extra!=null?d.extra/100:d.walk;
+   if(d.rest&&d.mv>=50)d.rest=false;d.foot=!d.run&&!d.swims.length&&!d.mob.length&&d.mv>=50})}
  const nh=days.filter(d=>d.sleep).map(d=>d.sleep.hr),medHR=nh.length?d3.median(nh):null;
  const wkN=Math.ceil(days.length/7),R=50,PITCH=R*Math.sqrt(3),ROWH=R*1.5,X0=170,Y0=84,VH=Y0+wkN*ROWH+40;
  const rank=d3.scaleLinear().domain([0,.5,1]).range(['#1c2a6b','#2f74d0','#17a05d']).interpolate(d3.interpolateRgb).clamp(true);
@@ -391,7 +399,7 @@ dash.draw('tapestry',el=>{
  const HRMAX=CFG.hrMax,HRREST=CFG.hrRest,SWMAX=HRMAX-(CFG.swimHrDrop==null?10:CFG.swimHrDrop),trimp=(m,h,hm)=>{if(!(m>0)||!(h>0))return 0;const top=hm||HRMAX,x=Math.max(0,Math.min(1,(h-HRREST)/(top-HRREST)));return m*x*.64*Math.exp(1.92*x)},
  /* a rated session uses its rating (minutes × effort, session RPE), scaled to the heart-rate load of your rated runs so the two mix; unrated sessions keep heart rate */
  KEFF=(()=>{const v=[];days.forEach(d=>{if(d.run&&d.run.eff&&d.run.hr&&d.run.dur)v.push(trimp(d.run.dur,d.run.hr)/(d.run.dur*d.run.eff))});return v.length>=5?d3.median(v):.3})(),
- sLoad=(min,hr,eff,hm)=>eff>0&&min>0?min*eff*KEFF:trimp(min,hr,hm),dayMin=d=>(d.run?sLoad(d.run.dur,d.run.hr,d.run.eff):0)+d3.sum(d.swims,s=>sLoad(s.dur,s.hr,s.eff,SWMAX))+d3.sum(d.mob,m=>trimp(m.min,m.hr||72))+trimp(d.walk,86),mm=days.map(dayMin).filter(v=>v>0).sort(d3.ascending),P90=d3.quantile(mm,.9)||60;
+ sLoad=(min,hr,eff,hm)=>eff>0&&min>0?min*eff*KEFF:trimp(min,hr,hm),dayMin=d=>(d.run?sLoad(d.run.dur,d.run.hr,d.run.eff):0)+d3.sum(d.swims,s=>sLoad(s.dur,s.hr,s.eff,SWMAX))+d3.sum(d.mob,m=>trimp(m.min,m.hr||72))+trimp(d.mv,86),mm=days.map(dayMin).filter(v=>v>0).sort(d3.ascending),P90=d3.quantile(mm,.9)||60;
  const pr=(arr,v)=>arr.filter(x=>x<v).length/Math.max(1,arr.length-1);
  const hrs=days.filter(d=>d.sleep).map(d=>d.sleep.hr),hvs=days.filter(d=>d.sleep&&d.sleep.hrv!=null).map(d=>d.sleep.hrv);
  days.forEach(d=>{if(!d.sleep){d.rec=null;d.ch=null;d.use=0;d.low=0;return}const a=pr(hrs,d.sleep.hr),b=d.sleep.hrv!=null?1-pr(hvs,d.sleep.hrv):a;d.rec=(a+b)/2;d.ch=1-d.rec;d.use=Math.min(1,dayMin(d)/P90)*d.ch;d.low=d.rec>.72?Math.min(1,(d.rec-.72)/.28):0});
@@ -406,10 +414,11 @@ dash.draw('tapestry',el=>{
    const vl=Math.hypot(vx,vy)||1,sh=R*.45*Math.min(1,d.use/Math.max(.25,d.ch));
    L.glow.append('circle').attr('cx',c.x+vx/vl*sh).attr('cy',c.y+vy/vl*sh).attr('r',R*Math.max(.3,.9+.88*(rem-.5))).attr('fill','url(#'+gid+')').style('pointer-events','none')}
   if(d.low>0){const hd=holeD(c.x+(hash(d.d+'hx')-.5)*22,c.y+(hash(d.d+'hy')-.5)*20,8+22*d.low,d.d+'h');hm.append('path').attr('d',hd).attr('fill','#000');L.top.append('path').attr('d',hd).attr('fill','none').attr('stroke','var(--thread)').attr('stroke-width',2).attr('stroke-dasharray','1.5 2.5').attr('stroke-linecap','round').style('pointer-events','none')}
-  const cw=Math.max(0,(d.run&&SP!=='swim'?1:0)+(SP==='run'?0:d.swims.length)+(st.focus==='main'?0:d.mob.length)+(st.focus==='all'&&d.walk>0?.5:0)-1),oc={bend:.16*Math.min(2,cw),amp:1+1.4*(d.low||0),w:(d.rec!=null&&d.rec<.3?1.1:1)*(1-.05*cw)};
+  const cw=Math.max(0,(d.run&&SP!=='swim'?1:0)+(SP==='run'?0:d.swims.length)+(st.focus==='main'?0:d.mob.length)+(st.focus==='all'&&d.mv>0?.5:0)-1),oc={bend:.16*Math.min(2,cw),amp:1+1.4*(d.low||0),w:(d.rec!=null&&d.rec<.3?1.1:1)*(1-.05*cw)};
   const gr=L.cells.append('g').attr('class','mo-day').attr('tabindex',0).attr('role','button').attr('aria-label',fmt(d.d)+(d.run?', run '+d.run.km+' km':'')+(d.swims.length?', swim':'')+(d.rest?', rest day':''));
   const hp=hexPts(c.x,c.y,R);gr.append('path').attr('class','mo-cell').attr('d',poly(hp));
-  if(d.walk>0){const L2=Math.min(104,30+d.walk*.5),b=blob(c,'NE',L2,L2*.9,d.d+'w');L.haze.append('path').attr('d',b.d).attr('fill','var(--haze)').attr('fill-opacity',Math.min(.5,.14+d.walk/400)).style('pointer-events','none')}
+  if(d.mv>0){const L2=Math.min(104,30+d.mv*.5),b=blob(c,'NE',L2,L2*.9,d.d+'w');L.haze.append('path').attr('d',b.d).attr('fill','var(--haze)').attr('fill-opacity',Math.min(.5,.14+d.mv/400)).style('pointer-events','none')}
+  if(d.foot)gr.append('text').attr('x',c.x).attr('y',c.y+4).attr('text-anchor','middle').attr('class','mo-dn').style('fill','var(--restink)').text('on foot');
   if(d.rest){
    gr.append('text').attr('x',c.x).attr('y',c.y+4).attr('text-anchor','middle').attr('class','mo-dn').style('fill','var(--restink)').text('rest')}
   L.top.append('text').attr('class','mo-dn').style('pointer-events','none').attr('x',c.x-24).attr('y',c.y-22).text(new Date(d.t).getUTCDate());
@@ -446,7 +455,8 @@ dash.draw('tapestry',el=>{
    det.push(line(base+(s.breast!=null?' '+s.breast+' breaststroke and '+(s.free||0)+' freestyle lengths.':'')));
    const q=seqText(s.seq);det.push(line(q?'Lane by length: '+q+'. The shape runs from the first length (at the edge of the day) to the last (the far tip): red is clear, blue is shared or busy.':'Lane was not recorded for this swim.','mo-m'))});
   if(f!=='main')d.mob.forEach(m=>{card.append(line(m.type+', '+Math.round(m.min)+' min.'));det.push(line(m.type+', '+Math.round(m.min)+' min.'))});
-  if(f==='all'&&d.walk>0){const t='Logged walking: '+Math.round(d.walk)+' min.';card.append(line(t,'mo-m'));det.push(line(t+' Shown as the amber wash.','mo-m'))}
+  if(f==='all'&&d.walk>0){const t='Logged walking: '+Math.round(d.walk)+' min.';card.append(line(t,'mo-m'));det.push(line(t+(d.steps!=null?' Its steps are in the day’s count below.':' Shown as the amber wash.'),'mo-m'))}
+  if(d.steps!=null){const k=v=>Math.round(v/100)*100,t='Steps: '+d.steps.toLocaleString()+(d.run?', about '+k(d.off).toLocaleString()+' outside the run':'')+(d.extra>0?'; '+k(d.extra).toLocaleString()+' more than your usual day, shown as the amber wash and counted in the day’s load':d.extra!=null?'; an ordinary day on foot':'')+'.';card.append(line(t,'mo-m'))}
   const ld=load(d);if(ld.ratio!=null)card.append(line('Load: 7-day running '+ld.k7.toFixed(1)+' km against a 28-day weekly average of '+ld.k28.toFixed(1)+' km ('+ld.ratio.toFixed(2)+'×).','mo-m'));
   if(d.ch!=null)card.append(line('Overnight charge '+Math.round(d.ch*100)+'%'+(d.use>.005?'. The day’s activity used about '+Math.round(d.use*100)+' points of it, leaving '+Math.round((d.ch-d.use)*100)+'%. This is heart-rate weighted (TRIMP, against your busiest days in this window), so long easy sessions count for less than short hard ones. It was minutes alone at first, which overstated long yoga days.':', and the day was left open.'),'mo-m'));
   if(d.low>0)card.append(line('Thin spot in the fabric: recovery lagged. Sleep HR '+d.sleep.hr+' bpm against your usual '+Math.round(medHR)+(d.sleep.hrv!=null?', HRV '+Math.round(d.sleep.hrv)+' ms':'')+'.'));
@@ -465,7 +475,7 @@ dash.draw('tapestry',el=>{
   'Run stones: size is distance, colour is the average percentile of power, cadence, watts per bpm (and pace on runs of 10 km or more) against your runs in the same distance class, and opacity is time on feet. A class with fewer than five runs stays neutral.',
   'Yellow edge: a measure in the top fifth of its class. Swim shapes: lane by length from the first (at the edge) to the last (the far tip), red clear, blue shared, deep blue busy, grey not recorded.',
   'Rest glows: the glow fills the day on an average night and spills past it when that night’s sleep heart rate was lower than your usual for this window. Rest is a result, never a gap. A day with no sleep record and no activity is not logged.',
-  'Main shows runs and swims. Mix adds yoga, rolling and strength. All adds walking as an amber wash. The day panel always keeps load and recovery beside the activity.',
+  'Steps: where your exports carry a daily step count, steps outside runs above your median day become the amber wash in the upper right and count toward the day’s load as easy walking (100 steps a minute). An ordinary day adds nothing; a big day on foot, like a weekend out or a holiday, does, and a day with no training but plenty of walking reads on foot, not rest. Without a step count, logged walks are used instead.','Main shows runs and swims. Mix adds yoga, rolling and strength. All adds walking as an amber wash. The day panel always keeps load and recovery beside the activity.',
   'Glow: the warm light in each day is last night’s recovery, ranked against the other nights in this window (sleep heart rate and HRV). A rest day shows it whole. On a day with activity the glow is spent: it shrinks by the share of your busiest days that the activity used, measured as heart-rate-weighted load (TRIMP: duration scaled by how hard the heart worked, with max '+HRMAX+' and resting '+HRREST+' bpm; swims use a ceiling '+(HRMAX-SWMAX)+' bpm lower, because heart rate runs lower in the water for the same effort; yoga and rolling use a typical 72 bpm), and is pushed away from the activity, which sits on top of it. This replaced a minutes-only version, which overstated long easy sessions. Tap a day to open a close-up with the details.','Holes: where recovery lagged (sleep heart rate high or HRV low against the rest of this window, the worst quarter of nights) the fabric has a hole, bigger the further behind. Activities also change shape with the day around them: a crowded day squeezes and bends each activity around the others, a poorly recovered day frays the edges, and a well recovered day plumps them.','Shared edges: the edge between two days is drawn when a hard day (top 30% of load in this window) was followed by a day that went badly (when the week wraps, it is the left edge of the next day): coloured by the hard day’s main sport when the next session came out poor against your earlier sessions of its kind, black when the next night was among the worst quarter (a possible recovery deficit). An edge pairs two days; it does not prove the first caused the second. Late meals, stress or a short night can do the same.','Swims and load: heart rate is a weak gauge in the water. It runs about 10 bpm lower than on land for the same effort, so swims are scored against a lower ceiling here. Even so, heart-rate load treats a swim by its average, so an easy recovery swim reads as light (as it should) but a set of hard repeats with rest between them reads lighter than it was. Studies of swimmers suggest rating each session’s effort (session RPE) as a steadier measure; that is not in the app yet.','Zoom with the + and − buttons (they hold the selected day), pinch, or hold Ctrl and scroll. Once zoomed, scroll or drag to move around; Fit shows the whole calendar. Opacity thins the layers so dense days stay readable.'];
   dlg.replaceChildren(mk('h3','','How to read the mosaic'),...t.map(x=>line(x)),mk('button','mo-close','Close'));dlg.lastChild.onclick=()=>dlg.close();dlg.showModal()};
  const kk=(inner,t)=>{const s=mk('span');const v=document.createElementNS('http://www.w3.org/2000/svg','svg');v.setAttribute('width',26);v.setAttribute('height',22);v.setAttribute('viewBox','0 0 26 22');v.setAttribute('aria-hidden','true');v.innerHTML=inner;s.append(v,document.createTextNode(t));key.append(s)};
@@ -475,7 +485,7 @@ dash.draw('tapestry',el=>{
  kk('<path d="M6,12 C6,8 10,5 15,6 C20,7 21,12 19,15 C16,18 9,18 7,15 C6,14 6,13 6,12Z" fill="#64748b"/>','Yoga, rolling or strength');
  kk('<path d="M13,2 C10,6 16,9 13,12 C10,15 16,18 13,21" stroke="#2f74d0" stroke-width="3.5" stroke-linecap="round" fill="none"/>','Shared edge: a hard day followed by a poor session the next day, in the colour of the hard day: blue run, teal swim, grey yoga or rolling');
  kk('<path d="M13,2 C10,6 16,9 13,12 C10,15 16,18 13,21" stroke="#fff" stroke-opacity=".6" stroke-width="6" stroke-linecap="round" fill="none"/><path d="M13,2 C10,6 16,9 13,12 C10,15 16,18 13,21" stroke="#000" stroke-width="3.5" stroke-linecap="round" fill="none"/>','Black edge: a hard day followed by a poor night (a possible recovery deficit)');
- kk('<circle cx="13" cy="11" r="10" fill="#e8a33a" fill-opacity=".45"/>','Walking');
+ kk('<circle cx="13" cy="11" r="10" fill="#e8a33a" fill-opacity=".45"/>','Walking: steps beyond your usual day (or logged walks)');
  kk('<path d="M4,12 C3,6 9,2 15,3 C21,4 24,9 22,14 C20,19 12,21 7,19 C4,17 4,14 4,12Z" fill="var(--rest)"/><circle cx="13" cy="13" r="2.5" fill="var(--restink)"/>','Rest: the glow widens with recovery');
  kk('<circle cx="13" cy="11" r="10" fill="var(--rest)" fill-opacity=".35"/><circle cx="9" cy="11" r="5" fill="#2f74d0" fill-opacity=".75"/>','Glow: last night’s recovery, spent by the day');
  kk('<path d="M2,2H24V20H2Z" fill="var(--ground)"/><circle cx="13" cy="11" r="5" fill="var(--color-panel)" stroke="var(--thread)" stroke-width="1.6" stroke-dasharray="1.5 2.5"/>','Hole: recovery lagged');

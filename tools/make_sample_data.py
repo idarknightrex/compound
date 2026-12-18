@@ -78,6 +78,17 @@ for i in range(a.days):
     elif rnd.random() < .12:
         other.append([ds, "walk", round(rnd.uniform(20, 70), 1), "Walk"])
 
+# daily steps: a second generator, so adding this left every other file unchanged
+srnd = random.Random(7)
+run_steps = {r[0]: r[5] * r[1] * r[2] / 60 for r in runs if r[5]}   # cadence x minutes
+days_rows = []
+for i in range(a.days):
+    d = start + dt.timedelta(days=i)
+    ds = d.isoformat()
+    base = srnd.gauss(6500, 1500) + (2500 if d.weekday() >= 5 else 0) + (srnd.uniform(6000, 12000) if srnd.random() < .05 else 0)
+    days_rows.append([ds, max(800, round(base + run_steps.get(ds, 0)))])
+write("days.csv", "date,steps".split(","), days_rows)
+
 write("runs.csv", "date,distance_km,pace_s_per_km,avg_hr_bpm,avg_power_w,cadence_spm,shoe,temp_c".split(","), runs)
 write("peaks.csv", "date,km,avg_power_w,avg_pace_s_per_km,p60_w,p300_w,pace60_s_per_km,pace300_s_per_km,low60_w,lowpace60_s_per_km,hold_pct,hr_drift_bpm".split(","), peaks)
 write("swims.csv", "date,distance_m,avg_swolf,avg_hr_bpm,lane,duration_min,breast_len,free_len,clear_pct,lane_seq".split(","), swims)

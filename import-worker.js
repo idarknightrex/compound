@@ -527,7 +527,8 @@ function fromHealthJSON(obj){
   const ay = +((anchorTxt.match(/(\d{4})-/) || [])[1]) || +(String(meta.rangeStart || '').slice(0, 4)) || new Date().getFullYear();
   const Y = yearResolver(ay, meta.rangeStart, meta.rangeEnd);
   const fileTZ = validTZ(meta.timeZone) || validTZ((anchorTxt.match(/\(([^)]+)\)/) || [])[1]) || validTZ(obj.activity && obj.activity.timeZone);
-  const records = [], nights = [];
+  const records = [], nights = [], days = [];
+  ((obj.activity && obj.activity.daily) || []).forEach(d => { if (/^\d{4}-\d\d-\d\d$/.test(d.date || '') && d.steps > 0) days.push({date: d.date, steps: Math.round(d.steps)}); });
   ((obj.activity && obj.activity.workouts) || []).forEach(w => {
     const wall = Y(w.start), t = wallToUTC(wall, fileTZ), own = validTZ(w.timeZone) || fileTZ;
     const start = own && own !== fileTZ ? utcToWall(t, own) : wall;
@@ -545,7 +546,7 @@ function fromHealthJSON(obj){
   ((obj.sleep && obj.sleep.sessions) || []).forEach(s => {
     const n = nightFromSession(s, Y(s.end), s.source || '', fileTZ); if (n) nights.push(n);
   });
-  return {records, nights};
+  return {records, nights, days};
 }
 
 function fromHealthMD(text){
@@ -553,7 +554,11 @@ function fromHealthMD(text){
   const range = text.match(/- range: (\d{4}-\d\d-\d\d) \d\d:\d\d → (\d{4}-\d\d-\d\d)/);
   const Y = yearResolver(anchor, range && range[1] + 'T00:00:00Z', range && range[2] + 'T23:59:59Z');
   const fileTZ = validTZ((text.match(/\n- timezone: ([^\s]+)/) || [])[1]);
-  const records = [], nights = [];
+  const records = [], nights = [], days = [];
+  // daily steps: the Daily Summary table under Activity (columns vary between exports, so read by header)
+  const ds = text.match(/### Daily Summary[\s\S]*?```csv\n([\s\S]*?)```/);
+  if (ds){ const L = ds[1].trim().split('\n').map(l => l.split(',')), h = L.shift() || [], iD = h.indexOf('date'), iS = h.indexOf('steps');
+    if (iD >= 0 && iS >= 0) L.forEach(r => { const v = num(r[iS]); if (/^\d{4}-\d\d-\d\d$/.test(r[iD] || '') && v > 0) days.push({date: r[iD], steps: Math.round(v)}); }); }
   // sleep sessions
   const sess = text.split(/\n(?=## Session \d+ — )/).slice(1);
   sess.forEach(block => {
@@ -587,7 +592,7 @@ function fromHealthMD(text){
         breast_len: '', free_len: '', clear_pct: '', lane_seq: ''}));
     } else records.push(Object.assign(base, {distance_km: Number.isFinite(km) ? km : Number.isFinite(m) ? Math.round(m / 10) / 100 : ''}));
   });
-  return {records, nights};
+  return {records, nights, days};
 }
 
 /* ---------- zip (stored or deflated entries) ---------- */
@@ -653,7 +658,7 @@ async function handle(name, getText, getBuf){
 self.onmessage = async ev => {
   const files = ev.data.files || [];
   TZ = validTZ(ev.data.timeZone) || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-  const out = {records: [], nights: [], settings: null, notes: null, done: [], skipped: [], failed: []};
+  const out = {records: [], nights: [], days: [], settings: null, notes: null, done: [], skipped: [], failed: []};
   for (let i = 0; i < files.length; i++){
     const f = files[i];
     self.postMessage({progress: i, total: files.length, name: f.name});
@@ -663,7 +668,7 @@ self.onmessage = async ev => {
         if (r.skip){ out.skipped.push({name: r.skip, why: r.why || 'other'}); return; }
         if (r.settings){ out.settings = r.settings; return; }
         if (r.notes){ out.notes = r.notes; return; }
-        ['records', 'nights'].forEach(k => { if (r[k]) out[k].push(...r[k]); });
+        ['records', 'nights', 'days'].forEach(k => { if (r[k]) out[k].push(...r[k]); });
       });
       out.done.push(f.key);
     } catch (e){ out.failed.push(f.name + ': ' + (e && e.message || e)); }

@@ -97,6 +97,7 @@ Significant design changes from here on, newest first. One entry per change that
 
 Format: `version · date · what changed · why`.
 
+- **0.9.27 · 2026-12-18** · Daily steps are read from Health Export Kit files. Steps outside runs above the window's median day count as easy walking in the day's load and show as the amber wash; a day with no training but plenty of walking reads "on foot", not "rest". Only the Health Export files are re-read once. · Weekends and holidays on foot were invisible: the mosaic called a 15,000-step day rest. Using the median as the floor keeps ordinary days from adding load.
 - **0.9.26 · 2026-12-17** · Trend lines on the pace and stroke charts are now faint and dotted; the sessions themselves carry the emphasis again. · A bold trend line makes the chart say "line go up"; the trend is context for the sessions, not the headline.
 - **0.9.25 · 2026-12-17** · Stroke by stroke charts gain a straight-line trend per stroke, stated above each chart (weak or no clear change when swims scatter); the swim-to-swim line is thinned so the trend reads first. · Same reasoning as the pace chart: direction, not just position.
 - **0.9.24 · 2026-12-17** · Runs by distance gains an All option (every run in the window) and a straight-line pace trend, labelled weak or no clear change when the runs scatter. · Medians say where pace sits; a trend says which way it is moving.

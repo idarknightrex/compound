@@ -34,6 +34,11 @@ One row per stroke per swim: number of lengths, average SWOLF, seconds per lengt
 - `sleep.csv`: `date, sleep_hr_avg, sleep_hr_floor, hrv_ms`
 - `nights.csv`: `date, sleep_hr, hrv`, one row per wake date.
 
+## days.csv — one row per day
+`date, steps`
+
+The day's step count, read from the Daily Summary in Health Export Kit files. When several exports cover a day, the highest count is kept, since an export taken mid-day has a partial count. The mosaic uses steps outside runs (the day's count less cadence x run minutes): above the window's median day, they count as easy walking and show as the amber wash.
+
 ## other.csv — everything that is not a run or swim
 `date, kind, minutes, type`
 

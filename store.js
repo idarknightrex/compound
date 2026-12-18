@@ -2,7 +2,7 @@
    that turns them into the tables the views read. */
 (function(){
   'use strict';
-  const DB = 'compound', VER = 1;
+  const DB = 'compound', VER = 2;
   let dbp = null;
   function db(){
     if (dbp) return dbp;
@@ -10,7 +10,7 @@
       const r = indexedDB.open(DB, VER);
       r.onupgradeneeded = () => {
         const d = r.result;
-        ['records', 'nights', 'files'].forEach(n => { if (!d.objectStoreNames.contains(n)) d.createObjectStore(n); });
+        ['records', 'nights', 'files', 'days'].forEach(n => { if (!d.objectStoreNames.contains(n)) d.createObjectStore(n); });
       };
       r.onsuccess = () => res(r.result);
       r.onerror = () => rej(r.error);
@@ -31,9 +31,10 @@
   const recKey = r => [r.src, r.source || '', r.kind, r.type || '', Number.isFinite(r.t) ? r.t : r.start].join('|');
   const nightKey = n => [n.date, n.source || '', n.asleepSec || 0].join('|');
 
-  async function add(records, nights, fileKeys){
-    return tx(['records', 'nights', 'files'], 'readwrite', t => {
-      const R = t.objectStore('records'), N = t.objectStore('nights'), F = t.objectStore('files');
+  async function add(records, nights, fileKeys, days){
+    return tx(['records', 'nights', 'files', 'days'], 'readwrite', t => {
+      const R = t.objectStore('records'), N = t.objectStore('nights'), F = t.objectStore('files'), Dy = t.objectStore('days');
+      (days || []).forEach(d => Dy.put(d, d.date + '|' + d.steps));
       records.forEach(r => R.put(r, recKey(r)));
       nights.forEach(n => N.put(n, nightKey(n)));
       const now = Date.now();
@@ -42,7 +43,7 @@
   }
   async function clear(){
     try { localStorage.removeItem('compound-notes-v1'); } catch (e) {}
-    return tx(['records', 'nights', 'files'], 'readwrite', t => { ['records', 'nights', 'files'].forEach(n => t.objectStore(n).clear()); });
+    return tx(['records', 'nights', 'files', 'days'], 'readwrite', t => { ['records', 'nights', 'files', 'days'].forEach(n => t.objectStore(n).clear()); });
   }
   async function counts(){
     const [r, n, f] = await Promise.all([keys('records'), keys('nights'), keys('files')]);
@@ -104,7 +105,7 @@
   /* one name per activity, whichever app it came from */
   const sameName = t => ({Walk: 'Walking', Hike: 'Hiking', Ride: 'Cycling', Biking: 'Cycling', Bike: 'Cycling', Row: 'Rowing'})[t] || t;
 
-  function tables(records, nights, notes){
+  function tables(records, nights, notes, dayRows){
     const A = noteFinder(notes);
     const recs = dedupe(records);
     const runs = [], peaks = [], swims = [], strokes = [], swimPeaks = [], other = [];
@@ -127,15 +128,16 @@
     return {
       runs, peaks, swims, strokes, swimPeaks, other,
       nights: N.map(n => ({date: n.date, sleep_hr: n.sleep_hr, hrv: n.hrv})),
+      days: (() => { const m = {}; (dayRows || []).forEach(d => { if (!(m[d.date] >= d.steps)) m[d.date] = d.steps; }); return Object.keys(m).sort().map(d => ({date: d, steps: m[d]})); })(),
       sleep: N.map(n => ({date: n.date, sleep_hr_avg: n.sleep_hr, sleep_hr_floor: n.sleep_floor, hrv_ms: n.hrv}))
     };
   }
 
   function readNotes(){ try { return JSON.parse(localStorage.getItem('compound-notes-v1') || '[]'); } catch (e) { return []; } }
   async function load(){
-    const [records, nights] = await Promise.all([all('records'), all('nights')]);
+    const [records, nights, days] = await Promise.all([all('records'), all('nights'), all('days')]);
     if (!records.length && !nights.length) return null;
-    return tables(records, nights, readNotes());
+    return tables(records, nights, readNotes(), days);
   }
 
   /* ---------- notes ---------- */

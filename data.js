@@ -7,7 +7,7 @@
   'use strict';
   const TABLES = {
     runs: 'runs.csv', swims: 'swims.csv', sleep: 'sleep.csv', nights: 'nights.csv',
-    peaks: 'peaks.csv', strokes: 'strokes.csv', swimPeaks: 'swimpeaks.csv', other: 'other.csv'
+    peaks: 'peaks.csv', strokes: 'strokes.csv', swimPeaks: 'swimpeaks.csv', other: 'other.csv', days: 'days.csv'
   };
   const SHOE_PALETTE = ['#8b5cf6', '#10b981', '#ec4899', '#84cc16', '#f59e0b', '#06b6d4', '#ef4444', '#64748b'];
   const DAY = 864e5;
