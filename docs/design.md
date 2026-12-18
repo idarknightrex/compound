@@ -34,6 +34,7 @@ For each run: the best minute, the best five minutes, and the weakest running mi
 ## Colour
 - Rank scale runs from deep navy through blue to a bright green at the top.
 - Yellow marks peaks.
+- Violet is walking beyond your usual day: effort, kept apart from the warm amber of rest and recovery.
 - Red is for warnings only (one exception: red is a clear lane on swim bands).
 - No blue text on grey.
 

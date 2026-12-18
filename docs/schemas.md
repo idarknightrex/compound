@@ -37,7 +37,7 @@ One row per stroke per swim: number of lengths, average SWOLF, seconds per lengt
 ## days.csv — one row per day
 `date, steps`
 
-The day's step count, read from the Daily Summary in Health Export Kit files. When several exports cover a day, the highest count is kept, since an export taken mid-day has a partial count. The mosaic uses steps outside runs (the day's count less cadence x run minutes): above the usual day (the median of the 28 days before), they count as easy walking and show as the amber wash.
+The day's step count, read from the Daily Summary in Health Export Kit files. When several exports cover a day, the highest count is kept, since an export taken mid-day has a partial count. The mosaic uses steps outside runs (the day's count less cadence x run minutes): above the usual day (the median of the 28 days before), they count as easy walking and show as the violet wash.
 
 ## other.csv — everything that is not a run or swim
 `date, kind, minutes, type`
