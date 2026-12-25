@@ -58,6 +58,8 @@ Optical (wrist) heart-rate sensors can lock onto the arm swing, reporting the st
 
    The locked stretch is extended back (or forward) a minute at a time while at least 70% of readings stay near cadence. A lock that starts within the first 3 minutes is taken from 0 (a cold start). A rise in heart rate within the first 5 minutes is treated as warm-up, not lock. Stretches less than 30 seconds apart are merged, and stretches shorter than 20 seconds are dropped. The minutes excluded are listed on the session card.
 
+**Lock share.** `lock share = locked seconds / moving seconds with a heart-rate reading (after the first minute)`, counting both single locked seconds and locked stretches. A run with a lock share of 1% or more carries a ⚑ flag on its card and in the day panel. For runs imported before version 0.9.32 the share is estimated from the excluded minutes and marked "about".
+
 *Judgement call*, tuned against manually marked runs.
 
 ### 1.6 Swim lengths
@@ -78,6 +80,22 @@ One night per wake date. Among that date's sleep sessions of 3 hours or more (or
 
 ### 1.9 Daily steps
 Steps come from the Daily Summary table in Health Export Kit files, which already removes overlap between phone and watch. When several exports cover a day, the highest count is kept, because an export taken mid-day only has a partial count.
+
+### 1.10 Activity names
+Activities are named by the export, never by a list in the code: whatever Health Export Kit, a CSV, FIT, GPX or TCX file calls a session (Hockey, Yoga, Cycling, Underwater Diving…) is the name you see. A few spellings are merged (Walk and Walking, Ride and Cycling). A session your watch saved as a plain "Workout" or "Other" arrives without a name and shows as "Workout (unnamed)" until you name it in Notes; the name then applies everywhere.
+
+### 1.11 Likely shoes
+Most runs are not noted with a shoe. From the first run that has a shoe noted, a run without one gets a **likely** shoe:
+
+1. If the run was colder than the cold line (Settings, default 0 °C) and a shoe is marked cold, that shoe (taking turns if there are several).
+2. Otherwise, the next shoe in your rotation after the last rotation shoe worn, noted or likely.
+
+Retired shoes are skipped, and a noted shoe is never changed. Likely shoes are labelled as likely wherever they appear and counted apart from noted ones in the shoe tracker. Runs before the first noted shoe stay blank, because a rotation needs a starting point.
+
+*Judgement call.* Strict alternation is a simplification; real rotations skip turns. The "likely" label is there so it is never read as a record.
+
+### 1.12 Settings and notes across devices
+Each browser keeps its own settings and notes. `compound-settings.json` and `compound-notes.csv` in the exports folder are read on every import. Settings: the newer of the file (its `savedAt`, else the file's modified time) and the browser's copy wins. Notes: both lists are kept, and where both have a note for the same session the newer side wins.
 
 ---
 
@@ -210,7 +228,7 @@ Heart rate used per activity:
 
 - runs: the session average;
 - swims: the session average, against a ceiling of **HRmax − 10 bpm** (setting, see 6.2);
-- yoga, rolling and strength: their average, or 72 bpm if none was recorded;
+- any other activity (yoga, strength, hockey…): its average heart rate, or 72 bpm if none was recorded; a session you rated uses the rating instead (6.3);
 - walking: 86 bpm.
 
 The 72 and 86 bpm figures are assumed typical values. They are judgement calls, not measured.

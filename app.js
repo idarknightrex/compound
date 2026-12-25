@@ -87,7 +87,7 @@ window.pstats=(R,S)=>{
   nBest:bs.n,bsAll:r1(bs.all),bsRec:r1(bs.rec),wsAll:r1(ws.all),wsRec:r1(ws.rec),nSw:fl.n,flAll:r1(fl.all),flRec:r1(fl.rec),slAll:r1(sl.all),slRec:r1(sl.rec),lwAll:r1(lw.all),lwRec:r1(lw.rec),lwOld:r1(lw.old),gwAll:r1(gw.all),gwRec:r1(gw.rec),gwOld:r1(gw.old),lpAll:Math.round(lp.all),lpRec:Math.round(lp.rec),lpOld:Math.round(lp.old),gpAll:Math.round(gp.all),gpRec:Math.round(gp.rec),gpOld:Math.round(gp.old),sgAll:r1(sg.all),sgRec:r1(sg.rec),lgAll:r1(lg.all),lgRec:r1(lg.rec),nValley:lw.n}]};
 dash.calc('peakStats',{title:'Average peaks',description:'Average of the per-session peaks, all sessions and the last five, for run power and pace and swim SWOLF and length time.',inputs:['peakRuns','swimPeakRows'],fn:window.pstats});
 dash.calc('recent',{title:'Recent sessions',description:'The six most recent runs and swims.',inputs:['runs','swims'],fn:(runs,swims)=>{
- const A=runs.map(r=>({date:r.date,kind:'run',km:+r.distance_km,pace:+r.pace_s_per_km,power:+r.avg_power_w,hr:+r.avg_hr_bpm,shoe:r.shoe||'',temp:r.temp_c===''||r.temp_c==null?null:+r.temp_c,swolf:null,lane:''}))
+ const A=runs.map(r=>({date:r.date,kind:'run',km:+r.distance_km,pace:+r.pace_s_per_km,power:+r.avg_power_w,hr:+r.avg_hr_bpm,shoe:r.shoe||'',likely:r.shoe_src==='likely',temp:r.temp_c===''||r.temp_c==null?null:+r.temp_c,swolf:null,lane:''}))
   .concat(swims.map(r=>({date:r.date,kind:'swim',km:+r.distance_m/1000,pace:null,power:null,hr:+r.avg_hr_bpm,shoe:'',temp:null,swolf:r.avg_swolf===''?null:+r.avg_swolf,lane:r.lane,clear:r.clear_pct===''||r.clear_pct==null?null:+r.clear_pct,seq:r.lane_seq||'',dur:+r.duration_min,breast:r.breast_len===''||r.breast_len==null?null:+r.breast_len,free:r.free_len===''||r.free_len==null?null:+r.free_len})));
  return A.sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:(a.kind<b.kind?1:-1)).slice(0,6);}});
 dash.calc('agree',{title:'Recovery against the session',description:'For each run and swim: the night before (sleep HR and HRV against the 28 nights before it) and the session (watts per beat against earlier runs of its distance class, or SWOLF against earlier swims in the same lane tier), and whether the two agreed.',inputs:['runs','swims','nights'],fn:(runs,swims,nights)=>{
@@ -170,8 +170,24 @@ base:(el,h,label)=>{const W=Math.max(300,el.clientWidth||600);const svg=d3.creat
  dash.draw=function(id,fn){return ids.has(id)?od.call(dash,id,el=>{rt._re[id]=()=>fn(el);fn(el)}):od.call(dash,id,fn)}}catch(e){}})();
 /* main activities beyond runs and swims (Settings, Main activities) */
 rt.agreeLine=r=>{const g=dash.data('agree');if(g.status!=='ok'||!g.data)return null;const a=g.data.find(q=>q.date===r.date&&q.kind===r.kind);if(!a||a.read==='none')return null;
- const night='Night before '+a.read+' (HRV '+(a.hrv!=null?Math.round(a.hrv):'–')+' against '+Math.round(a.mv)+', sleep HR '+(a.hr!=null?Math.round(a.hr):'–')+' against '+Math.round(a.mh)+')';
- return night+'\nSession '+a.perf+(a.tag==='agreed'?' · they agreed':a.tag==='split'?' · they did not agree':'')};
+ return 'Session '+a.perf+(a.tag==='agreed'?', and the night called it':a.tag==='split'?', and the night did not call it':'')};
+/* the night before a date, in words: read against the 28 nights before it where the agreement calc has it, else the raw numbers */
+rt.nightLine=(date)=>{const N=dash.data('nights');if(N.status!=='ok'||!N.data)return null;
+ /* same rule as the agreement tiles: HRV and sleep HR against the median of the 28 nights before (needs 10) */
+ const num=v=>v===''||v==null||!Number.isFinite(+v)?null:+v,n=N.data.find(q=>q.date===date);if(!n)return null;
+ const t=Date.parse(date+'T00:00:00Z'),P=N.data.filter(q=>{const u=Date.parse(q.date+'T00:00:00Z');return u<t&&u>=t-28*864e5}),hr=num(n.sleep_hr),hv=num(n.hrv);
+ const med=a=>{a=a.filter(v=>v!=null).sort((x,y)=>x-y);return a.length?(a.length%2?a[a.length>>1]:(a[a.length/2-1]+a[a.length/2])/2):null};
+ const mh=P.length>=10?med(P.map(q=>num(q.sleep_hr))):null,mv=P.length>=10?med(P.map(q=>num(q.hrv))):null;
+ if(mh==null)return {read:'none',txt:'Night before: sleep HR '+(hr!=null?hr+' bpm':'–')+(hv!=null?', HRV '+Math.round(hv)+' ms':'')};
+ let sc=0;if(hv!=null&&mv){if(hv>=mv*1.15)sc++;else if(hv<=mv*.85)sc--}if(hr!=null){if(hr<=mh-1.5)sc++;else if(hr>=mh+1.5)sc--}
+ const read=sc>=1?'good':sc<=-1?'poor':'typical';
+ return {read,txt:'Night before: '+(read==='good'?'better than usual':read==='poor'?'below usual':'about usual')+' · HRV '+(hv!=null?Math.round(hv)+' ms':'–')+(mv?' (usual '+Math.round(mv)+')':'')+', sleep HR '+(hr!=null?Math.round(hr):'–')+' bpm (usual '+Math.round(mh)+')'}};
+/* share of a run whose heart rate was set aside because it followed the step rate; exact from newer imports, else from the excluded minutes */
+rt.lockPct=date=>{const R=dash.data('runs'),r=R.status==='ok'&&R.data?R.data.find(q=>q.date===date):null;if(!r)return null;
+ if(r.lock_pct!==''&&r.lock_pct!=null&&Number.isFinite(+r.lock_pct))return {pct:+r.lock_pct,exact:true};
+ const P=dash.data('peaks'),p=P.status==='ok'&&P.data?P.data.find(q=>q.date===date):null;if(!p)return null;if(!p.hr_excl)return {pct:0,exact:false};
+ const m=String(p.hr_excl).split(' ').filter(Boolean).reduce((t,x)=>{const [a,b]=x.split('-').map(Number);return t+Math.max(0,b-a)},0),dur=(+r.distance_km)*(+r.pace_s_per_km)/60;
+ return dur>0?{pct:Math.min(100,Math.round(m/dur*1000)/10),exact:false}:null};
 rt.thirdsLine=r=>{const j=a=>a.every(v=>v!=null)?a.join(' → '):null;
  if(r.kind==='run'){const g=dash.data('peakRuns');if(g.status!=='ok'||!g.data)return null;const p=g.data.find(q=>q.date===r.date);if(!p)return null;const w=j(p.pw),h=j(p.hr),x=p.hrx?'\nHR left out '+p.hrx.split(' ').map(s=>s.replace('-','–')+' min').join(', ')+' (it followed the step rate)':'';const hd=p.hold!=null?'\nMiddle 80%: watts per beat '+(p.hold>0?'+':'')+p.hold+'%'+(p.drift!=null?', HR '+(p.drift>0?'+':'')+p.drift+' bpm':''):'';return w?'Thirds '+w+' W'+(h?'\nThirds HR '+h:'')+hd+x:((hd+x).slice(1)||null)}
  if(r.kind==='swim'){const g=dash.data('swimPeakRows');if(g.status!=='ok'||!g.data)return null;const p=g.data.find(q=>q.date===r.date);if(!p||!p.sw)return null;const w=j(p.sw),c=j(p.sc);return w?'Thirds SWOLF '+w+(c?'\nThirds strokes '+c:''):null}
@@ -229,9 +245,9 @@ dash.draw('sesskey',el=>{const g=dash.data('recent');if(g.status!=='ok'||!g.data
  el.replaceChildren(rs,ss,tr,rk)});
 dash.draw('sessions',el=>{const g=dash.data('recent');if(g.status!=='ok'||!g.data||!g.data.length){el.textContent='—';return}
  const _rs=g.data.filter(r=>!rt.sport||rt.sport==='both'||r.kind===rt.sport).map(r=>{const c=mk('div','sess'),band=mk('div','band'),wx=mk('div','wx');
-  band.style.background=r.kind==='run'?rt.shoeCol(r.shoe):rt.laneBand(r.seq,r.lane);wx.style.background=rt.wxCol(r.temp);band.title=r.kind==='run'?'Shoe: '+(r.shoe||'not recorded'):'Lane: '+(r.lane||'not recorded');wx.title=r.temp!=null?r.temp+' °C':'temperature not recorded';
+  band.style.background=r.kind==='run'?rt.shoeCol(r.shoe):rt.laneBand(r.seq,r.lane);wx.style.background=rt.wxCol(r.temp);band.title=r.kind==='run'?'Shoe: '+(r.shoe?r.shoe+(r.likely?' (likely: from your rotation or cold rule)':''):'not recorded'):'Lane: '+(r.lane||'not recorded');wx.title=r.temp!=null?r.temp+' °C':'temperature not recorded';
   const top=mk('div','top');c.append(band,wx,top);top.append(mk('div','k',rt.md(r.date)+' · '+(r.kind==='run'?'Run':'Swim')));
-  if(r.kind==='run'){top.append(mk('div','v',rt.pace(r.pace)+' /km'),mk('div','m',r.km+' km · '+r.power+' W · HR '+r.hr+(r.temp!=null?' · '+r.temp+' °C':'')),mk('div','m',r.shoe||'shoe not recorded'))}
+  if(r.kind==='run'){top.append(mk('div','v',rt.pace(r.pace)+' /km'),mk('div','m',r.km+' km · '+r.power+' W · HR '+r.hr+(r.temp!=null?' · '+r.temp+' °C':'')),mk('div','m',r.shoe?r.shoe+(r.likely?' (likely)':''):'shoe not recorded'))}
   else{top.append(mk('div','v',(r.swolf!=null?'SWOLF '+r.swolf:'SWOLF n/a')),mk('div','m',rt.mmss(r.dur)+' · '+(r.km*1000)+' m · HR '+r.hr),mk('div','m',(r.breast!=null?r.breast+' breast · '+r.free+' free':'mix not recorded')+' · '+(r.lane==='shared'?'shared lane (2 swimmers)':r.lane==='busy'?'busy lane (3+ swimmers)':r.lane==='clear'?(r.clear!=null&&r.clear<100?'clear lane, '+r.clear+'% of lengths clear (rest shared)':'clear lane'):'lane not recorded')))}
   const chips=mk('div','chips');
   const dets=[];let cnote='';const chip=(lab,p,txt,val,why)=>{const hi=p!=null&&p>=.8,lo=p!=null&&p<=.2,pk=p!=null&&p>=.8,x=mk('div',pk?'chip pk':'chip');
@@ -264,6 +280,8 @@ dash.draw('sessions',el=>{const g=dash.data('recent');if(g.status!=='ok'||!g.dat
    c.addEventListener('click',tog);c.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();tog()}})}
   {const th=rt.thirdsLine(r);if(th)top.append(mk('div','m th',th))}
   {const RW=dash.data(r.kind==='run'?'runs':'swims');const raw=RW.status==='ok'&&RW.data?RW.data.find(q=>q.date===r.date&&q.effort):null;if(raw){const e=+raw.effort;top.append(mk('div','m th','Effort '+e+' of 10, '+(e<=3?'easy':e<=6?'moderate':e<=8?'hard':'all out')))}}
+  {const nl=rt.nightLine(r.date);if(nl)top.append(mk('div','m night n-'+nl.read,nl.txt))}
+  if(r.kind==='run'){const lk=rt.lockPct(r.date);if(lk&&lk.pct>=1)top.append(mk('div','m lockflag','HR locked onto cadence for '+(lk.exact?'':'about ')+lk.pct+'% of the run; left out of the heart-rate figures'))}
   {const ag=rt.agreeLine(r);if(ag)top.append(mk('div','m ag',ag))}
   {/* keep the card short: the detail lines fold into one line that opens on tap */
    const extra=Array.from(top.querySelectorAll('.m.th,.m.ag'));if(extra.length){const dt=document.createElement('details');dt.className='sess-more';const sm=document.createElement('summary');
@@ -325,7 +343,7 @@ dash.draw('tapestry',el=>{
    [[0,p.pow],[1,p.cad],[3,p.pace],[4,p.eff]].forEach(a=>{if(a[1]!=null&&a[1]>=.8)pk.push(a[0])});
    o.run={eff:EFF['run|'+d]||null,km:rr.km,pace:rr.pace,power:rr.power,hr:rr.hr,cad:rr.cad,shoe:rr.shoe,temp:rr.temp,cls:rr.cls,dur:rr.km*rr.pace/60,p,pk,rank:ps.length?d3.mean(ps):null}}
   (swims[d]||[]).forEach(s=>o.swims.push({dist:+s.distance_m,dur:num(s.duration_min),swolf:num(s.avg_swolf),breast:num(s.breast_len),free:num(s.free_len),seq:s.lane_seq||'',hr:num(s.avg_hr_bpm),lane:s.lane,eff:num(s.effort)}));
-  (oth[d]||[]).forEach(x=>{if(x.kind==='walk')o.walk+=+x.minutes;else o.mob.push({type:x.type,min:+x.minutes,hr:num(x.avg_hr_bpm)})});
+  (oth[d]||[]).forEach(x=>{if(x.kind==='walk')o.walk+=+x.minutes;else o.mob.push({type:x.type==='Session'?'Workout':x.type,min:+x.minutes,hr:num(x.avg_hr_bpm),eff:num(x.effort)})});
   const n=nights[d];if(n)o.sleep={hr:+n.sleep_hr,hrv:num(n.hrv)};
   o.rest=!o.run&&!o.swims.length&&!o.mob.length&&!!o.sleep;
   /* steps: the day's count, less the steps of the run (cadence × minutes), is movement outside training */
@@ -395,7 +413,7 @@ dash.draw('tapestry',el=>{
  const HRMAX=CFG.hrMax,HRREST=CFG.hrRest,SWMAX=HRMAX-(CFG.swimHrDrop==null?10:CFG.swimHrDrop),trimp=(m,h,hm)=>{if(!(m>0)||!(h>0))return 0;const top=hm||HRMAX,x=Math.max(0,Math.min(1,(h-HRREST)/(top-HRREST)));return m*x*.64*Math.exp(1.92*x)},
  /* a rated session uses its rating (minutes × effort, session RPE), scaled to the heart-rate load of your rated runs so the two mix; unrated sessions keep heart rate */
  KEFF=(()=>{const v=[];days.forEach(d=>{if(d.run&&d.run.eff&&d.run.hr&&d.run.dur)v.push(trimp(d.run.dur,d.run.hr)/(d.run.dur*d.run.eff))});return v.length>=5?d3.median(v):.3})(),
- sLoad=(min,hr,eff,hm)=>eff>0&&min>0?min*eff*KEFF:trimp(min,hr,hm),dayMin=d=>(d.run?sLoad(d.run.dur,d.run.hr,d.run.eff):0)+d3.sum(d.swims,s=>sLoad(s.dur,s.hr,s.eff,SWMAX))+d3.sum(d.mob,m=>trimp(m.min,m.hr||72))+trimp(d.mv,86),mm=days.map(dayMin).filter(v=>v>0).sort(d3.ascending),P90=d3.quantile(mm,.9)||60;
+ sLoad=(min,hr,eff,hm)=>eff>0&&min>0?min*eff*KEFF:trimp(min,hr,hm),dayMin=d=>(d.run?sLoad(d.run.dur,d.run.hr,d.run.eff):0)+d3.sum(d.swims,s=>sLoad(s.dur,s.hr,s.eff,SWMAX))+d3.sum(d.mob,m=>sLoad(m.min,m.hr||72,m.eff))+trimp(d.mv,86),mm=days.map(dayMin).filter(v=>v>0).sort(d3.ascending),P90=d3.quantile(mm,.9)||60;
  const pr=(arr,v)=>arr.filter(x=>x<v).length/Math.max(1,arr.length-1);
  const hrs=days.filter(d=>d.sleep).map(d=>d.sleep.hr),hvs=days.filter(d=>d.sleep&&d.sleep.hrv!=null).map(d=>d.sleep.hrv);
  days.forEach(d=>{if(!d.sleep){d.rec=null;d.ch=null;d.use=0;d.low=0;return}const a=pr(hrs,d.sleep.hr),b=d.sleep.hrv!=null?1-pr(hvs,d.sleep.hrv):a;d.rec=(a+b)/2;d.ch=1-d.rec;d.use=Math.min(1,dayMin(d)/P90)*d.ch;d.low=d.rec>.72?Math.min(1,(d.rec-.72)/.28):0});
@@ -443,32 +461,41 @@ dash.draw('tapestry',el=>{
  function pick(i,keep,open){
   const d=days[i];days.forEach(x=>x.grp.classed('mo-sel',false));d.grp.classed('mo-sel',!!st.touched);st.sel=i;
   const f=st.focus,det=[];card.replaceChildren();card.append(mk('h3','',fmt(d.d)));
-  if(d.run&&SP!=='swim'){const r=d.run;card.append(line('Run, '+r.km+' km in '+Math.round(r.dur)+' min. '+r.power+' W, HR '+r.hr+(r.temp!=null?', '+r.temp+' °C':'')+'.'));
-   det.push(line('Run: '+r.km+' km, '+Math.round(r.dur)+' min, '+r.power+' W, HR '+r.hr+', '+r.cad+' spm'+(r.temp!=null?', '+r.temp+' °C':'')+(r.shoe?', '+r.shoe:'')+'.'));
+  /* the night before leads: it is the context for everything else on the day */
+  {const nl=rt.nightLine(d.d);if(nl)card.append(mk('p','mo-night n-'+nl.read,nl.txt+'.'+(d.low>0?' Recovery lagged: that is the hole in the fabric.':'')));
+   else card.append(line('No sleep record for the night before.','mo-m'))}
+  /* every session of the day, by start time, whatever the map is showing */
+  {const RW=dash.data('runs'),num=v=>v===''||v==null||!Number.isFinite(+v)?null:+v,hrT=(a,m)=>a?'HR '+a+(num(m)?' (max '+m+')':''):'',effT=e=>num(e)?'effort '+e+'/10':'';
+   const acts=[];
+   (RW.status==='ok'&&RW.data?RW.data.filter(r=>r.date===d.d):[]).forEach(r=>{const lk=rt.lockPct(r.date),min=num(r.distance_km)&&num(r.pace_s_per_km)?Math.round(r.distance_km*r.pace_s_per_km/60):null;
+    acts.push({t:r.start||'',name:'Run',bits:[r.distance_km+' km',min?min+' min':'',num(r.avg_power_w)?r.avg_power_w+' W':'',hrT(r.avg_hr_bpm,r.max_hr_bpm),num(r.temp_c)!=null?r.temp_c+' °C':'',r.shoe?r.shoe+(r.shoe_src==='likely'?' (likely)':''):'shoe not noted',effT(r.effort),lk&&lk.pct>=1?'⚑ HR locked '+(lk.exact?'':'~')+lk.pct+'%':''],kind:'run'})});
+   SW.data.filter(r=>r.date===d.d).forEach(r=>acts.push({t:r.start||'',name:'Swim',bits:[r.distance_m+' m',num(r.duration_min)?Math.round(r.duration_min)+' min':'',num(r.avg_swolf)?'SWOLF '+r.avg_swolf:'',hrT(r.avg_hr_bpm,r.max_hr_bpm),r.lane?r.lane+' lane':'lane not noted',effT(r.effort)],kind:'swim'}));
+   OT.data.filter(r=>r.date===d.d).forEach(r=>{const unnamed=r.type==='Session';acts.push({t:r.start||'',name:unnamed?'Workout (unnamed)':r.type,bits:[num(r.minutes)?Math.round(r.minutes)+' min':'',num(r.distance_km)?r.distance_km+' km':'',hrT(r.avg_hr_bpm,r.max_hr_bpm),effT(r.effort)],kind:r.kind,unnamed})});
+   acts.sort((a,b)=>a.t<b.t?-1:a.t>b.t?1:0);
+   if(acts.length){const ul=mk('ul','mo-acts');acts.forEach(a=>{const li=mk('li');li.append(mk('span','t',a.t||'—'),mk('b','',a.name),mk('span','',a.bits.filter(Boolean).join(' · ')));
+     if(window.COMPOUND_MINE&&window.CompoundNotes&&(a.unnamed||a.kind==='run'||a.kind==='swim')){const nb=mk('button','quiet',a.unnamed?'Name it':'Notes');nb.type='button';nb.dataset.date=d.d;nb.dataset.kind=a.kind;nb.onclick=ev=>{ev.stopPropagation();try{dlg.close()}catch(e){}CompoundNotes.open({date:d.d,kind:a.kind})};li.append(nb)}
+     ul.append(li)});card.append(ul)}
+   if(acts.some(a=>a.unnamed))card.append(line('Your watch saved this as a plain “Workout”, so the export has no name for it. Name it once (Hockey, say) and it shows by name from then on, here and in Settings.','mo-m'))}
+  if(d.run){const r=d.run;
    det.push(line('Against your '+r.cls+' runs: power '+ord(r.p.pow)+' percentile, cadence '+ord(r.p.cad)+', watts per bpm '+ord(r.p.eff)+'.'+(r.km>=10?' Pace '+pace(r.pace)+' per km, '+ord(r.p.pace)+' percentile.':' Effort run, so no pace comparison.'),'mo-m'));
    if(r.pk.length)det.push(line('A yellow edge marks a top-fifth measure in its class.','mo-m'))}
-  (SP==='run'?[]:d.swims).forEach(s=>{const base='Swim, '+s.dist+' m in '+Math.round(s.dur||0)+' min'+(s.swolf!=null?', SWOLF '+s.swolf:'')+(s.hr?', HR '+s.hr:'')+'.';card.append(line(base));
-   det.push(line(base+(s.breast!=null?' '+s.breast+' breaststroke and '+(s.free||0)+' freestyle lengths.':'')));
+  d.swims.forEach(s=>{if(s.breast!=null)det.push(line('Swim mix: '+s.breast+' breaststroke and '+(s.free||0)+' freestyle lengths.'));
    const q=seqText(s.seq);det.push(line(q?'Lane by length: '+q+'. The shape runs from the first length (at the edge of the day) to the last (the far tip): red is clear, blue is shared or busy.':'Lane was not recorded for this swim.','mo-m'))});
-  if(f!=='main')d.mob.forEach(m=>{card.append(line(m.type+', '+Math.round(m.min)+' min.'));det.push(line(m.type+', '+Math.round(m.min)+' min.'))});
-  if(f==='all'&&d.walk>0){const t='Logged walking: '+Math.round(d.walk)+' min.';card.append(line(t,'mo-m'));det.push(line(t+(d.steps!=null?' Its steps are in the day’s count below.':' Shown as the violet wash.'),'mo-m'))}
   if(d.steps!=null){const k=v=>Math.round(v/100)*100,t='Steps: '+d.steps.toLocaleString()+(d.run?', about '+k(d.off).toLocaleString()+' outside the run':'')+(d.extra>0?'; '+k(d.extra).toLocaleString()+' more than your usual day, shown as the violet wash and counted in the day’s load':d.extra!=null?'; an ordinary day on foot':'')+'.';card.append(line(t,'mo-m'));
    if(d.base!=null)card.append(line('Your usual day: about '+k(d.base).toLocaleString()+' steps outside runs (median of the 28 days before)'+(d.base28!=null?', against '+k(d.base28).toLocaleString()+' a month earlier'+(Math.abs(d.base-d.base28)>=1000?(d.base>d.base28?': you have been moving more, so the bar has risen':': you have been moving less, so the bar has dropped'):'')+'.':'.'),'mo-m'))}
   const ld=load(d);if(ld.ratio!=null)card.append(line('Load: 7-day running '+ld.k7.toFixed(1)+' km against a 28-day weekly average of '+ld.k28.toFixed(1)+' km ('+ld.ratio.toFixed(2)+'×).','mo-m'));
-  if(d.ch!=null)card.append(line('Overnight charge '+Math.round(d.ch*100)+'%'+(d.use>.005?'. The day’s activity used about '+Math.round(d.use*100)+' points of it, leaving '+Math.round((d.ch-d.use)*100)+'%. This is heart-rate weighted (TRIMP, against your busiest days in this window), so long easy sessions count for less than short hard ones. It was minutes alone at first, which overstated long yoga days.':', and the day was left open.'),'mo-m'));
-  if(d.low>0)card.append(line('Thin spot in the fabric: recovery lagged. Sleep HR '+d.sleep.hr+' bpm against your usual '+Math.round(medHR)+(d.sleep.hrv!=null?', HRV '+Math.round(d.sleep.hrv)+' ms':'')+'.'));
-  if(d.rest)card.append(line('Rest day, and earned. Sleep HR '+d.sleep.hr+' bpm against your usual '+Math.round(medHR)+(d.sleep.hrv!=null?', HRV '+Math.round(d.sleep.hrv)+' ms':'')+'.'));
-  else if(d.sleep)card.append(line('Night before: sleep HR '+d.sleep.hr+' bpm'+(d.sleep.hrv!=null?', HRV '+Math.round(d.sleep.hrv)+' ms':'')+'.','mo-m'));
-  else if(!d.run&&!d.swims.length&&!d.mob.length)card.append(line('Not logged. No sleep record or activity for this day.','mo-m'));
-  else card.append(line('No sleep record for the night before.','mo-m'));
+  if(d.ch!=null)card.append(line('Overnight charge '+Math.round(d.ch*100)+'%'+(d.use>.005?'. The day’s activity used about '+Math.round(d.use*100)+' points of it, leaving '+Math.round((d.ch-d.use)*100)+'%. This is heart-rate weighted (TRIMP, against your busiest days in this window), so long easy sessions count for less than short hard ones.':', and the day was left open.'),'mo-m'));
+  if(d.rest)card.append(line('Rest day, and earned.'));
+  else if(!d.sleep&&!d.run&&!d.swims.length&&!d.mob.length&&!(d.steps>0))card.append(line('Not logged. No sleep record or activity for this day.','mo-m'));
   if(det.length){const b=mk('button','mo-more','Details');b.type='button';b.onclick=()=>{dlg.replaceChildren(mk('h3','',fmt(d.d)),...det,mk('button','mo-close','Close'));dlg.lastChild.onclick=()=>dlg.close();dlg.showModal()};card.append(b)}
   if(open)showDay(d,det)}
  function showDay(d,det){const v=svg.node().cloneNode(true),p=d.c,hw=R*1.7,hh=R*1.5;
   v.setAttribute('viewBox',(p.x-hw)+' '+(p.y-hh)+' '+(2*hw)+' '+(2*hh));v.setAttribute('data-lod','near');v.removeAttribute('role');v.removeAttribute('aria-label');v.setAttribute('aria-hidden','true');v.querySelectorAll('[tabindex]').forEach(n=>n.removeAttribute('tabindex'));v.style.cssText='display:block;width:100%;height:auto;max-width:none';
   const wrap=mk('div','mo-dayview');wrap.append(v);
   const body=Array.from(card.children).filter(n=>n.tagName!=='H3'&&!n.classList.contains('mo-more')).map(n=>n.cloneNode(true));
+  body.forEach(n=>n.querySelectorAll&&n.querySelectorAll('button[data-kind]').forEach(b=>{b.onclick=ev=>{ev.stopPropagation();try{dlg.close()}catch(e){}CompoundNotes.open({date:b.dataset.date,kind:b.dataset.kind})}}));
   dlg.replaceChildren(mk('h3','',fmt(d.d)),wrap,...body,...(det.length?[mk('h4','mo-h4','Details'),...det]:[]),mk('button','mo-close','Close'));dlg.lastChild.onclick=()=>dlg.close();dlg.showModal()}
- help.onclick=()=>{const t=['Calendar view: weeks wrap like lines of text, Monday first. Each activity is anchored to an edge of its day and grows out from it: runs from the left edge, swims from the right, yoga and rolling from the lower edges, walking from the upper right. Longer sessions grow past the day. Rest days are warm glows that fill the day on an average night and spill over on a strongest one.',
+ help.onclick=()=>{const t=['Calendar view: weeks wrap like lines of text, Monday first. Each activity is anchored to an edge of its day and grows out from it: runs from the left edge, swims from the right, other activities (yoga, strength, hockey, anything your exports name) from the lower edges, walking from the upper right. Longer sessions grow past the day. Rest days are warm glows that fill the day on an average night and spill over on a strongest one.',
   'Run stones: size is distance, colour is the average percentile of power, cadence, watts per bpm (and pace on runs of 10 km or more) against your runs in the same distance class, and opacity is time on feet. A class with fewer than five runs stays neutral.',
   'Yellow edge: a measure in the top fifth of its class. Swim shapes: lane by length from the first (at the edge) to the last (the far tip), red clear, blue shared, deep blue busy, grey not recorded.',
   'Rest glows: the glow fills the day on an average night and spills past it when that night’s sleep heart rate was lower than your usual for this window. Rest is a result, never a gap. A day with no sleep record and no activity is not logged.',
@@ -479,7 +506,7 @@ dash.draw('tapestry',el=>{
  kk('<path d="M4,12 C3,6 9,2 15,3 C21,4 24,9 22,14 C20,19 12,21 7,19 C4,17 4,14 4,12Z" fill="url(#mkr)"/><defs><linearGradient id="mkr" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="'+rt.rank(.95)+'"/><stop offset=".5" stop-color="'+rt.rank(.5)+'"/><stop offset="1" stop-color="'+rt.rank(.05)+'"/></linearGradient></defs>','Run: size is distance; colour is rank against runs of the same distance, green near the top, dark blue near the bottom');
  kk('<path d="M13,1 L23,6.5" stroke="#f5c518" stroke-width="4" stroke-linecap="round" fill="none"/><path d="M4,12 C3,6 9,2 15,3 C21,4 24,9 22,14 C20,19 12,21 7,19 C4,17 4,14 4,12Z" fill="none" stroke="#2f74d0"/>','Yellow edge: peak');
  kk('<defs><linearGradient id="mkg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9473b"/><stop offset=".55" stop-color="#d9473b"/><stop offset=".75" stop-color="#3b82f6"/><stop offset="1" stop-color="#3b82f6"/></linearGradient></defs><path d="M6,12 C6,8 10,5 15,6 C20,7 21,12 19,15 C16,18 9,18 7,15 C6,14 6,13 6,12Z" fill="url(#mkg)"/>','Swim: lane colour, red clear, blue shared (2), dark blue busy (3+), grey not recorded; a swim that changed lane shows both, first length at the anchored edge');
- kk('<path d="M6,12 C6,8 10,5 15,6 C20,7 21,12 19,15 C16,18 9,18 7,15 C6,14 6,13 6,12Z" fill="#64748b"/>','Yoga, rolling or strength');
+ kk('<path d="M6,12 C6,8 10,5 15,6 C20,7 21,12 19,15 C16,18 9,18 7,15 C6,14 6,13 6,12Z" fill="#64748b"/>','Other activities (yoga, strength, hockey and the rest): named in the day panel');
  kk('<path d="M13,2 C10,6 16,9 13,12 C10,15 16,18 13,21" stroke="#2f74d0" stroke-width="3.5" stroke-linecap="round" fill="none"/>','Shared edge: a hard day followed by a poor session the next day, in the colour of the hard day: blue run, teal swim, grey yoga or rolling');
  kk('<path d="M13,2 C10,6 16,9 13,12 C10,15 16,18 13,21" stroke="#fff" stroke-opacity=".6" stroke-width="6" stroke-linecap="round" fill="none"/><path d="M13,2 C10,6 16,9 13,12 C10,15 16,18 13,21" stroke="#000" stroke-width="3.5" stroke-linecap="round" fill="none"/>','Black edge: a hard day followed by a poor night (a possible recovery deficit)');
  kk('<circle cx="13" cy="11" r="10" fill="#9333ea" fill-opacity=".5"/>','Walking (effort, not rest): steps beyond your usual day (or logged walks)');
@@ -489,7 +516,7 @@ dash.draw('tapestry',el=>{
  /* links: a hard day that was followed by a poor next day. Coloured by the hard day's main sport when the
     next session came out poor against its kind; black when the next night was a poor one (a possible recovery deficit). */
  {const ld=days.map(dayMin),hardCut=d3.quantile(ld.filter(v=>v>0).sort(d3.ascending),.7)||Infinity,ag=dash.data('agree'),AG=ag.status==='ok'&&ag.data?ag.data:[];
-  const mainOf=d=>{const r=d.run?sLoad(d.run.dur,d.run.hr,d.run.eff):0,w=d3.sum(d.swims,s=>sLoad(s.dur,s.hr,s.eff,SWMAX)),m=d3.sum(d.mob,x=>trimp(x.min,x.hr||72));return r>=w&&r>=m?'run':w>=m?'swim':'mob'};
+  const mainOf=d=>{const r=d.run?sLoad(d.run.dur,d.run.hr,d.run.eff):0,w=d3.sum(d.swims,s=>sLoad(s.dur,s.hr,s.eff,SWMAX)),m=d3.sum(d.mob,x=>sLoad(x.min,x.hr||72,x.eff));return r>=w&&r>=m?'run':w>=m?'swim':'mob'};
   const LC={run:'#2f74d0',swim:'#14b8a6',mob:'#94a3b8'},LN={run:'run',swim:'swim',mob:'yoga or rolling'};
   for(let k=1;k<days.length;k++){const a=days[k-1],b=days[k];if(!(ld[k-1]>=hardCut)||!a.c||!b.c)continue;
    const deficit=b.low>0,poorNext=AG.some(q=>q.date===b.d&&q.perf==='poor');if(!deficit&&!poorNext)continue;
@@ -629,6 +656,29 @@ dash.draw('five',el=>{if(!need(el,'five'))return;const all=rt.W(dash.data('five'
  const effTxt=r=>r.band==null?'effort unknown':r.by==='rating'?r.band+' (rated '+r.eff+')':r.band+' (by heart rate, '+r.hr+' bpm)';
  svg.selectAll('circle').on('mousemove',(ev,r)=>t.show(ev,rt.md(r.date)+': '+r.km.toFixed(1)+' km, '+rt.pace(r.pace)+' /km'+(r.power>0?', '+r.power+' W':'')+(r.shoe?', '+r.shoe:'')+'; '+effTxt(r))).on('mouseleave',t.hide)});
 
+dash.draw('shoes',el=>{if(!need(el,'runs'))return;
+ /* shoe tracker over the whole log (not the window): noted km, likely km, km before the log, and the retire line from Settings */
+ const info=CFG.shoeInfo||{},S={};let none=0,noneKm=0;const asof=Date.parse(CFG.asof+'T00:00:00Z');
+ dash.data('runs').data.forEach(r=>{const km=+r.distance_km||0;if(!r.shoe){none++;noneKm+=km;return}const o=S[r.shoe]=S[r.shoe]||{n:0,noted:0,likely:0,first:r.date,last:r.date,recent:0};
+  o.n++;o[r.shoe_src==='likely'?'likely':'noted']+=km;if(r.date<o.first)o.first=r.date;if(r.date>o.last)o.last=r.date;if(Date.parse(r.date+'T00:00:00Z')>asof-28*864e5)o.recent+=km});
+ Object.keys(info).forEach(n=>{if(!S[n])S[n]={n:0,noted:0,likely:0,first:null,last:null,recent:0}});
+ const names=Object.keys(S).sort((a,b)=>((info[a]||{}).retired?1:0)-((info[b]||{}).retired?1:0)||(S[b].last||'').localeCompare(S[a].last||''));
+ if(!names.length){el.replaceChildren(mk('p','note','No shoes yet. Note a shoe on a run (Notes), or add shoes in Settings.'));return}
+ const wrap=mk('div','shoe-list'),scale=Math.max(1,...names.map(n=>{const i=info[n]||{};return Math.max(+i.retireKm||0,(+i.before||0)+S[n].noted+S[n].likely)}));
+ names.forEach(n=>{const o=S[n],i=info[n]||{},before=+i.before||0,tot=before+o.noted+o.likely,cap=+i.retireKm||0,row=mk('div','shoe-row'+(i.retired?' retired':''));
+  const roles=[i.rot?'rotation':'',i.cold?'cold':'',i.retired?'retired':''].filter(Boolean).join(', ');
+  const head=mk('div','shoe-head');const sw=mk('span','shoe-sw');sw.style.background=rt.shoeCol(n);head.append(sw,mk('b','',n),mk('span','shoe-roles',roles));
+  const bar=mk('div','shoe-bar');
+  [[before,'before'],[o.noted,'noted'],[o.likely,'likely']].forEach(([v,c])=>{if(v>0){const seg=mk('span','seg '+c);seg.style.width=(v/scale*100)+'%';if(c!=='before')seg.style.background=rt.shoeCol(n);bar.append(seg)}});
+  if(cap){const m=mk('span','cap');m.style.left=Math.min(100,cap/scale*100)+'%';m.title='Retire at '+cap+' km';bar.append(m)}
+  const txt=Math.round(tot)+' km'+(cap?' of '+cap+(tot>=cap?' · past the retire line':' · '+Math.round(cap-tot)+' km to go'):'')
+   +' · '+o.n+' run'+(o.n===1?'':'s')+(o.likely>0?' ('+Math.round(o.likely)+' km likely, not noted)':'')+(before?' · '+before+' km before the log':'')
+   +(o.last?' · last '+rt.md(o.last)+', '+Math.round(o.recent)+' km in the last 4 weeks':' · not run in yet');
+  row.append(head,bar,mk('div','m',txt));wrap.append(row)});
+ const hasRoles=Object.values(info).some(i=>i.rot||i.cold);
+ const foot=none?mk('p','note',none+' run'+(none===1?'':'s')+' ('+Math.round(noneKm)+' km) have no shoe. '+(hasRoles?'Likely shoes start from your first run with a shoe noted, so earlier runs stay blank; put their distance in a shoe’s “km before” in Settings if you know it.':'Mark shoes as rotation or cold in Settings and runs from your first noted shoe on get a likely shoe.')):'';
+ el.replaceChildren(wrap,...(foot?[foot]:[]))});
+
 dash.draw('swim',el=>{if(!need(el,'swimsTyped'))return;const s=rt.sum(),rows=rt.W(dash.data('swimsTyped').data).filter(r=>r.swolf!=null&&r.dist>=950&&r.dist<=1100),H=320,m={l:40,r:14,t:16,b:30};
  if(!rows.length){el.textContent='—';return}
  const b=rt.base(el,H,'Average SWOLF of each 1000 m swim over time'),W=b.W,svg=b.svg;
@@ -651,7 +701,7 @@ dash.draw('lead',el=>{if(!need(el,'runs','swims','other'))return;
     Other main activities: speed when they carry a distance, otherwise minutes. */
  const num=v=>v===''||v==null||!Number.isFinite(+v)?null:+v,T=s=>new Date(s+'T00:00:00Z'),dayMs=864e5,prev=d=>new Date(+T(d)-dayMs).toISOString().slice(0,10);
  const RU=dash.data('runs').data,SWM=dash.data('swims').data,OT=dash.data('other').data,mains=rt.exTypes?rt.exTypes():[],mainSet=new Set(mains);
- const days=k=>{const m=new Set();(k==='run'?RU:k==='swim'?SWM:k==='mob'?OT.filter(r=>r.kind==='mob'&&!mainSet.has(r.type)):OT.filter(r=>r.type===k)).forEach(r=>m.add(r.date));return m};
+ const days=k=>{const m=new Set();(k==='run'?RU:k==='swim'?SWM:OT.filter(r=>r.type===k)).forEach(r=>m.add(r.date));return m};
  const cls=CFG.classOf||(()=>'all');
  const rowsOf=k=>k==='run'?RU.map(r=>({date:r.date,v:num(r.avg_power_w),km:num(r.distance_km),shoe:r.shoe||'',cls:num(r.distance_km)?cls(+r.distance_km):''})).filter(r=>r.v>0)
   :k==='swim'?SWM.map(r=>({date:r.date,v:num(r.avg_swolf),m:num(r.distance_m),lane:r.lane||''})).filter(r=>r.v>0)
@@ -662,7 +712,9 @@ dash.draw('lead',el=>{if(!need(el,'runs','swims','other'))return;
  let sel={};try{sel=JSON.parse(localStorage.getItem('compound-before')||'{}')}catch(e){}
  const have=kinds.filter(([k])=>rt.W(rowsOf(k)).length);if(!have.length){el.textContent='—';return}
  const tgt=have.some(([k])=>k===sel.t)?sel.t:have[0][0];
- const priors=[['swim','Swim'],['run','Run'],['mob','Yoga, rolling or strength']].concat(mains.map(t=>[t,t])).filter(([k])=>days(k).size);
+ /* every activity type in your data can be the day before: whatever the exports call it, or what you named it */
+ const otherTypes=Array.from(new Set(OT.map(r=>r.type).filter(Boolean))).sort((a,b)=>(mainSet.has(b)-mainSet.has(a))||a.localeCompare(b));
+ const priors=[['swim','Swim'],['run','Run']].concat(otherTypes.map(t=>[t,t==='Session'?'Workout (unnamed)':t])).filter(([k])=>days(k).size);
  const pri=priors.some(([k])=>k===sel.p)?sel.p:(priors.find(([k])=>k!==tgt)||priors[0]||[''])[0];
  const save=o=>{try{localStorage.setItem('compound-before',JSON.stringify(Object.assign({t:tgt,p:pri},o)))}catch(e){}if(rt._re.lead)rt._re.lead()};
  const isExtra=tgt!=='run'&&tgt!=='swim';

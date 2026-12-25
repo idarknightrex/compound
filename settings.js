@@ -63,15 +63,30 @@
     };
     s.blocks.forEach(addBlock);
 
+    /* shoes: colour, whether it is in the everyday rotation, whether it is the cold-weather shoe,
+       km it had before your log starts, the km you plan to retire it at, and whether it is retired */
+    s.shoeInfo = s.shoeInfo || {};
     const shoeRows = el('div', {class: 'set-rows'});
     const names = Array.from(new Set(Object.keys(s.shoes).concat(shoesInData || []))).filter(Boolean);
     const auto = (window.CFG && CFG.shoeColors) || {};
-    names.forEach(n => {
+    const chk = (on, label) => { const b = el('input', {type: 'checkbox'}); b.checked = !!on; return [b, el('label', {class: 'set-chk'}, b, ' ' + label)]; };
+    const addShoe = n => {
+      const i = s.shoeInfo[n] || {};
       const c = el('input', {type: 'color', value: s.shoes[n] || auto[n] || '#9ca3af', 'aria-label': 'Colour for ' + n});
-      const row = el('div', {class: 'set-row shoe'}, el('span', {class: 'set-shoe'}, n), c);
-      row._get = () => [n, c.value];
+      const [rot, rotL] = chk(i.rot, 'Rotation'), [cold, coldL] = chk(i.cold, 'Cold'), [ret, retL] = chk(i.retired, 'Retired');
+      const before = el('input', {type: 'number', min: 0, step: 1, value: i.before || '', placeholder: '0', inputmode: 'numeric', 'aria-label': 'km on ' + n + ' before your log', class: 'set-num'});
+      const at = el('input', {type: 'number', min: 0, step: 10, value: i.retireKm || '', placeholder: '700', inputmode: 'numeric', 'aria-label': 'Retire ' + n + ' at km', class: 'set-num'});
+      const row = el('div', {class: 'set-row shoe'}, el('span', {class: 'set-shoe'}, n), c, rotL, coldL,
+        el('label', {class: 'set-chk'}, 'km before ', before), el('label', {class: 'set-chk'}, 'retire at ', at), retL);
+      row._get = () => [n, c.value, {rot: rot.checked || undefined, cold: cold.checked || undefined, retired: ret.checked || undefined,
+        before: +before.value || undefined, retireKm: +at.value || undefined}];
       shoeRows.append(row);
-    });
+    };
+    names.forEach(addShoe);
+    const newShoe = el('input', {type: 'text', placeholder: 'New shoe name', 'aria-label': 'New shoe name'});
+    const addNew = () => { const v = newShoe.value.trim(); if (!v || names.includes(v)) return; names.push(v); addShoe(v); newShoe.value = ''; };
+    const coldBelow = el('input', {type: 'number', step: 1, value: s.coldBelow != null ? s.coldBelow : '', placeholder: '0', inputmode: 'numeric'});
+    const copyOn = el('input', {type: 'checkbox'}); copyOn.checked = !!s.copyOnSave;
 
     /* main activities: runs and swims always; any other activity in your data can join them */
     const mainSet = new Set(Array.isArray(s.main) ? s.main : []);
@@ -94,7 +109,12 @@
       const e = edges.value.split(/[,\s]+/).map(Number).filter(x => x > 0);
       if (e.length) out.classEdges = e.sort((a, b) => a - b);
       out.blocks = Array.from(blockRows.children).map(r => r._get()).filter(b => b.from);
-      out.shoes = Object.fromEntries(Array.from(shoeRows.children).map(r => r._get()));
+      const sh = Array.from(shoeRows.children).map(r => r._get());
+      out.shoes = Object.fromEntries(sh.map(r => [r[0], r[1]]));
+      out.shoeInfo = Object.fromEntries(sh.map(r => [r[0], JSON.parse(JSON.stringify(r[2]))]).filter(r => Object.keys(r[1]).length));
+      if (coldBelow.value !== '') out.coldBelow = +coldBelow.value;
+      if (copyOn.checked) out.copyOnSave = true;
+      out.savedAt = new Date().toISOString();
       out.main = mainBoxes.map(l => l.querySelector('input')).filter(b => b.checked).map(b => b.value);
       return out;
     };
@@ -105,18 +125,22 @@
       return '';
     };
 
+    const fileOut = o => {
+      const a = el('a', {href: URL.createObjectURL(new Blob([JSON.stringify(o, null, 2)], {type: 'application/json'})), download: 'compound-settings.json'});
+      document.body.append(a); a.click(); a.remove();
+    };
     const save = () => {
       const o = collect(), bad = check(o);
       if (bad) { msg.textContent = bad; return; }
       if (!write(o)) { msg.textContent = 'This browser would not save settings (private window?).'; return; }
+      if (o.copyOnSave){ fileOut(o); setTimeout(() => { dlg.close(); location.reload(); }, 400); return; }
       dlg.close(); location.reload();
     };
     const download = () => {
       const o = collect(), bad = check(o);
       if (bad) { msg.textContent = bad; return; }
-      const a = el('a', {href: URL.createObjectURL(new Blob([JSON.stringify(o, null, 2)], {type: 'application/json'})), download: 'compound-settings.json'});
-      document.body.append(a); a.click(); a.remove();
-      msg.textContent = 'Saved compound-settings.json to your downloads. Put it in your exports folder and it is picked up on the next import.';
+      write(o); fileOut(o);
+      msg.textContent = 'Saved compound-settings.json. If it went to Downloads, move it into your exports folder; the next import on any device picks it up.';
     };
     const reset = () => {
       try { localStorage.removeItem(KEY); } catch (e) {}
@@ -145,7 +169,13 @@
           blockRows,
           el('button', {type: 'button', class: 'set-add', onclick: () => addBlock({})}, 'Add a block')),
         el('fieldset', {}, el('legend', {}, 'Shoes'),
-          names.length ? shoeRows : el('p', {class: 'set-h'}, 'Shoes appear here once runs with a shoe are imported.')),
+          el('p', {class: 'set-h'}, 'A run without a shoe note gets a likely shoe: the cold shoe when the run was colder than the line below, otherwise the next shoe in your rotation after the last one you wore. Likely shoes are marked as likely everywhere and counted apart from the ones you noted.'),
+          shoeRows,
+          el('div', {class: 'set-row'}, newShoe, el('button', {type: 'button', class: 'set-add', onclick: addNew}, 'Add a shoe')),
+          el('div', {class: 'set-grid'}, field('Cold shoe below', coldBelow, '°C. Runs colder than this get the cold shoe.'))),
+        el('fieldset', {}, el('legend', {}, 'Keeping devices in step'),
+          el('p', {class: 'set-h'}, 'Settings live in each browser. To share them, keep compound-settings.json in your exports folder: every import reads it, and the newer of the two (this browser or the file) wins. Safari can save straight into that folder if you set its download location to it (Safari Settings, General, File download location).'),
+          el('label', {class: 'set-chk'}, copyOn, ' Save a copy to file every time I save')),
         msg,
         el('div', {class: 'set-actions'},
           el('button', {type: 'button', class: 'quiet', onclick: reset}, 'Reset to defaults'),

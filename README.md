@@ -42,12 +42,12 @@ Pre-1.0 and in daily use. It imports your own files, keeps them in the browser, 
 Use **Import** and pick (or drop) the folder your exports land in. On an iPhone or iPad, use **Choose files** and select the files instead. Only files not seen before are read, so importing again after new workouts is quick.
 
 Read today:
-- **Health Export Kit** JSON or Markdown exports (recommended; turn verbose on): workouts, second-by-second runs, sleep and daily steps
+- **Health Export Kit** JSON or Markdown exports (recommended; turn verbose on): every workout by name, second-by-second runs, sleep and daily steps
 - **HealthFit** per-workout CSV files: add the stroke of each swim length and cleaner heart rate
 - **Strava**: an activity's GPX or original file, or the whole account export zip (its `.fit.gz` files included)
 - **Garmin Connect**: Export Original (a zip with a `.fit` file), GPX or TCX
 - zip files containing any of the above
-- your own `compound-notes.csv` and `compound-settings.json`
+- your own `compound-notes.csv` and `compound-settings.json`, read on every import; the newer copy wins, so two devices sharing one folder stay in step
 
 Runs and swims are the main activities. In **Settings → Main activities** you can tick any other activity found in your data (walking, hiking, cycling, rowing…) to give it its own button, a section with weekly totals and a place in Recent sessions.
 
@@ -64,8 +64,13 @@ Notation: HRR = (HR − HRrest) / (HRmax − HRrest), with HRmax and HRrest from
 - Moving: speed > 0.8 m/s. Running minute: mean ≥ 1.8 m/s, no second < 1.0 m/s, after the first minute.
 - Power glitch: drop a second where power > 1.5 × (Σpower / Σspeed) × speed + 30 W.
 - Heart rate left out: the first 60 s; any second with |HR − steps per minute| ≤ 4; and stretches where heart rate followed the step rate (or half of it), then broke away by ≥ 15 bpm while pace (±10%) and cadence (±5%) held.
+- Lock share = seconds of heart rate set aside as cadence lock ÷ moving seconds with heart rate (after the first minute); 1% or more is flagged ⚑.
 - Swim length time = min(time between markers, (SWOLF − strokes) + median turn + 4 s), so a rest at the wall is not a slow length.
 - Lane: clear when ≥ 75% of lengths were clear.
+
+**Shoes**
+- Likely shoe (runs with none noted, from your first noted shoe on): the cold shoe if colder than the cold line, else the next shoe in your rotation. Always labelled likely.
+- Shoe km = km before the log + noted km + likely km, against the retire line from Settings.
 
 **Per run**
 - Pace = elapsed time / distance. Watts per beat = average power / average HR.
@@ -96,7 +101,7 @@ Notation: HRR = (HR − HRrest) / (HRmax − HRrest), with HRmax and HRrest from
 - Running load ratio = 7-day run km ÷ (28-day run km / 4). Context, not an injury predictor.
 
 **Recovery and the mosaic**
-- Night read, against the median of the 28 nights before: HRV ±15% and sleep HR ±1.5 bpm, each scoring ±1.
+- Night read, against the median of the 28 nights before: HRV ±15% and sleep HR ±1.5 bpm, each scoring ±1. Shown first on every session card and day panel.
 - Session read: watts per beat ±3% against up to 15 earlier runs of its class; SWOLF ±1 against up to 15 earlier swims of its lane tier and distance. Agreed when both stood out the same way.
 - Glow: charge = 1 − mean(rank of sleep HR, 1 − rank of HRV); the day spends min(1, day load / 90th-percentile day) of it.
 - Hole when the recovery shortfall is above 0.72 (about the worst quarter of nights). Shared edge when a day in the top 30% of load is followed by a poor session or a hole.

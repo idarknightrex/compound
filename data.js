@@ -81,6 +81,8 @@
       name: s.name || '',
       timeZone: s.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone,
       start, asof, cut, blocks, shoeColors,
+      // shoe roles from Settings: rotation, cold, km before the log, retire at, retired
+      shoeInfo: s.shoeInfo || {}, coldBelow: s.coldBelow != null && s.coldBelow !== '' ? +s.coldBelow : 0,
       // activities you have promoted next to runs and swims (Settings, Main activities)
       main: (Array.isArray(s.main) ? s.main : []).map(String).filter(Boolean),
       // heart rate runs lower in the water: swims are scored against a ceiling this many bpm below hrMax
@@ -88,20 +90,46 @@
     };
   }
 
+  /* A run with no shoe noted, from the first noted run on, gets a likely shoe (marked shoe_src: 'likely'):
+     the cold shoe when the run was colder than the cold line, otherwise the next shoe in the rotation
+     after the last rotation shoe worn. Retired shoes are skipped. Noted shoes are never changed. */
+  function likelyShoes(runs, s){
+    s = s || {};
+    const info = s.shoeInfo || {}, live = n => info[n] && !info[n].retired;
+    const rot = Object.keys(info).filter(n => live(n) && info[n].rot), cold = Object.keys(info).filter(n => live(n) && info[n].cold);
+    const below = s.coldBelow != null && s.coldBelow !== '' ? +s.coldBelow : 0;
+    const order = (runs || []).slice().sort((a, b) => (a.date + (a.start || '')) < (b.date + (b.start || '')) ? -1 : 1);
+    let lastRot = null, lastCold = null;
+    // a rotation needs an anchor: likely shoes start from the first run with a shoe noted
+    const first = order.findIndex(r => r.shoe);
+    order.forEach((r, i) => {
+      if (first < 0 || i < first) return;
+      if (r.shoe){ r.shoe_src = 'noted'; if (rot.includes(r.shoe)) lastRot = r.shoe; if (cold.includes(r.shoe)) lastCold = r.shoe; return; }
+      const t = r.temp_c === '' || r.temp_c == null ? null : +r.temp_c;
+      let pick = '';
+      if (cold.length && t != null && t < below) pick = cold[(cold.indexOf(lastCold) + 1) % cold.length];
+      else if (rot.length) pick = rot[(rot.indexOf(lastRot) + 1) % rot.length];
+      if (pick){ r.shoe = pick; r.shoe_src = 'likely'; if (rot.includes(pick)) lastRot = pick; if (cold.includes(pick)) lastCold = pick; }
+    });
+    return runs;
+  }
+
   window.CompoundData = {
     tables: TABLES,
-    config,
+    config, likelyShoes,
     async load(){
       const saved = CompoundSettings.read();
       let mine = null;
       try { mine = window.CompoundStore ? await CompoundStore.load() : null; } catch (e) { console.warn(e); }
       if (mine){
+        likelyShoes(mine.runs, saved);
         const n = k => (mine[k] || []).length;
         return {tables: mine, settings: saved || {}, mine: true,
           label: 'Your data: ' + n('runs') + ' runs, ' + n('swims') + ' swims, ' + n('nights') + ' nights. Kept only in this browser.'};
       }
       const out = await loadSample('sample-data/');
-      if (saved) out.settings = saved;           // your saved settings win over the sample's
+      if (saved) out.settings = saved;
+      likelyShoes(out.tables.runs, out.settings);           // your saved settings win over the sample's
       out.label += ' Use Import to see your own.';
       return out;
     }

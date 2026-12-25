@@ -249,3 +249,29 @@ dialog.welcome button.primary{background:var(--color-fg);color:var(--color-panel
 .rt .sess .sess-more>summary::-webkit-details-marker{display:none}
 .rt .sess .sess-more>summary::before{content:'+ ';}
 .rt .sess .sess-more[open]>summary::before{content:'− ';}
+
+/* the night before sits on the card face; the cadence-lock flag stands out */
+.rt .sess .m.night{font-weight:600;color:var(--color-fg);border-left:3px solid var(--color-border-line);padding-left:6px;margin-top:4px}
+.rt .sess .m.night.n-good{border-left-color:#17a05d}.rt .sess .m.night.n-poor{border-left-color:#1c2a6b}
+.rt .sess .m.lockflag{color:var(--color-fg);font-weight:600}
+.rt .sess .m.lockflag::before{content:'⚑ ';color:#d9473b}
+.mo-night{font-weight:600;font-size:15px;border-left:3px solid var(--color-border-line);padding-left:8px}
+.mo-night.n-good{border-left-color:#17a05d}.mo-night.n-poor{border-left-color:#1c2a6b}
+.mo-acts{margin:6px 0;padding:0;list-style:none;display:grid;gap:4px}
+.mo-acts li{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.mo-acts .t{font-variant-numeric:tabular-nums;color:var(--color-fg-muted);min-width:3.2em}
+.mo-acts b{font-weight:600}
+.mo-acts button{font-size:12px;padding:2px 8px}
+.set-num{width:5.5em}
+
+.rt .shoe-list{display:grid;gap:12px}
+.rt .shoe-row .shoe-head{display:flex;gap:8px;align-items:center}
+.rt .shoe-row .shoe-sw{width:12px;height:12px;border-radius:3px;display:inline-block}
+.rt .shoe-row .shoe-roles{color:var(--color-fg-muted);font-size:12px}
+.rt .shoe-row.retired{opacity:.55}
+.rt .shoe-bar{position:relative;display:flex;height:12px;border-radius:6px;background:var(--color-border-line);margin:6px 0 4px;overflow:visible}
+.rt .shoe-bar .seg{height:100%}
+.rt .shoe-bar .seg:first-child{border-radius:6px 0 0 6px}
+.rt .shoe-bar .seg.before{background:var(--color-fg-muted);opacity:.45}
+.rt .shoe-bar .seg.likely{opacity:.45;background-image:repeating-linear-gradient(45deg,transparent 0 3px,rgba(255,255,255,.5) 3px 5px)}
+.rt .shoe-bar .cap{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--color-fg)}

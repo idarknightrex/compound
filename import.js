@@ -3,7 +3,7 @@
 (function(){
   'use strict';
   const FOLDER_KEY = 'compound-folder-v1';
-  const READER = 6, READER_KEY = 'compound-reader';   // 5: middle 80% of running minutes and of swim lengths; 6: daily steps from Health Export files
+  const READER = 7, READER_KEY = 'compound-reader';   // 5: middle 80%; 6: daily steps from Health Export files; 7: max heart rate and start time of every session (Health Export files)
   // earlier: 2: distance for walks and others; 3: thirds; 4: cadence-lock stretches left out of run heart rate
   const WANT = /\.(csv|json|md|zip|gpx|tcx|fit|gz)$/i;
   const el = (tag, attrs, ...kids) => {
@@ -32,12 +32,15 @@
     /* when a new version reads more from the same files, read them all once more */
     let reader = 0; try { reader = +localStorage.getItem(READER_KEY) || 0; } catch (e) {}
     const again = reader < READER;
-    const healthOnly = again && reader === 5, isHealth = k => /\.(md|json|zip|gz)\|/i.test(k);
+    const healthOnly = again && (reader === 5 || reader === 6), isHealth = k => /\.(md|json|zip|gz)\|/i.test(k);
     const seen = again ? (healthOnly ? new Set((await CompoundStore.keys()).filter(k => !isHealth(k))) : new Set()) : new Set(await CompoundStore.keys());
-    const fresh = files.filter(f => !seen.has(f.key));
+    // your settings and notes files are read on every import, so a copy saved on another device is picked up
+    const SYNC = /^compound-(settings\.json|notes\.csv)$/i;
+    const fresh = files.filter(f => !seen.has(f.key) || SYNC.test(f.name));
+    if (fresh.length && fresh.every(f => SYNC.test(f.name)) && !again && fresh.every(f => seen.has(f.key) && +(localStorage.getItem('compound-sync-' + f.name) || 0) >= f.file.lastModified)){ ui.status('No new files ' + (folderName ? 'in ' + folderName : 'there') + '. ' + files.length + ' already imported.'); return; }
     setFolder({name: folderName || (getFolder() || {}).name || '', at: new Date().toISOString()});
     if (!fresh.length){ ui.status('No new files ' + (folderName ? 'in ' + folderName : 'there') + '. ' + files.length + ' already imported.'); return; }
-    ui.status(healthOnly ? 'This version reads daily steps from your Health Export files, so ' + fresh.length + ' files are read once more…'
+    ui.status(healthOnly ? 'This version reads more from your Health Export files (steps, start times and peak heart rate), so ' + fresh.length + ' files are read once more…'
       : again && seen.size === 0 && reader ? 'This version reads more from your files (thirds, the middle 80% of each session, and heart rate that locked onto the step rate), so all ' + fresh.length + ' are read once more…'
       : 'Reading ' + fresh.length + ' new file' + (fresh.length === 1 ? '' : 's') + '…');
     const w = new Worker('import-worker.js');
@@ -52,8 +55,22 @@
     }).finally(() => w.terminate());
     await CompoundStore.add(result.records, result.nights, result.done, result.days);
     try { localStorage.setItem(READER_KEY, String(READER)); localStorage.setItem('compound-last-import', String(Date.now())); } catch (e) {}
-    if (result.settings) CompoundSettings.write(result.settings);
-    if (result.notes) { try { localStorage.setItem('compound-notes-v1', JSON.stringify(result.notes)); } catch (e) {} }
+    /* settings and notes: the newer copy wins, so two devices sharing one exports folder stay in step */
+    const fileAt = re => { const f = fresh.find(x => re.test(x.name)); return f ? f.file.lastModified : 0; };
+    let syncNote = '';
+    if (result.settings){
+      const mine = CompoundSettings.read(), at = Date.parse(result.settings.savedAt || '') || fileAt(/^compound-settings\.json$/i), here = Date.parse((mine || {}).savedAt || '') || 0;
+      if (!mine || at > here){ CompoundSettings.write(Object.assign({}, result.settings, {savedAt: new Date(at || Date.now()).toISOString()})); syncNote = 'Settings updated from the folder copy.'; }
+      else if (here > at) syncNote = 'Your settings in this browser are newer than the folder copy; save a copy from Settings to update it.';
+    }
+    if (result.notes){
+      const at = fileAt(/^compound-notes\.csv$/i), here = +(localStorage.getItem('compound-notes-at') || 0), local = CompoundStore.notes.read();
+      const key = n => [n.date, (n.kind || '').toLowerCase(), (n.start || '').slice(0, 5)].join('|'), m = new Map();
+      // both lists are kept; where they disagree on the same session, the newer side wins
+      (at >= here ? [local, result.notes] : [result.notes, local]).forEach(list => list.forEach(n => m.set(key(n), Object.assign({}, m.get(key(n)) || {}, n))));
+      try { localStorage.setItem('compound-notes-v1', JSON.stringify(Array.from(m.values()).sort((a, b) => (a.date + (a.start || '')) < (b.date + (b.start || '')) ? -1 : 1))); localStorage.setItem('compound-notes-at', String(Math.max(at, here))); } catch (e) {}
+    }
+    fresh.filter(f => SYNC.test(f.name)).forEach(f => { try { localStorage.setItem('compound-sync-' + f.name, String(f.file.lastModified)); } catch (e) {} });
     // ask the browser to keep this site's storage rather than clear it when space runs low or after a quiet week
     try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch (e) {}
     const merged = await CompoundStore.load(), n = key => merged ? (merged[key] || []).length : 0;
@@ -61,7 +78,7 @@
       'Read ' + result.done.length + ' of ' + fresh.length + ' new files' +
         (result.settings ? ', including your settings file' : '') + (result.notes ? (result.settings ? ' and ' : ', including ') + result.notes.length + ' session notes' : '') + '.',
       'You now have ' + n('runs') + ' runs, ' + n('swims') + ' swims, ' + n('other') + ' other sessions and ' + n('nights') + ' nights. A session that appears in several files is counted once.'
-    ];
+    ].concat(syncNote ? [syncNote] : []);
     const WHY = {
       autosleep: 'AutoSleep\u2019s own CSV export is not read yet. Your health exports already carry the same nights, so nothing is missing.',
       csv: 'These CSVs are not per-workout files (the name does not start with a date and time, then the activity), so they were left alone.',

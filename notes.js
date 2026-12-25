@@ -42,9 +42,9 @@
       const keys = new Set(opts.onlyNew), newest = all.length ? all[0].date : '';
       const cutoff = newest ? new Date(Date.parse(newest + 'T00:00:00Z') - 13 * 864e5).toISOString().slice(0, 10) : '';
       list = all.filter(r => keys.has(r.start + '|' + r.kind) && r.date >= cutoff &&
-        (r.kind === 'run' ? !r.note.shoe : !r.note.lane));
+        (r.kind === 'run' ? !r.note.shoe : r.kind === 'swim' ? !r.note.lane : (r.type === 'Session' && !r.note.type)));
     } else if (opts.date) list = all.filter(r => r.date === opts.date && (!opts.kind || r.kind === opts.kind));
-    else list = all.slice(0, 20);
+    else list = all.filter(r => r.kind === 'run' || r.kind === 'swim' || (r.type === 'Session' && !r.note.type)).slice(0, 20);
     if ((opts.onlyNew || opts.date) && !list.length) return false;
 
     const settings = CompoundSettings.read() || {};
@@ -57,8 +57,8 @@
 
     list.forEach(r => {
       const head = el('div', {class: 'nt-head'},
-        el('strong', {}, md(r.date) + ' · ' + (r.kind === 'run' ? 'Run' : 'Swim')),
-        el('span', {}, r.kind === 'run' ? (r.distance_km ? r.distance_km + ' km' : '') : (r.distance_m ? r.distance_m + ' m' : '')),
+        el('strong', {}, md(r.date) + ' · ' + (r.kind === 'run' ? 'Run' : r.kind === 'swim' ? 'Swim' : (r.note.type || (r.type === 'Session' ? 'Workout (unnamed)' : r.type)))),
+        el('span', {}, r.kind === 'swim' ? (r.distance_m ? r.distance_m + ' m' : '') : r.kind === 'run' ? (r.distance_km ? r.distance_km + ' km' : '') : (r.minutes ? Math.round(r.minutes) + ' min' : '') + (r.avg_hr_bpm ? ', HR ' + r.avg_hr_bpm + (r.max_hr_bpm ? ' (max ' + r.max_hr_bpm + ')' : '') : '')),
         el('span', {class: 'nt-t'}, hhmm(r)));
       let get;
       if (r.kind === 'run'){
@@ -82,6 +82,20 @@
           return Object.keys(out).length ? out : null;
         };
         rows.append(el('div', {class: 'nt-row'}, head, el('div', {class: 'nt-in'}, sel, add, eff)));
+      } else if (r.kind !== 'swim'){
+        // any other session: what it was (the export may only say "Workout") and its effort
+        const known = Array.from(new Set(['Hockey', 'Skating', 'Yoga', 'Rolling', 'Strength', 'Cycling', 'Hiking', 'Walking'].concat(all.map(x => x.note.type || (x.kind !== 'run' && x.kind !== 'swim' && x.type !== 'Session' ? x.type : '')).filter(Boolean)))).sort();
+        const listId = 'nt-types-' + Math.random().toString(36).slice(2, 8);
+        const name = el('input', {type: 'text', list: listId, value: r.note.type || (r.type === 'Session' ? '' : r.type), placeholder: r.type === 'Session' ? 'What was it? e.g. Hockey' : r.type, 'aria-label': 'Activity for ' + md(r.date)});
+        const dl = el('datalist', {id: listId}, ...known.map(k => el('option', {value: k})));
+        const eff = effortPicker(r);
+        get = () => {
+          const v = name.value.trim(), out = {}, was = r.note.type || (r.type === 'Session' ? '' : r.type);
+          if (v !== was) out.type = v;
+          if (eff.value !== String(r.note.effort || '')) out.effort = eff.value;
+          return Object.keys(out).length ? out : null;
+        };
+        rows.append(el('div', {class: 'nt-row'}, head, el('div', {class: 'nt-in'}, name, dl, eff)));
       } else {
         const total = lengthsOf(r), name = 'lane-' + r.start;
         const radios = LANES.map(([v, t]) => el('label', {class: 'nt-pill'}, el('input', {type: 'radio', name, value: v, checked: (r.note.lane || '') === v}), t));
@@ -120,9 +134,9 @@
       el('h2', {id: 'notes-title'}, opts.onlyNew ? 'A few notes on the new sessions' : 'Notes'),
       el('p', {class: 'note'}, opts.onlyNew
         ? 'Your files do not record these. Pick what applies, or skip; you can change them later from Notes.'
-        : opts.date ? 'What your files do not record for this session.' : 'The 20 most recent runs and swims. Shoe for runs; lane for swims, and whether it changed partway.'),
+        : opts.date ? 'What your files do not record for this session.' : 'The 20 most recent runs, swims and unnamed workouts. Shoe for runs; lane for swims, and whether it changed partway; a name for a workout your watch saved only as "Workout".'),
       el('p', {class: 'note'}, 'Effort works like the Apple Watch rating: 1–3 easy, 4–6 moderate, 7–8 hard, 9–10 all out. Most sessions land in 4–6. When you rate a session, its load uses your rating (minutes × effort); without one, it falls back on heart rate, which undercounts hard swim sets.'),
-      list.length ? rows : el('p', {class: 'note'}, 'No runs or swims imported yet.'),
+      list.length ? rows : el('p', {class: 'note'}, 'No sessions imported yet.'),
       msg,
       el('div', {class: 'set-actions'},
         el('button', {type: 'button', class: 'quiet', onclick: download}, 'Save a copy to file'),

@@ -5,7 +5,10 @@ The views read a handful of flat tables. Anything that can produce these tables 
 The sample files in `sample-data/` follow these exactly.
 
 ## runs.csv — one row per run
-`date, distance_km, pace_s_per_km, avg_hr_bpm, avg_power_w, cadence_spm, shoe, temp_c`
+`date, start, distance_km, pace_s_per_km, avg_hr_bpm, max_hr_bpm, avg_power_w, cadence_spm, shoe, shoe_src, temp_c, effort, lock_pct`
+
+- `shoe_src`: `noted` when you recorded the shoe, `likely` when it was filled in from your rotation or cold-weather shoe (see methods 1.11). Likely shoes are always shown as likely.
+- `lock_pct`: share of the run's moving seconds (after the first minute) whose heart rate was set aside because it followed the step rate. Blank for runs imported before 0.9.32; the app then estimates it from the excluded minutes.
 
 ## peaks.csv — runs with per-second data
 `date, km, avg_power_w, avg_pace_s_per_km, p60_w, p300_w, pace60_s_per_km, pace300_s_per_km, low60_w, lowpace60_s_per_km, hold_pct, hr_drift_bpm`
@@ -40,9 +43,9 @@ One row per stroke per swim: number of lengths, average SWOLF, seconds per lengt
 The day's step count, read from the Daily Summary in Health Export Kit files. When several exports cover a day, the highest count is kept, since an export taken mid-day has a partial count. The mosaic uses steps outside runs (the day's count less cadence x run minutes): above the usual day (the median of the 28 days before), they count as easy walking and show as the violet wash.
 
 ## other.csv — everything that is not a run or swim
-`date, kind, minutes, type`
+`date, start, kind, minutes, type, avg_hr_bpm, max_hr_bpm, distance_km, effort, note`
 
-`kind` is `mob` (yoga, rolling, mobility) or `walk`; `type` is the label (Yoga, Rolling, Walk). A heart-rate column is a planned addition, since load is heart-rate weighted and a fixed value is assumed for these sessions today.
+`type` is whatever the export calls the activity (Hockey, Yoga, Cycling, Underwater Diving…), or the name you gave it in Notes. Nothing is hard-coded: Settings, the day panel and "what came before" list the types found in your data. A watch session saved without a type arrives as `Session` and shows as "Workout (unnamed)" until you name it. `kind` is `walk` for walking and hiking, `mob` for everything else.
 
 ## settings.json — personal constants
 Kept beside the data, never in code. Every field is optional.
@@ -54,19 +57,26 @@ Kept beside the data, never in code. Every field is optional.
   "start": "2025-03-03",
   "blocks": [ {"name": "Base", "type": "building", "from": "2025-03-03"},
               {"name": "Niggle", "type": "injured", "from": "2025-05-05", "to": "2025-05-18"} ],
-  "shoes": {"Road trainer A": "#8b5cf6"}
+  "shoes": {"Road trainer A": "#8b5cf6", "Trail shoe B": "#84cc16"},
+  "shoeInfo": {"Road trainer A": {"rot": true, "before": 120, "retireKm": 700},
+               "Trail shoe B": {"cold": true, "retireKm": 800}},
+  "coldBelow": -5,
+  "savedAt": "2026-12-25T15:40:00.000Z"
 }
 ```
 
 - `hrMax`, `hrRest`: used for heart-rate-weighted load. Defaults 185 and 60.
 - `blocks`: `type` is one of `recovery`, `building`, `maintaining`, `injured`. A block without `to` runs until the next one starts. The latest block is the "current block" the page compares against; injured blocks are shaded on the peak charts. With no blocks, the current block is the last 8 weeks.
 - `shoes`: colours by shoe name. Shoes without one get a colour automatically.
+- `shoeInfo`: per shoe, `rot` (in the everyday rotation), `cold` (the cold-weather shoe), `before` (km before your log starts), `retireKm`, `retired`. `coldBelow` is the temperature (°C) below which a run gets the cold shoe; default 0.
+- `savedAt`: when the settings were last saved. On import, the newer of this file and the browser's own copy wins.
 
 ## compound-notes.csv — your notes per session
 What no export records: the shoe, the lane, a corrected heart rate or temperature, a short note. Keep it beside your exports; it is read on import, and an edited copy is read again.
 
-`date, start, kind, shoe, lane, clear_pct, lane_seq, temp_c, avg_hr_bpm, note`
+`date, start, kind, type, shoe, lane, clear_pct, lane_seq, effort, temp_c, avg_hr_bpm, note`
 
-- `kind` is `run` or `swim`. `start` (HH:MM) is optional; give it only when there are two sessions of that kind on one day.
+- `kind` is `run`, `swim`, `walk` or `mob`. `type` names any other session (Hockey, say), which matters most for sessions your watch saved as a plain "Workout".
+- The file is read on every import. Notes in the file and in the browser are merged; where both have a note for the same session, the newer side wins. `start` (HH:MM) is optional; give it only when there are two sessions of that kind on one day.
 - Any column left blank keeps what the files say. A filled column wins over the files.
 - Lanes as in swims.csv: `clear`, `shared` or `busy`, with `clear_pct` and `lane_seq` when the lane changed during the swim.

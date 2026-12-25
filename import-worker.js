@@ -257,7 +257,9 @@ function runFromGrid(g, meta){
     low60_w: Number.isFinite(low) ? r1(low) : '', lowpace60_s_per_km: Number.isFinite(lowPace) ? r0(lowPace) : '',
     hold_pct: hold, hr_drift_bpm: drift,
     p10_w: mid.p10, p90_w: mid.p90, pace10_s_per_km: mid.pace10, pace90_s_per_km: mid.pace90,
-    hr_excl: locks.map(([a, b]) => Math.floor(a / 60) + '-' + Math.ceil(b / 60)).join(' ')
+    hr_excl: locks.map(([a, b]) => Math.floor(a / 60) + '-' + Math.ceil(b / 60)).join(' '),
+    // share of moving seconds (with a heart-rate reading, after the first minute) whose heart rate was set aside as locked onto cadence
+    lock_pct: (() => { let n = 0, k = 0; mv.forEach(t => { if (t >= 60 && Number.isFinite(g.HR[t])){ n++; if (cadenceLocked(g.HR[t], g.C[t]) || inLock(t)) k++; } }); return n ? r1(k / n * 100) : ''; })()
   };
   // thirds of moving time: power, heart rate and watts per beat in each
   if (mv.length > 300){
@@ -332,7 +334,7 @@ function fromWorkoutCSV(name, text){
   if (kind === 'swim'){ const {swim, strokes, swimPeak} = swimFromCSV(rows, meta); swim.strokes = strokes; if (swimPeak) swim.swimPeak = swimPeak; return {records: [swim]}; }
   // other sessions: minutes and average heart rate
   const g = perSecond(rows), hrs = []; for (let t = 0; t < g.N; t++) if (Number.isFinite(g.HR[t])) hrs.push(g.HR[t]);
-  return {records: [{date, start, t, kind, type, src: 'csv', minutes: r1(g.dur / 60), avg_hr_bpm: r0(mean(hrs)),
+  return {records: [{date, start, t, kind, type, src: 'csv', minutes: r1(g.dur / 60), avg_hr_bpm: r0(mean(hrs)), max_hr_bpm: hrs.length ? hrs.reduce((m, v) => v > m ? v : m, 0) : '',
     distance_km: g.dist > 0 ? Math.round(g.dist / 10) / 100 : ''}]};
 }
 
@@ -437,7 +439,7 @@ function fromPoints(points, kind, type, src, tz){
   const start = utcToWall(t0, tz), meta = {date: start.slice(0, 10), start, t: t0, type, src};
   if (kind === 'run'){ const {run, peak} = runFromGrid(g, meta); if (peak) run.peak = peak; return run; }
   const hrs = []; for (let i = 0; i < g.N; i++) if (Number.isFinite(g.HR[i])) hrs.push(g.HR[i]);
-  return {date: meta.date, start, t: t0, kind, type, src, minutes: r1(g.dur / 60), avg_hr_bpm: r0(mean(hrs)),
+  return {date: meta.date, start, t: t0, kind, type, src, minutes: r1(g.dur / 60), avg_hr_bpm: r0(mean(hrs)), max_hr_bpm: hrs.length ? hrs.reduce((m, v) => v > m ? v : m, 0) : '',
     distance_km: dist > 0 ? Math.round(dist / 10) / 100 : ''};
 }
 const tag = (blk, re) => { const m = blk.match(re); return m ? m[1] : null; };
@@ -533,7 +535,7 @@ function fromHealthJSON(obj){
     const wall = Y(w.start), t = wallToUTC(wall, fileTZ), own = validTZ(w.timeZone) || fileTZ;
     const start = own && own !== fileTZ ? utcToWall(t, own) : wall;
     const date = start.slice(0, 10), kind = kindOf(w.type), type = prettyType(w.type);
-    const base = {date, start, t, kind, type, src: 'json', source: w.source || '', minutes: r1((w.durationSec || 0) / 60), avg_hr_bpm: r0(w.averageHeartRateBpm)};
+    const base = {date, start, t, kind, type, src: 'json', source: w.source || '', minutes: r1((w.durationSec || 0) / 60), avg_hr_bpm: r0(w.averageHeartRateBpm), max_hr_bpm: r0(w.maxHeartRateBpm)};
     if (kind === 'run') records.push(Object.assign(base, {
       distance_km: w.distanceKm != null ? Math.round(w.distanceKm * 100) / 100 : '',
       pace_s_per_km: r0(w.averagePaceSecPerKm != null ? w.averagePaceSecPerKm : (w.distanceKm > 0.2 ? w.durationSec / w.distanceKm : NaN)),
@@ -580,7 +582,7 @@ function fromHealthMD(text){
     const kind = kindOf(hd[1]), type = prettyType(hd[1]);
     const wall = start.replace(' ', 'T') + ':00';
     const base = {date: wall.slice(0, 10), start: wall, t: wallToUTC(wall, fileTZ), kind, type, src: 'md', source: (g(/\n- source: (.+)/) || '').trim(),
-      minutes: r1(secs / 60), avg_hr_bpm: r0(num(g(/heart rate: avg (\d+)/)))};
+      minutes: r1(secs / 60), avg_hr_bpm: r0(num(g(/heart rate: avg (\d+)/))), max_hr_bpm: r0(num(g(/heart rate: avg \d+ bpm · min \d+ · max (\d+)/)))};
     const km = num(g(/\n- distance: ([\d.]+) km/)), m = num(g(/\n- distance: ([\d.]+) m\b/));
     if (kind === 'run'){
       const pace = g(/avg pace: (\d+):(\d\d)/) ? (() => { const p = block.match(/avg pace: (\d+):(\d\d)/); return +p[1] * 60 + +p[2]; })() : (km > 0.2 ? secs / km : NaN);
