@@ -95,6 +95,8 @@ Retired shoes are skipped, and a noted shoe is never changed. Likely shoes are l
 *Judgement call.* Strict alternation is a simplification; real rotations skip turns. The "likely" label is there so it is never read as a record.
 
 ### 1.12 Settings and notes across devices
+Each imported file is stored with the version of the reader that read it. When a new version reads more from a kind of file, those files are read once more the next time you select them; files you leave out stay marked as due.
+
 Each browser keeps its own settings and notes. `compound-settings.json` and `compound-notes.csv` in the exports folder are read on every import. Settings: the newer of the file (its `savedAt`, else the file's modified time) and the browser's copy wins. Notes: both lists are kept, and where both have a note for the same session the newer side wins.
 
 ---

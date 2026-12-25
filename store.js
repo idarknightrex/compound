@@ -12,8 +12,16 @@
         const d = r.result;
         ['records', 'nights', 'files', 'days'].forEach(n => { if (!d.objectStoreNames.contains(n)) d.createObjectStore(n); });
       };
-      r.onsuccess = () => res(r.result);
-      r.onerror = () => rej(r.error);
+      // an older copy of the app, open in another tab or from the Home Screen, holds the storage: say so instead of waiting in silence
+      r.onblocked = () => { window.COMPOUND_BLOCKED = true; window.dispatchEvent(new Event('compound-blocked')); };
+      r.onsuccess = () => {
+        window.COMPOUND_BLOCKED = false;
+        window.dispatchEvent(new Event('compound-unblocked'));
+        // give way when a newer version opens elsewhere, so this copy never blocks it
+        r.result.onversionchange = () => { r.result.close(); dbp = null; };
+        res(r.result);
+      };
+      r.onerror = () => { dbp = null; rej(r.error); };
     });
     return dbp;
   }
@@ -31,14 +39,14 @@
   const recKey = r => [r.src, r.source || '', r.kind, r.type || '', Number.isFinite(r.t) ? r.t : r.start].join('|');
   const nightKey = n => [n.date, n.source || '', n.asleepSec || 0].join('|');
 
-  async function add(records, nights, fileKeys, days){
+  async function add(records, nights, fileKeys, days, reader){
     return tx(['records', 'nights', 'files', 'days'], 'readwrite', t => {
       const R = t.objectStore('records'), N = t.objectStore('nights'), F = t.objectStore('files'), Dy = t.objectStore('days');
       (days || []).forEach(d => Dy.put(d, d.date + '|' + d.steps));
       records.forEach(r => R.put(r, recKey(r)));
       nights.forEach(n => N.put(n, nightKey(n)));
       const now = Date.now();
-      fileKeys.forEach(k => F.put(now, k));
+      fileKeys.forEach(k => F.put({at: now, r: reader || 0}, k));   // r: which reader version read this file
     });
   }
   async function clear(){
@@ -169,5 +177,7 @@
       .map(r => Object.assign({}, r, {type: r.kind === 'run' || r.kind === 'swim' ? r.type : sameName(r.type), note: find(r)})).reverse();
   }
 
-  window.CompoundStore = {add, clear, counts, load, sessions, notes: {read: readNotes, upsert: upsertNotes, csv: notesCSV}, keys: () => keys('files'), _tables: tables};
+  window.CompoundStore = {add, clear, counts, load, sessions, notes: {read: readNotes, upsert: upsertNotes, csv: notesCSV}, keys: () => keys('files'),
+    /* key -> reader version, per file. Entries saved before 0.9.33 are a bare time: read by version 7 only if that build existed by then */
+    readers: () => tx(['files'], 'readonly', t => new Promise(r => { const m = new Map(), q = t.objectStore('files').openCursor(); q.onsuccess = () => { const c = q.result; if (!c) return r(m); const v = c.value; m.set(c.key, v && typeof v === 'object' ? v.r : v >= Date.UTC(2026, 11, 25, 15, 53) ? 7 : 0); c.continue(); }; })), _tables: tables};
 })();

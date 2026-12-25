@@ -102,12 +102,26 @@
     if (!loaded.mine && !seen) setTimeout(() => CompoundWelcome.open(false), 600);
     window.startApp();
   };
+  window.addEventListener('compound-blocked', () => {
+    if (document.getElementById('db-msg')) return;
+    const p = document.createElement('p'); p.id = 'db-msg'; p.setAttribute('role', 'alert');
+    p.style.cssText = 'margin:12px;padding:12px;border:2px solid #d9473b;border-radius:8px;font:15px system-ui';
+    p.textContent = 'Your data is waiting: an older copy of Compound is open in another tab or from your Home Screen. Close it and this page carries on by itself.';
+    document.body.prepend(p);
+  });
+  window.addEventListener('compound-unblocked', () => { const p = document.getElementById('db-msg'); if (p) p.remove(); });
   document.addEventListener('DOMContentLoaded', () => Compound.boot());
 
   /* Offline copy of the app itself (not your data). Only on http(s); a file:// page cannot have one. */
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
     let reloaded = false;
-    navigator.serviceWorker.addEventListener('controllerchange', () => { if (!reloaded && navigator.serviceWorker.controller) { reloaded = true; location.reload(); } });
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (reloaded || !navigator.serviceWorker.controller) return;
+      reloaded = true;
+      // a new version is ready: never reload under an open dialog, which would throw away picked files or typed notes
+      const go = () => { const d = document.querySelector('dialog[open]'); if (d) d.addEventListener('close', () => setTimeout(go, 300), {once: true}); else location.reload(); };
+      go();
+    });
     window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js', {updateViaCache: 'none'}).catch(e => console.warn('offline copy unavailable', e)); });
   }
 })();

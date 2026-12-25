@@ -29,11 +29,13 @@
   async function run(list, folderName, ui){
     const files = list.filter(x => WANT.test(x.file.name) && !/^\._|^\./.test(x.file.name))
       .map(x => ({name: x.file.name, size: x.file.size, file: x.file, key: x.file.name + '|' + x.file.size}));
-    /* when a new version reads more from the same files, read them all once more */
+    /* when a new version reads more from the same files, read them once more. Tracked per file, so importing
+       a few files on a phone never marks the rest as done. */
     let reader = 0; try { reader = +localStorage.getItem(READER_KEY) || 0; } catch (e) {}
-    const again = reader < READER;
-    const healthOnly = again && (reader === 5 || reader === 6), isHealth = k => /\.(md|json|zip|gz)\|/i.test(k);
-    const seen = again ? (healthOnly ? new Set((await CompoundStore.keys()).filter(k => !isHealth(k))) : new Set()) : new Set(await CompoundStore.keys());
+    const isHealth = k => /\.(md|json|zip|gz)\|/i.test(k), readers = await CompoundStore.readers();
+    // version 7 changed only the Health Export files; others are current from version 5
+    const seen = new Set(Array.from(readers).filter(([k, r]) => isHealth(k) ? r >= 7 : (r || reader) >= 5).map(x => x[0]));
+    const again = files.some(f => readers.has(f.key) && !seen.has(f.key)), healthOnly = again && reader >= 5;
     // your settings and notes files are read on every import, so a copy saved on another device is picked up
     const SYNC = /^compound-(settings\.json|notes\.csv)$/i;
     const fresh = files.filter(f => !seen.has(f.key) || SYNC.test(f.name));
@@ -41,7 +43,7 @@
     setFolder({name: folderName || (getFolder() || {}).name || '', at: new Date().toISOString()});
     if (!fresh.length){ ui.status('No new files ' + (folderName ? 'in ' + folderName : 'there') + '. ' + files.length + ' already imported.'); return; }
     ui.status(healthOnly ? 'This version reads more from your Health Export files (steps, start times and peak heart rate), so ' + fresh.length + ' files are read once more…'
-      : again && seen.size === 0 && reader ? 'This version reads more from your files (thirds, the middle 80% of each session, and heart rate that locked onto the step rate), so all ' + fresh.length + ' are read once more…'
+      : again ? 'This version reads more from your files (thirds, the middle 80% of each session, and heart rate that locked onto the step rate), so ' + fresh.length + ' files are read once more…'
       : 'Reading ' + fresh.length + ' new file' + (fresh.length === 1 ? '' : 's') + '…');
     const w = new Worker('import-worker.js');
     const result = await new Promise((res, rej) => {
@@ -53,7 +55,7 @@
       const tz = (window.CFG && CFG.timeZone) || ((CompoundSettings.read() || {}).timeZone) || Intl.DateTimeFormat().resolvedOptions().timeZone;
       w.postMessage({timeZone: tz, files: fresh.map(f => ({name: f.name, file: f.file, key: f.key}))});
     }).finally(() => w.terminate());
-    await CompoundStore.add(result.records, result.nights, result.done, result.days);
+    await CompoundStore.add(result.records, result.nights, result.done, result.days, READER);
     try { localStorage.setItem(READER_KEY, String(READER)); localStorage.setItem('compound-last-import', String(Date.now())); } catch (e) {}
     /* settings and notes: the newer copy wins, so two devices sharing one exports folder stay in step */
     const fileAt = re => { const f = fresh.find(x => re.test(x.name)); return f ? f.file.lastModified : 0; };
@@ -120,6 +122,8 @@
       if (!asked) location.reload();
     }}, 'Show my data');
     let busy = false;
+    const blocked = () => { status.textContent = 'Waiting: an older copy of Compound is still open in another tab or from your Home Screen, and it is holding the storage. Close it and this carries on by itself.'; };
+    window.addEventListener('compound-blocked', blocked);
     const ui = {
       status: t => { status.textContent = t; },
       progress: (i, n, name) => { bar.hidden = false; bar.max = n; bar.value = i; status.textContent = 'Reading ' + (i + 1) + ' of ' + n + ': ' + name; },
@@ -127,6 +131,7 @@
     };
     const go = async (list, name) => {
       if (busy) return; busy = true;
+      if (window.COMPOUND_BLOCKED) blocked();
       try { await run(list, name, ui); } catch (e) { ui.status('Import stopped: ' + (e && e.message || e)); }
       busy = false;
     };
@@ -134,16 +139,14 @@
       const list = Array.from(input.files || []).map(file => ({file, path: file.webkitRelativePath || file.name}));
       ui.status('Got ' + list.length + (list.length === 1 ? ' file' : ' files') + '. Checking which are new…');
       const name = (list[0] && list[0].path.split('/')[0]) || '';
-      go(list, name);
-      input.value = '';
+      go(list, name).then(() => { input.value = ''; });
     });
     /* iPhone Safari: say at once what the picker handed over, so a silent picker is visible */
     const picked = () => {
       const list = Array.from(pick.files || []).map(file => ({file, path: file.name}));
       if (!list.length){ ui.status('The picker returned no files. In the Files picker, tap Select, tick the files, then tap Open.'); return; }
       ui.status('Got ' + list.length + (list.length === 1 ? ' file' : ' files') + '. Checking which are new…');
-      go(list, '');
-      pick.value = '';
+      go(list, '').then(() => { pick.value = ''; });   // cleared only once read: the phone may drop its temporary copies
     };
     pick.addEventListener('change', picked);
     drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('on'); });
@@ -181,7 +184,8 @@
         el('p', {class: 'note'}, 'Mix them freely: the same session found in several files is counted once, keeping the most detailed copy.')),
       drop, input, pick, bar, status,
       el('div', {class: 'set-actions'}, clearBtn, el('span', {class: 'grow'}), el('button', {type: 'button', onclick: () => dlg.close()}, 'Close'), showBtn)));
-    dlg.addEventListener('close', () => dlg.remove());
+    if (window.COMPOUND_BLOCKED) blocked();
+    dlg.addEventListener('close', () => { window.removeEventListener('compound-blocked', blocked); dlg.remove(); });
     document.body.append(dlg); dlg.showModal();
   }
 
