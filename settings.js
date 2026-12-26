@@ -58,7 +58,8 @@
       const to = el('input', {type: 'date', value: b.to || '', 'aria-label': 'Ends (optional)'});
       const row = el('div', {class: 'set-row'}, name, type, from, to,
         el('button', {type: 'button', class: 'set-x', 'aria-label': 'Remove block', onclick: () => row.remove()}, '×'));
-      row._get = () => ({name: name.value.trim(), type: type.value, from: from.value, to: to.value || undefined});
+      const id = b.from ? CompoundSync.blockId(b) : 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      row._get = () => ({id, name: name.value.trim(), type: type.value, from: from.value, to: to.value || undefined});
       blockRows.append(row);
     };
     s.blocks.forEach(addBlock);
@@ -125,19 +126,22 @@
       return '';
     };
 
+    /* what the panel showed when it opened: only what you change from here gets a new edit time */
+    const opened = collect();
+    const stamped = o => CompoundSync.stampSettings(read(), opened, o, Date.now());
     const fileOut = o => {
       const a = el('a', {href: URL.createObjectURL(new Blob([JSON.stringify(o, null, 2)], {type: 'application/json'})), download: 'compound-settings.json'});
       document.body.append(a); a.click(); a.remove();
     };
     const save = () => {
-      const o = collect(), bad = check(o);
+      const raw = collect(), bad = check(raw), o = stamped(raw);
       if (bad) { msg.textContent = bad; return; }
       if (!write(o)) { msg.textContent = 'This browser would not save settings (private window?).'; return; }
       if (o.copyOnSave){ fileOut(o); setTimeout(() => { dlg.close(); location.reload(); }, 400); return; }
       dlg.close(); location.reload();
     };
     const download = () => {
-      const o = collect(), bad = check(o);
+      const raw = collect(), bad = check(raw), o = stamped(raw);
       if (bad) { msg.textContent = bad; return; }
       write(o); fileOut(o);
       msg.textContent = 'Saved compound-settings.json. If it went to Downloads, move it into your exports folder; the next import on any device picks it up.';
@@ -174,7 +178,7 @@
           el('div', {class: 'set-row'}, newShoe, el('button', {type: 'button', class: 'set-add', onclick: addNew}, 'Add a shoe')),
           el('div', {class: 'set-grid'}, field('Cold shoe below', coldBelow, '°C. Runs colder than this get the cold shoe.'))),
         el('fieldset', {}, el('legend', {}, 'Keeping devices in step'),
-          el('p', {class: 'set-h'}, 'Settings live in each browser. To share them, keep compound-settings.json in your exports folder: every import reads it, and the newer of the two (this browser or the file) wins. Safari can save straight into that folder if you set its download location to it (Safari Settings, General, File download location).'),
+          el('p', {class: 'set-h'}, 'Settings live in each browser. To share them, keep compound-settings.json in your exports folder: every import reads it and merges it with this browser, item by item. Each shoe, block and setting remembers when you last changed it, and the latest change wins, so edits on two devices are both kept unless they touch the same item. Safari can save straight into that folder if you set its download location to it (Safari Settings, General, File download location).'),
           el('label', {class: 'set-chk'}, copyOn, ' Save a copy to file every time I save')),
         msg,
         el('div', {class: 'set-actions'},

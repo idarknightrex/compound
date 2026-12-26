@@ -69,14 +69,16 @@ Kept beside the data, never in code. Every field is optional.
 - `blocks`: `type` is one of `recovery`, `building`, `maintaining`, `injured`. A block without `to` runs until the next one starts. The latest block is the "current block" the page compares against; injured blocks are shaded on the peak charts. With no blocks, the current block is the last 8 weeks.
 - `shoes`: colours by shoe name. Shoes without one get a colour automatically.
 - `shoeInfo`: per shoe, `rot` (in the everyday rotation), `cold` (the cold-weather shoe), `before` (km before your log starts), `retireKm`, `retired`. `coldBelow` is the temperature (°C) below which a run gets the cold shoe; default 0.
-- `savedAt`: when the settings were last saved. On import, the newer of this file and the browser's own copy wins.
+- `savedAt`: when the settings were last saved.
+- `edits`: when each item was last changed, in milliseconds, for example `{"hrMax": 1798294265193, "shoe:Road trainer A": 1798294266858}`. The app writes it; it decides which copy of an item wins on import. Each block also has an `id`, so renaming it does not make a second one.
 
 ## compound-notes.csv — your notes per session
 What no export records: the shoe, the lane, a corrected heart rate or temperature, a short note. Keep it beside your exports; it is read on import, and an edited copy is read again.
 
-`date, start, kind, type, shoe, lane, clear_pct, lane_seq, effort, temp_c, avg_hr_bpm, note`
+`date, start, kind, type, shoe, lane, clear_pct, lane_seq, effort, temp_c, avg_hr_bpm, note, edited`
 
+- `edited` holds the time each field was last changed (`effort:1798294265193 note:1798294266858`). The app writes it; leave it alone when you edit the file by hand.
 - `kind` is `run`, `swim`, `walk` or `mob`. `type` names any other session (Hockey, say), which matters most for sessions your watch saved as a plain "Workout".
-- The file is read on every import. Notes in the file and in the browser are merged; where both have a note for the same session, the newer side wins. `start` (HH:MM) is optional; give it only when there are two sessions of that kind on one day.
+- The file is read on every import. Notes in the file and in the browser are merged field by field; the latest edit of each field wins, and a blank never erases a value unless you cleared it in the app. `start` (HH:MM) is optional; give it only when there are two sessions of that kind on one day.
 - Any column left blank keeps what the files say. A filled column wins over the files.
 - Lanes as in swims.csv: `clear`, `shared` or `busy`, with `clear_pct` and `lane_seq` when the lane changed during the swim.

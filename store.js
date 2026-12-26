@@ -155,17 +155,9 @@
   const NOTES = 'compound-notes-v1';
   function writeNotes(list){ try { localStorage.setItem(NOTES, JSON.stringify(list)); localStorage.setItem('compound-notes-at', String(Date.now())); return true; } catch (e) { return false; } }
   function upsertNotes(updates){
-    const list = readNotes();
-    updates.forEach(u => {
-      const same = n => n.date === u.date && n.kind === u.kind && (!n.start || !u.start || n.start === u.start);
-      const i = list.findIndex(same);
-      const merged = Object.assign({}, i >= 0 ? list[i] : {}, u);
-      if (i >= 0) list[i] = merged; else list.push(merged);
-    });
-    list.sort((a, b) => (a.date + (a.start || '')) < (b.date + (b.start || '')) ? -1 : 1);
-    return writeNotes(list);
+    return writeNotes(CompoundSync.upsertNotes(readNotes(), updates, Date.now()));   // each changed field gets its own time
   }
-  const COLS = ['date', 'start', 'kind', 'type', 'shoe', 'lane', 'clear_pct', 'lane_seq', 'effort', 'temp_c', 'avg_hr_bpm', 'note'];
+  const COLS = ['date', 'start', 'kind', 'type', 'shoe', 'lane', 'clear_pct', 'lane_seq', 'effort', 'temp_c', 'avg_hr_bpm', 'note', 'edited'];
   function notesCSV(){
     const q = v => { v = v == null ? '' : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
     return [COLS.join(',')].concat(readNotes().map(n => COLS.map(c => q(n[c])).join(','))).join('\n') + '\n';

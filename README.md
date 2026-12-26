@@ -25,6 +25,7 @@ Pre-1.0 and in daily use. It imports your own files, keeps them in the browser, 
 | `data.js` | Where the tables come from: your imported data, or `sample-data/` |
 | `import.js`, `import-worker.js`, `store.js` | Reading export files, and keeping the result in the browser |
 | `settings.js` | The settings panel |
+| `sync.js` | Merging settings and notes between devices; `node tools/test_sync.js` checks it |
 | `sw.js`, `manifest.webmanifest`, `icons/` | What makes it installable and able to open offline |
 | `runtime.js` | The small layer the views draw through |
 | `vendor/` | d3, bundled so the app works offline, with its licence |
@@ -47,7 +48,7 @@ Read today:
 - **Strava**: an activity's GPX or original file, or the whole account export zip (its `.fit.gz` files included)
 - **Garmin Connect**: Export Original (a zip with a `.fit` file), GPX or TCX
 - zip files containing any of the above
-- your own `compound-notes.csv` and `compound-settings.json`, read on every import; the newer copy wins, so two devices sharing one folder stay in step
+- your own `compound-notes.csv` and `compound-settings.json`, read on every import and merged item by item; the latest edit of each shoe, block, setting or note field wins
 
 Runs and swims are the main activities. In **Settings → Main activities** you can tick any other activity found in your data (walking, hiking, cycling, rowing…) to give it its own button, a section with weekly totals and a place in Recent sessions.
 

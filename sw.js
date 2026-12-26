@@ -2,9 +2,9 @@
    It only ever touches files from this site. It never sees or stores your imported data,
    which lives in the browser's own storage, not in this cache. */
 'use strict';
-const VERSION = 'compound-0.9.34-2026-12-26T1242';
+const VERSION = 'compound-0.9.35-2026-12-26T1411';
 const SHELL = [
-  './', 'index.html', 'version.js', 'app.css', 'app.js', 'data.js', 'runtime.js', 'settings.js', 'store.js',
+  './', 'index.html', 'version.js', 'app.css', 'app.js', 'data.js', 'runtime.js', 'sync.js', 'settings.js', 'store.js',
   'import.js', 'import-worker.js', 'notes.js', 'welcome.js', 'vendor/d3.min.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-64.png',
   'sample-data/runs.csv', 'sample-data/swims.csv', 'sample-data/sleep.csv', 'sample-data/nights.csv',

@@ -97,7 +97,16 @@ Retired shoes are skipped, and a noted shoe is never changed. Likely shoes are l
 ### 1.12 Settings and notes across devices
 Each imported file is stored with the version of the reader that read it. When a new version reads more from a kind of file, those files are read once more the next time you select them; files you leave out stay marked as due.
 
-Each browser keeps its own settings and notes. `compound-settings.json` and `compound-notes.csv` in the exports folder are read on every import. Settings: the newer of the file (its `savedAt`, else the file's modified time) and the browser's copy wins. Notes: both lists are kept, and where both have a note for the same session the newer side wins.
+Each browser keeps its own settings and notes. The copies in the exports folder are compared with the browser's on every import and merged **item by item**. An item is one shoe, one training block, one main activity, one single setting (maximum heart rate, say), or one field of one note.
+
+- Every item carries the time it was last edited. When the two copies differ, the later edit wins.
+- An empty value replaces a filled one only when it was cleared on purpose, meaning the clearing has its own time. A blank with no time never erases anything.
+- Removing a block is an edit too, so an older copy does not bring it back.
+- Same time but a different value means the file was changed by hand, so the file wins.
+- Settings saved before 0.9.35 count as edited when that copy was saved. Notes from before then have no times: a filled field beats an empty one, and where both are filled the more recently edited list wins.
+- Numbered copies (`compound-settings-2.json`, `compound-notes (1).csv`), which browsers create when a file of that name exists, are read and merged as well.
+
+When the browser holds something the folder does not, the import says so and offers the updated file to save. Edit times come from each device's own clock.
 
 ---
 

@@ -37,12 +37,12 @@
     const seen = new Set(Array.from(readers).filter(([k, r]) => isHealth(k) ? r >= 7 : (r || reader) >= 5).map(x => x[0]));
     const again = files.some(f => readers.has(f.key) && !seen.has(f.key)), healthOnly = again && reader >= 5;
     // your settings and notes files are read on every import, so a copy saved on another device is picked up
-    const SYNC = /^compound-(settings\.json|notes\.csv)$/i;
+    const SYNC = /^compound-(settings(?:[ -]?\(?\d+\)?)?\.json|notes(?:[ -]?\(?\d+\)?)?\.csv)$/i;
     const fresh = files.filter(f => !seen.has(f.key) || SYNC.test(f.name));
-    if (fresh.length && fresh.every(f => SYNC.test(f.name)) && !again && fresh.every(f => seen.has(f.key) && +(localStorage.getItem('compound-sync-' + f.name) || 0) >= f.file.lastModified)){ ui.status('No new files ' + (folderName ? 'in ' + folderName : 'there') + '. ' + files.length + ' already imported.'); return; }
+    const unread = fresh.filter(f => !SYNC.test(f.name)).length;   // settings and notes are compared every time, new or not
     setFolder({name: folderName || (getFolder() || {}).name || '', at: new Date().toISOString()});
     if (!fresh.length){ ui.status('No new files ' + (folderName ? 'in ' + folderName : 'there') + '. ' + files.length + ' already imported.'); return; }
-    ui.status(healthOnly ? 'This version reads more from your Health Export files (steps, start times and peak heart rate), so ' + fresh.length + ' files are read once more…'
+    ui.status(!unread ? 'No new files. Comparing settings and notes with this browser…' : healthOnly ? 'This version reads more from your Health Export files (steps, start times and peak heart rate), so ' + fresh.length + ' files are read once more…'
       : again ? 'This version reads more from your files (thirds, the middle 80% of each session, and heart rate that locked onto the step rate), so ' + fresh.length + ' files are read once more…'
       : 'Reading ' + fresh.length + ' new file' + (fresh.length === 1 ? '' : 's') + '…');
     const w = new Worker('import-worker.js');
@@ -57,30 +57,35 @@
     }).finally(() => w.terminate());
     await CompoundStore.add(result.records, result.nights, result.done, result.days, READER);
     try { localStorage.setItem(READER_KEY, String(READER)); localStorage.setItem('compound-last-import', String(Date.now())); } catch (e) {}
-    /* settings and notes: the newer copy wins, so two devices sharing one exports folder stay in step */
-    const fileAt = re => { const f = fresh.find(x => re.test(x.name)); return f ? f.file.lastModified : 0; };
-    let syncNote = '';
-    if (result.settings){
-      const mine = CompoundSettings.read(), at = Date.parse(result.settings.savedAt || '') || fileAt(/^compound-settings\.json$/i), here = Date.parse((mine || {}).savedAt || '') || 0;
-      if (!mine || at > here){ CompoundSettings.write(Object.assign({}, result.settings, {savedAt: new Date(at || Date.now()).toISOString()})); syncNote = 'Settings updated from the folder copy.'; }
-      else if (here > at) syncNote = 'Your settings in this browser are newer than the folder copy; save a copy from Settings to update it.';
+    /* settings and notes: merged item by item, the latest edit of each item wins (sync.js) */
+    const byTime = l => l.slice().sort((a, b) => a.at - b.at), syncLines = [], behind = [];
+    if (result.settings.length){
+      const mine = CompoundSettings.read(); let m = mine;
+      byTime(result.settings).forEach(f => { m = CompoundSync.mergeSettings(m, f.data, f.at); });
+      CompoundSettings.write(m);
+      if (!CompoundSync.sameItems(mine, m)) syncLines.push('Settings updated from the folder copy.');
+      if (!result.settings.some(f => CompoundSync.sameItems(f.data, m))) behind.push(['settings', 'compound-settings.json', 'application/json', () => JSON.stringify(CompoundSettings.read(), null, 2)]);
     }
-    if (result.notes){
-      const at = fileAt(/^compound-notes\.csv$/i), here = +(localStorage.getItem('compound-notes-at') || 0), local = CompoundStore.notes.read();
-      const key = n => [n.date, (n.kind || '').toLowerCase(), (n.start || '').slice(0, 5)].join('|'), m = new Map();
-      // both lists are kept; where they disagree on the same session, the newer side wins
-      (at >= here ? [local, result.notes] : [result.notes, local]).forEach(list => list.forEach(n => m.set(key(n), Object.assign({}, m.get(key(n)) || {}, n))));
-      try { localStorage.setItem('compound-notes-v1', JSON.stringify(Array.from(m.values()).sort((a, b) => (a.date + (a.start || '')) < (b.date + (b.start || '')) ? -1 : 1))); localStorage.setItem('compound-notes-at', String(Math.max(at, here))); } catch (e) {}
+    if (result.notes.length){
+      const mine = CompoundStore.notes.read(), here = +(localStorage.getItem('compound-notes-at') || 0); let m = mine;
+      byTime(result.notes).forEach(f => { m = CompoundSync.mergeNotes(m, f.data, here, f.at); });
+      try { localStorage.setItem('compound-notes-v1', JSON.stringify(m)); localStorage.setItem('compound-notes-at', String(Math.max(here, ...result.notes.map(f => f.at)))); } catch (e) {}
+      if (!CompoundSync.sameNotes(mine, m)) syncLines.push('Notes updated from the folder copy.');
+      if (!result.notes.some(f => CompoundSync.sameNotes(f.data, m))) behind.push(['notes', 'compound-notes.csv', 'text/csv', () => CompoundStore.notes.csv()]);
     }
-    fresh.filter(f => SYNC.test(f.name)).forEach(f => { try { localStorage.setItem('compound-sync-' + f.name, String(f.file.lastModified)); } catch (e) {} });
+    if (behind.length) syncLines.push(el('div', {class: 'imp-line imp-behind'},
+      'This browser has ' + behind.map(b => b[0]).join(' and ') + ' the folder copy does not. Save an updated copy into your exports folder so your other devices get it:',
+      el('div', {class: 'imp-btns'}, behind.map(([what, name, type, text]) => el('button', {type: 'button', onclick: () => {
+        const l = el('a', {href: URL.createObjectURL(new Blob([text()], {type})), download: name}); document.body.append(l); l.click(); l.remove();
+      }}, 'Save ' + what)))));
     // ask the browser to keep this site's storage rather than clear it when space runs low or after a quiet week
     try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch (e) {}
     const merged = await CompoundStore.load(), n = key => merged ? (merged[key] || []).length : 0;
     const lines = [
-      'Read ' + result.done.length + ' of ' + fresh.length + ' new files' +
-        (result.settings ? ', including your settings file' : '') + (result.notes ? (result.settings ? ' and ' : ', including ') + result.notes.length + ' session notes' : '') + '.',
+      !unread && !result.failed.length ? 'No new files ' + (folderName ? 'in ' + folderName : 'there') + '. Settings and notes compared' + (syncLines.length ? '.' : ': nothing to change.') : 'Read ' + result.done.length + ' of ' + fresh.length + ' files' +
+        (result.settings.length ? ', including your settings file' : '') + (result.notes.length ? (result.settings.length ? ' and ' : ', including ') + 'your session notes' : '') + '.',
       'You now have ' + n('runs') + ' runs, ' + n('swims') + ' swims, ' + n('other') + ' other sessions and ' + n('nights') + ' nights. A session that appears in several files is counted once.'
-    ].concat(syncNote ? [syncNote] : []);
+    ].concat(syncLines);
     const WHY = {
       autosleep: 'AutoSleep\u2019s own CSV export is not read yet. Your health exports already carry the same nights, so nothing is missing.',
       csv: 'These CSVs are not per-workout files (the name does not start with a date and time, then the activity), so they were left alone.',

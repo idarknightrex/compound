@@ -632,7 +632,7 @@ async function handle(name, getText, getBuf){
     const bytes = new Uint8Array(await new Response(new Blob([await getBuf()]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
     return handle(name.replace(/\.gz$/i, ''), async () => new TextDecoder().decode(bytes), async () => bytes.buffer);
   }
-  if (/^compound-settings\.json$/i.test(name)) return [{settings: JSON.parse(await getText())}];
+  if (/^compound-settings(?:[ -]?\(?\d+\)?)?\.json$/i.test(name)) return [{settings: JSON.parse(await getText())}];   // numbered copies too: browsers save a second copy as -2 or (1)
   if (/\.json$/i.test(name)){
     const obj = JSON.parse(await getText());
     if (!obj || !obj.meta || !(obj.activity || obj.sleep)) return [{skip: name, why: 'json'}];
@@ -643,7 +643,7 @@ async function handle(name, getText, getBuf){
     if (!/^# Health Data Export/.test(text)) return [{skip: name, why: 'md'}];
     return [fromHealthMD(text)];
   }
-  if (/^compound-notes\.csv$/i.test(name)){
+  if (/^compound-notes(?:[ -]?\(?\d+\)?)?\.csv$/i.test(name)){
     const rows = parseCSV(await getText()), head = rows.shift() || [];
     return [{notes: rows.filter(r => r.length > 1).map(r => Object.fromEntries(head.map((h, i) => [h.trim(), (r[i] || '').trim()])))}];
   }
@@ -660,7 +660,7 @@ async function handle(name, getText, getBuf){
 self.onmessage = async ev => {
   const files = ev.data.files || [];
   TZ = validTZ(ev.data.timeZone) || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-  const out = {records: [], nights: [], days: [], settings: null, notes: null, done: [], skipped: [], failed: []};
+  const out = {records: [], nights: [], days: [], settings: [], notes: [], done: [], skipped: [], failed: []};
   for (let i = 0; i < files.length; i++){
     const f = files[i];
     self.postMessage({progress: i, total: files.length, name: f.name});
@@ -668,8 +668,8 @@ self.onmessage = async ev => {
       const res = await handle(f.name, () => f.file.text(), () => f.file.arrayBuffer());
       res.forEach(r => {
         if (r.skip){ out.skipped.push({name: r.skip, why: r.why || 'other'}); return; }
-        if (r.settings){ out.settings = r.settings; return; }
-        if (r.notes){ out.notes = r.notes; return; }
+        if (r.settings){ out.settings.push({data: r.settings, at: f.file.lastModified || 0}); return; }
+        if (r.notes){ out.notes.push({data: r.notes, at: f.file.lastModified || 0}); return; }
         ['records', 'nights', 'days'].forEach(k => { if (r[k]) out[k].push(...r[k]); });
       });
       out.done.push(f.key);
