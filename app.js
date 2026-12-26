@@ -90,14 +90,17 @@ dash.calc('recent',{title:'Recent sessions',description:'The six most recent run
  const A=runs.map(r=>({date:r.date,kind:'run',km:+r.distance_km,pace:+r.pace_s_per_km,power:+r.avg_power_w,hr:+r.avg_hr_bpm,shoe:r.shoe||'',likely:r.shoe_src==='likely',temp:r.temp_c===''||r.temp_c==null?null:+r.temp_c,swolf:null,lane:''}))
   .concat(swims.map(r=>({date:r.date,kind:'swim',km:+r.distance_m/1000,pace:null,power:null,hr:+r.avg_hr_bpm,shoe:'',temp:null,swolf:r.avg_swolf===''?null:+r.avg_swolf,lane:r.lane,clear:r.clear_pct===''||r.clear_pct==null?null:+r.clear_pct,seq:r.lane_seq||'',dur:+r.duration_min,breast:r.breast_len===''||r.breast_len==null?null:+r.breast_len,free:r.free_len===''||r.free_len==null?null:+r.free_len})));
  return A.sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:(a.kind<b.kind?1:-1)).slice(0,6);}});
+/* one reading of a night, used everywhere: HRV and sleep HR against the median of the 28 logged nights before it (needs 10) */
+const readNight=(nights,date)=>{const num=v=>v===''||v==null||!Number.isFinite(+v)?null:+v,med=a=>{const s=a.filter(v=>v!=null).sort((x,y)=>x-y);if(!s.length)return null;const m=s.length>>1;return s.length%2?s[m]:(s[m-1]+s[m])/2};
+ const N=nights.map(n=>({date:n.date,hr:num(n.sleep_hr),hrv:num(n.hrv)})).filter(n=>n.hr!=null||n.hrv!=null).sort((a,b)=>a.date<b.date?-1:1);
+ const i=N.findIndex(n=>n.date===date);if(i<0)return null;const n=N[i],B=N.slice(Math.max(0,i-28),i);if(B.length<10)return {read:'none',hrv:n.hrv,hr:n.hr,mv:null,mh:null};
+ const mh=med(B.map(b=>b.hr)),mv=med(B.map(b=>b.hrv));let v=0,h=0;
+ if(n.hrv!=null&&mv){if(n.hrv>=mv*1.15)v=1;else if(n.hrv<=mv*.85)v=-1}
+ if(n.hr!=null&&mh!=null){if(n.hr<=mh-1.5)h=1;else if(n.hr>=mh+1.5)h=-1}
+ return {read:v+h>=1?'good':v+h<=-1?'poor':'typical',mixed:v*h<0,hrv:n.hrv,mv,hr:n.hr,mh}};
 dash.calc('agree',{title:'Recovery against the session',description:'For each run and swim: the night before (sleep HR and HRV against the 28 nights before it) and the session (watts per beat against earlier runs of its distance class, or SWOLF against earlier swims in the same lane tier), and whether the two agreed.',inputs:['runs','swims','nights'],fn:(runs,swims,nights)=>{
  const num=v=>v===''||v==null||!Number.isFinite(+v)?null:+v,med=a=>{const s=a.filter(v=>v!=null).sort((x,y)=>x-y);if(!s.length)return null;const m=s.length>>1;return s.length%2?s[m]:(s[m-1]+s[m])/2};
- const N=nights.map(n=>({date:n.date,hr:num(n.sleep_hr),hrv:num(n.hrv)})).filter(n=>n.hr!=null||n.hrv!=null).sort((a,b)=>a.date<b.date?-1:1);
- const rec=date=>{const i=N.findIndex(n=>n.date===date);if(i<0)return {read:'none'};const n=N[i],B=N.slice(Math.max(0,i-28),i);if(B.length<10)return {read:'none'};
-  const mh=med(B.map(b=>b.hr)),mv=med(B.map(b=>b.hrv));let sc=0;
-  if(n.hrv!=null&&mv){if(n.hrv>=mv*1.15)sc++;else if(n.hrv<=mv*.85)sc--}
-  if(n.hr!=null&&mh!=null){if(n.hr<=mh-1.5)sc++;else if(n.hr>=mh+1.5)sc--}
-  return {read:sc>=1?'good':sc<=-1?'poor':'typical',hrv:n.hrv,mv,hr:n.hr,mh}};
+ const rec=date=>readNight(nights,date)||{read:'none'};
  const out=[],cls=CFG.classOf||(()=>'all');
  const R=runs.map(r=>({date:r.date,km:num(r.distance_km),p:num(r.avg_power_w),h:num(r.avg_hr_bpm)})).filter(r=>r.km&&r.p&&r.h).sort((a,b)=>a.date<b.date?-1:1);
  R.forEach((r,i)=>{const c=cls(r.km),prior=R.slice(0,i).filter(q=>cls(q.km)===c).slice(-15);if(prior.length<5)return;const e=r.p/r.h,m=med(prior.map(q=>q.p/q.h)),d=(e/m-1)*100;
@@ -172,16 +175,9 @@ base:(el,h,label)=>{const W=Math.max(300,el.clientWidth||600);const svg=d3.creat
 rt.agreeLine=r=>{const g=dash.data('agree');if(g.status!=='ok'||!g.data)return null;const a=g.data.find(q=>q.date===r.date&&q.kind===r.kind);if(!a||a.read==='none')return null;
  return 'Session '+a.perf+(a.tag==='agreed'?', and the night called it':a.tag==='split'?', and the night did not call it':'')};
 /* the night before a date, in words: read against the 28 nights before it where the agreement calc has it, else the raw numbers */
-rt.nightLine=(date)=>{const N=dash.data('nights');if(N.status!=='ok'||!N.data)return null;
- /* same rule as the agreement tiles: HRV and sleep HR against the median of the 28 nights before (needs 10) */
- const num=v=>v===''||v==null||!Number.isFinite(+v)?null:+v,n=N.data.find(q=>q.date===date);if(!n)return null;
- const t=Date.parse(date+'T00:00:00Z'),P=N.data.filter(q=>{const u=Date.parse(q.date+'T00:00:00Z');return u<t&&u>=t-28*864e5}),hr=num(n.sleep_hr),hv=num(n.hrv);
- const med=a=>{a=a.filter(v=>v!=null).sort((x,y)=>x-y);return a.length?(a.length%2?a[a.length>>1]:(a[a.length/2-1]+a[a.length/2])/2):null};
- const mh=P.length>=10?med(P.map(q=>num(q.sleep_hr))):null,mv=P.length>=10?med(P.map(q=>num(q.hrv))):null;
- if(mh==null)return {read:'none',txt:'Night before: sleep HR '+(hr!=null?hr+' bpm':'–')+(hv!=null?', HRV '+Math.round(hv)+' ms':'')};
- let sc=0;if(hv!=null&&mv){if(hv>=mv*1.15)sc++;else if(hv<=mv*.85)sc--}if(hr!=null){if(hr<=mh-1.5)sc++;else if(hr>=mh+1.5)sc--}
- const read=sc>=1?'good':sc<=-1?'poor':'typical';
- return {read,txt:'Night before: '+(read==='good'?'better than usual':read==='poor'?'below usual':'about usual')+' · HRV '+(hv!=null?Math.round(hv)+' ms':'–')+(mv?' (usual '+Math.round(mv)+')':'')+', sleep HR '+(hr!=null?Math.round(hr):'–')+' bpm (usual '+Math.round(mh)+')'}};
+rt.nightLine=(date)=>{const N=dash.data('nights');if(N.status!=='ok'||!N.data)return null;const n=readNight(N.data,date);if(!n)return null;
+ const u=v=>v!=null?' (usual '+Math.round(v)+')':'';
+ return {read:n.read,txt:'Night before: '+(n.read==='none'?'':(n.mixed?'mixed, HRV and sleep HR point opposite ways':n.read==='good'?'better than usual':n.read==='poor'?'below usual':'about usual')+' · ')+'HRV '+(n.hrv!=null?Math.round(n.hrv)+' ms':'–')+u(n.mv)+', sleep HR '+(n.hr!=null?Math.round(n.hr)+' bpm':'–')+u(n.mh)}};
 /* share of a run whose heart rate was set aside because it followed the step rate; exact from newer imports, else from the excluded minutes */
 rt.lockPct=date=>{const R=dash.data('runs'),r=R.status==='ok'&&R.data?R.data.find(q=>q.date===date):null;if(!r)return null;
  if(r.lock_pct!==''&&r.lock_pct!=null&&Number.isFinite(+r.lock_pct))return {pct:+r.lock_pct,exact:true};
@@ -242,7 +238,8 @@ dash.draw('sesskey',el=>{const g=dash.data('recent');if(g.status!=='ok'||!g.data
  const grad='linear-gradient(90deg,'+[-25,-15,-5,5,15,25].map(t=>rt.wxCol(t)).join(',')+')';
  const tr=row('Top strip: temperature',sw(grad,'−25 °C to +25 °C'));
  const rk=row('Right tiles: rank against your runs of the same distance',sw(rt.rank(.9),'top'),sw(rt.rank(.1),'bottom'),sw('var(--color-border-line)','no rank yet'),sw('#f5c518','yellow edge: top 20%'));rk.setAttribute('data-sport-only','run');
- el.replaceChildren(rs,ss,tr,rk)});
+ const sl=row('Sleep',mk('span','sk-n','predictive: the night before and the session were both good or both poor; not predictive: they went opposite ways; no call: one of them was about usual. Tap a card for the numbers.'));
+ el.replaceChildren(rs,ss,tr,rk,sl)});
 dash.draw('sessions',el=>{const g=dash.data('recent');if(g.status!=='ok'||!g.data||!g.data.length){el.textContent='—';return}
  const _rs=g.data.filter(r=>!rt.sport||rt.sport==='both'||r.kind===rt.sport).map(r=>{const c=mk('div','sess'),band=mk('div','band'),wx=mk('div','wx');
   band.style.background=r.kind==='run'?rt.shoeCol(r.shoe):rt.laneBand(r.seq,r.lane);wx.style.background=rt.wxCol(r.temp);band.title=r.kind==='run'?'Shoe: '+(r.shoe?r.shoe+(r.likely?' (likely: from your rotation or cold rule)':''):'not recorded'):'Lane: '+(r.lane||'not recorded');wx.title=r.temp!=null?r.temp+' °C':'temperature not recorded';
@@ -259,7 +256,7 @@ dash.draw('sessions',el=>{const g=dash.data('recent');if(g.status!=='ok'||!g.dat
   const pv=(k,t)=>tg.status==='ok'&&tg.data&&t?tg.data.filter(x=>x.cls===t.cls&&x.date<t.date).slice(-4).map(x=>x[k]):[];
   const why=(p,prev)=>{if(p==null||prev.length<2)return '';const hi=p>=.8,lo=p<=.2;if(!hi&&!lo)return '';const side=prev.filter(q=>q!=null&&(hi?q>=.65:q<=.35)).length,w=hi?'high':'low';
    return side>=2?'Part of a trend: '+side+' of the previous '+prev.length+' also ranked '+w+' on this.':'Outlier: only '+side+' of the previous '+prev.length+' ranked '+w+' on this, so it stands apart from recent form.'};
-  if(r.kind==='run'&&tg.status==='ok'&&tg.data){const t=tg.data.find(x=>x.date===r.date);if(t)cnote=t.clsN<5?'Only '+t.clsN+' runs in the '+t.cls+' class, so no rank yet.':'Ranked within the '+t.cls+' class ('+t.clsN+' runs since June).';
+  if(r.kind==='run'&&tg.status==='ok'&&tg.data){const t=tg.data.find(x=>x.date===r.date);if(t)cnote=t.clsN<5?'Only '+t.clsN+' runs in the '+t.cls+' class, so no rank yet.':'Ranked within the '+t.cls+' class ('+t.clsN+' runs in your log).';
    if(t)chips.append(chip('Power',t.pPower,rk(t.pPower),'Power '+t.power+' W',why(t.pPower,pv('pPower',t))),chip('Pace',t.pPace,rk(t.pPace),'Pace '+rt.pace(t.pace)+' /km',why(t.pPace,pv('pPace',t))),chip('Cadence',t.pCad,rk(t.pCad),'Cadence '+t.cad+' spm',why(t.pCad,pv('pCad',t))),chip('W/bpm',t.pEff,rk(t.pEff),'Watts per bpm '+(r.hr>0?(r.power/r.hr).toFixed(2):'n/a'),why(t.pEff,pv('pEff',t))));
    const pg=dash.data('peakRank'),pr=pg.status==='ok'&&pg.data?pg.data.find(x=>x.date===r.date):null;
    if(pr){const bm=q=>Math.max(q.pPow==null?-1:q.pPow,q.pPace==null?-1:q.pPace),bp=bm(pr)<0?null:bm(pr),prev=pg.data.filter(x=>x.date<pr.date).slice(-4).map(bm);
@@ -275,20 +272,27 @@ dash.draw('sessions',el=>{const g=dash.data('recent');if(g.status!=='ok'||!g.dat
    const det=mk('div','det');
    dets.forEach(d=>{const row=mk('div','row');row.append(mk('span',null,(d.pk?'Peak · ':'')+d.val),mk('b',d.cls,d.txt));det.append(row);if(d.why)det.append(mk('div','m',d.why))});
    det.append(mk('div','m',cnote));
-   c.append(det);c.tabIndex=0;c.setAttribute('role','button');c.setAttribute('aria-expanded','false');
+   c.append(det)}
+  /* card face: two short lines at most. Everything behind them opens with the card. */
+  {const full=[],num=v=>v===''||v==null||!Number.isFinite(+v)?null:+v;
+   const nl=rt.nightLine(r.date),G=dash.data('agree'),A=G.status==='ok'&&G.data?G.data.find(q=>q.date===r.date&&q.kind===r.kind):null;
+   const RW=dash.data(r.kind==='run'?'runs':'swims'),raw=RW.status==='ok'&&RW.data?RW.data.find(q=>q.date===r.date&&num(q.effort)):null,e=raw?+raw.effort:null;
+   const face=[];if(nl)face.push('Sleep: '+(A&&A.tag==='agreed'?'predictive':A&&A.tag==='split'?'not predictive':'no call'));if(e)face.push('Effort '+e);
+   if(face.length)top.append(mk('div','m brief'+(nl?' n-'+nl.read:''),face.join(' · ')));
+   const lk=r.kind==='run'?rt.lockPct(r.date):null;
+   if(lk&&lk.pct>=1){top.append(mk('div','m lockflag','Cadence lock '+(lk.exact?'':'~')+lk.pct+'%'));full.push('Heart rate followed the step rate for '+(lk.exact?'':'about ')+lk.pct+'% of the run. That part is left out of the heart-rate figures.')}
+   if(nl)full.unshift(nl.txt+'.');
+   const ag=rt.agreeLine(r);if(ag)full.push(ag+'.');else if(nl)full.push('Sleep made no call: there is not enough history to compare the night and the session.');
+   if(A&&!A.tag&&ag)full.push('Sleep made no call: '+(A.read==='typical'?(A.perf==='typical'?'the night and the session were both close to usual overall.':'the night gave no clear signal either way.'):'the session was about usual.'));
+   if(e)full.push('Effort '+e+' of 10, '+(e<=3?'easy':e<=6?'moderate':e<=8?'hard':'all out')+'.');
+   const th=rt.thirdsLine(r);if(th)full.push(th);
+   let det=c.querySelector('.det');if(!det){det=mk('div','det');c.append(det)}
+   const box=mk('div','det-notes');full.forEach(t=>box.append(mk('div','m th',t)));
+   if(window.COMPOUND_MINE&&window.CompoundNotes){const nb=mk('button','sess-note',r.kind==='run'?'Shoe and notes':'Lane and notes');nb.type='button';nb.addEventListener('click',ev=>{ev.stopPropagation();CompoundNotes.open({date:r.date,kind:r.kind})});box.append(nb)}
+   det.prepend(box);
+   c.tabIndex=0;c.setAttribute('role','button');c.setAttribute('aria-expanded','false');
    const tog=()=>{const o=c.classList.toggle('open');c.setAttribute('aria-expanded',o?'true':'false')};
-   c.addEventListener('click',tog);c.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();tog()}})}
-  {const th=rt.thirdsLine(r);if(th)top.append(mk('div','m th',th))}
-  {const RW=dash.data(r.kind==='run'?'runs':'swims');const raw=RW.status==='ok'&&RW.data?RW.data.find(q=>q.date===r.date&&q.effort):null;if(raw){const e=+raw.effort;top.append(mk('div','m th','Effort '+e+' of 10, '+(e<=3?'easy':e<=6?'moderate':e<=8?'hard':'all out')))}}
-  {const nl=rt.nightLine(r.date);if(nl)top.append(mk('div','m night n-'+nl.read,nl.txt))}
-  if(r.kind==='run'){const lk=rt.lockPct(r.date);if(lk&&lk.pct>=1)top.append(mk('div','m lockflag','HR locked onto cadence for '+(lk.exact?'':'about ')+lk.pct+'% of the run; left out of the heart-rate figures'))}
-  {const ag=rt.agreeLine(r);if(ag)top.append(mk('div','m ag',ag))}
-  {/* keep the card short: the detail lines fold into one line that opens on tap */
-   const extra=Array.from(top.querySelectorAll('.m.th,.m.ag'));if(extra.length){const dt=document.createElement('details');dt.className='sess-more';const sm=document.createElement('summary');
-    const g=dash.data('agree'),A=g.status==='ok'&&g.data?g.data.find(q=>q.date===r.date&&q.kind===r.kind):null,eff=extra.find(e=>/^Effort /.test(e.textContent));
-    const bits=[];if(eff)bits.push(eff.textContent.replace(' of 10',''));if(A&&A.tag)bits.push(A.tag==='agreed'?'night and session agreed':'night and session disagreed');
-    sm.textContent='Details'+(bits.length?' · '+bits.join(' · '):'');dt.append(sm,...extra);top.append(dt)}}
-  if(window.COMPOUND_MINE&&window.CompoundNotes&&(r.kind==='run'||r.kind==='swim')){const nb=mk('button','sess-note',r.kind==='run'?'Shoe and notes':'Lane and notes');nb.type='button';nb.addEventListener('click',ev=>{ev.stopPropagation();CompoundNotes.open({date:r.date,kind:r.kind})});top.append(nb)}
+   c.addEventListener('click',tog);c.addEventListener('keydown',ev=>{if(ev.target===c&&(ev.key==='Enter'||ev.key===' ')){ev.preventDefault();tog()}})}
   c._d=r.date;return c});
  const xs=rt.exRows().filter(r=>rt.sport==='both'||r.slug===rt.sport).sort((a,b)=>a.date<b.date?1:-1).slice(0,6).map(rt.exCard);
  const all=_rs.concat(xs).sort((a,b)=>a._d<b._d?1:a._d>b._d?-1:0).slice(0,Math.max(6,_rs.length));

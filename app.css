@@ -244,16 +244,12 @@ dialog.welcome button.primary{background:var(--color-fg);color:var(--color-panel
 .rt .pk-seg button{font:inherit;font-size:13px;padding:4px 12px;border:0;background:transparent;color:var(--color-fg-muted);cursor:pointer}
 .rt .pk-seg button[aria-pressed=true]{background:var(--color-fg);color:var(--color-panel)}
 .rt .pk-n{flex-basis:100%;font-size:12.5px}
-.rt .sess .sess-more{margin-top:6px;font-size:12.5px}
-.rt .sess .sess-more>summary{cursor:pointer;color:var(--color-fg-muted);list-style:none;font-weight:400}
-.rt .sess .sess-more>summary::-webkit-details-marker{display:none}
-.rt .sess .sess-more>summary::before{content:'+ ';}
-.rt .sess .sess-more[open]>summary::before{content:'− ';}
 
 /* the night before sits on the card face; the cadence-lock flag stands out */
-.rt .sess .m.night{font-weight:600;color:var(--color-fg);border-left:3px solid var(--color-border-line);padding-left:6px;margin-top:4px}
-.rt .sess .m.night.n-good{border-left-color:#17a05d}.rt .sess .m.night.n-poor{border-left-color:#1c2a6b}
-.rt .sess .m.lockflag{color:var(--color-fg);font-weight:600}
+.rt .sess .m.brief{color:var(--color-fg);border-left:3px solid var(--color-border-line);padding-left:6px;margin-top:4px}
+.rt .sess .m.brief.n-good{border-left-color:#17a05d}.rt .sess .m.brief.n-poor{border-left-color:#4f7ddb}
+.rt .sess .det-notes{margin-bottom:8px}
+.rt .sess .m.lockflag{color:var(--color-fg)}
 .rt .sess .m.lockflag::before{content:'⚑ ';color:#d9473b}
 .mo-night{font-weight:600;font-size:15px;border-left:3px solid var(--color-border-line);padding-left:8px}
 .mo-night.n-good{border-left-color:#17a05d}.mo-night.n-poor{border-left-color:#1c2a6b}
@@ -275,3 +271,6 @@ dialog.welcome button.primary{background:var(--color-fg);color:var(--color-panel
 .rt .shoe-bar .seg.before{background:var(--color-fg-muted);opacity:.45}
 .rt .shoe-bar .seg.likely{opacity:.45;background-image:repeating-linear-gradient(45deg,transparent 0 3px,rgba(255,255,255,.5) 3px 5px)}
 .rt .shoe-bar .cap{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--color-fg)}
+
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .rt .det .hi{color:#4cc38a}:root:not([data-theme="light"]) .rt .det .lo{color:#8fb0ff}}
+:root[data-theme="dark"] .rt .det .hi{color:#4cc38a}:root[data-theme="dark"] .rt .det .lo{color:#8fb0ff}

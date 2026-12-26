@@ -101,7 +101,7 @@ Notation: HRR = (HR − HRrest) / (HRmax − HRrest), with HRmax and HRrest from
 - Running load ratio = 7-day run km ÷ (28-day run km / 4). Context, not an injury predictor.
 
 **Recovery and the mosaic**
-- Night read, against the median of the 28 nights before: HRV ±15% and sleep HR ±1.5 bpm, each scoring ±1. Shown first on every session card and day panel.
+- Night read, against the median of the 28 nights before: HRV ±15% and sleep HR ±1.5 bpm, each scoring ±1. Leads the day panel; session cards show only whether it called the session (predictive, not predictive, no call), with the numbers one tap away.
 - Session read: watts per beat ±3% against up to 15 earlier runs of its class; SWOLF ±1 against up to 15 earlier swims of its lane tier and distance. Agreed when both stood out the same way.
 - Glow: charge = 1 − mean(rank of sleep HR, 1 − rank of HRV); the day spends min(1, day load / 90th-percentile day) of it.
 - Hole when the recovery shortfall is above 0.72 (about the worst quarter of nights). Shared edge when a day in the top 30% of load is followed by a poor session or a hole.

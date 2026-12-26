@@ -283,7 +283,9 @@ For each run and swim, the night before and the session are each read as good, t
 **Night**, against the median of the 28 nights before it (needs ≥ 10):
 - HRV ≥ 115% of median: +1. HRV ≤ 85%: −1.
 - Sleep HR ≤ median − 1.5 bpm: +1. Sleep HR ≥ median + 1.5 bpm: −1.
-- A total of +1 or more is good, −1 or less is poor, and anything else is typical.
+- A total of +1 or more is good, −1 or less is poor, and anything else is typical. When HRV and sleep HR point opposite ways they cancel out: the night counts as typical and is described as mixed.
+
+This one reading is used on session cards, in the day panel and in the agreement tiles. Cards shorten the result to "Sleep: predictive" (agreed), "not predictive" (split) or "no call" (not counted).
 
 **Run**, against the median watts per beat of up to 15 earlier runs in the same class (needs ≥ 5): +3% or more is good, −3% or less is poor.
 
