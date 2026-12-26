@@ -272,12 +272,19 @@ load += TRIMP(walking minutes, 86 bpm)
 
 100 steps per minute is the widely used threshold for moderate-intensity walking in adults (Tudor-Locke et al., 2019, 2020). Using a median as the floor means an ordinary day adds nothing, while a big weekend or holiday on foot counts. The floor trails behind you, so a new habit (a daily noon walk, say) counts as extra for its first weeks and becomes the usual day within about a month. The day panel shows the usual day beside the usual day a month earlier, so you can see the floor drift. Only past days set the floor, never later ones, so a day's reading does not change as new data comes in. *Judgement call:* 28 days and the 7-day minimum. A day with no training and at least 5,000 extra steps is labelled "on foot" instead of "rest". Days without a step count fall back to logged walks.
 
-### 6.5 Running load ratio
+### 6.5 Load ratio, overall and per main activity
 ```
-ratio = run km in the last 7 days / (run km in the last 28 days / 4)
+ratio = load in the last 7 days / (load in the last 28 days / 4)
 ```
 
-This is the shape of the acute:chronic workload ratio (Hulin et al., 2016). Here it uses running distance only and is shown as context, not as an injury risk. The ACWR has well-documented statistical and conceptual problems as a risk predictor (Impellizzeri et al., 2020). The readiness tile shades it as a caution above 1.3, a convention rather than a validated threshold.
+Load is the measure from 6.1 to 6.4: heart-rate load, or minutes × rating × KEFF for a rated session.
+
+- **Overall** adds every activity, plus walking beyond the usual day (6.4). On days without a step count, logged walks are used instead.
+- **Runs, Swims and each other main activity** get the same ratio from their own sessions, shown with distance (or minutes, when there is none) in the last 7 days against the weekly average.
+
+A run or swim with no heart rate borrows the median of your runs or swims, so it is not counted as nothing. The ratio needs 28 days of data. It always uses the latest data, whatever window is picked.
+
+The two levels answer different questions: overall can hold steady while running rises, if swimming or walking falls by as much. This has the shape of the acute:chronic workload ratio (Hulin et al., 2016), which has well-documented statistical and conceptual problems as a risk predictor (Impellizzeri et al., 2020). It is shown as context, not as an injury risk, and has no warning line. The day panel keeps a simpler figure for any past day: running distance over the same two spans.
 
 ---
 

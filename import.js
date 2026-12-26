@@ -74,9 +74,11 @@
       if (!result.notes.some(f => CompoundSync.sameNotes(f.data, m))) behind.push(['notes', 'compound-notes.csv', 'text/csv', () => CompoundStore.notes.csv()]);
     }
     if (behind.length) syncLines.push(el('div', {class: 'imp-line imp-behind'},
-      'This browser has ' + behind.map(b => b[0]).join(' and ') + ' the folder copy does not. Save an updated copy into your exports folder so your other devices get it:',
-      el('div', {class: 'imp-btns'}, behind.map(([what, name, type, text]) => el('button', {type: 'button', onclick: () => {
+      el('strong', {}, 'Your exports folder is out of date'),
+      el('span', {}, 'It is missing ' + behind.map(b => b[0]).join(' and ') + ' changes made in this browser. Download below, then move into the folder so your other devices get them.'),
+      el('div', {class: 'imp-btns'}, behind.map(([what, name, type, text]) => el('button', {type: 'button', class: 'save', onclick: ev => {
         const l = el('a', {href: URL.createObjectURL(new Blob([text()], {type})), download: name}); document.body.append(l); l.click(); l.remove();
+        ev.target.textContent = 'Downloaded ' + name; ev.target.classList.add('done');
       }}, 'Save ' + what)))));
     // ask the browser to keep this site's storage rather than clear it when space runs low or after a quiet week
     try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch (e) {}
@@ -84,7 +86,7 @@
     const lines = [
       !unread && !result.failed.length ? 'No new files ' + (folderName ? 'in ' + folderName : 'there') + '. Settings and notes compared' + (syncLines.length ? '.' : ': nothing to change.') : 'Read ' + result.done.length + ' of ' + fresh.length + ' files' +
         (result.settings.length ? ', including your settings file' : '') + (result.notes.length ? (result.settings.length ? ' and ' : ', including ') + 'your session notes' : '') + '.',
-      'You now have ' + n('runs') + ' runs, ' + n('swims') + ' swims, ' + n('other') + ' other sessions and ' + n('nights') + ' nights. A session that appears in several files is counted once.'
+      'You now have ' + n('runs') + ' runs, ' + n('swims') + ' swims, ' + n('other') + ' other sessions and ' + n('nights') + ' nights.'
     ].concat(syncLines);
     const WHY = {
       autosleep: 'AutoSleep\u2019s own CSV export is not read yet. Your health exports already carry the same nights, so nothing is missing.',
@@ -102,7 +104,7 @@
     if (result.failed.length) lines.push(el('details', {class: 'imp-skip', open: ''},
       el('summary', {}, 'Could not read ' + result.failed.length + (result.failed.length === 1 ? ' file' : ' files') + '. The rest of the import is fine. Show the files and the reason'),
       el('ul', {}, result.failed.map(n => el('li', {}, n)))));
-    lines.push('Next: Show my data closes this. If any new runs or swims from the last two weeks have no shoe or lane yet, it asks about those first, then shows the page with your data.');
+    lines.push('Show my data asks about any new runs or swims with no shoe or lane, then opens the page.');
     ui.done(lines, result.records.filter(r => r.kind === 'run' || r.kind === 'swim').map(r => r.start + '|' + r.kind));
   }
 
@@ -186,7 +188,7 @@
           el('li', {}, el('strong', {}, 'Garmin Connect'), ': Export Original (a zip with a .fit file), or GPX or TCX.'),
           el('li', {}, 'Your own ', el('code', {}, 'compound-notes.csv'), ' and ', el('code', {}, 'compound-settings.json'), ', if you keep them with your exports.'),
           el('li', {}, el('strong', {}, 'Not yet'), ': Apple Health\u2019s own export (export.zip) and AutoSleep\u2019s CSV.')),
-        el('p', {class: 'note'}, 'Mix them freely: the same session found in several files is counted once, keeping the most detailed copy.')),
+        el('p', {class: 'note'}, 'Mix them freely: the most detailed copy of each session is kept.')),
       drop, input, pick, bar, status,
       el('div', {class: 'set-actions'}, clearBtn, el('span', {class: 'grow'}), el('button', {type: 'button', onclick: () => dlg.close()}, 'Close'), showBtn)));
     if (window.COMPOUND_BLOCKED) blocked();

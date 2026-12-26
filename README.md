@@ -99,7 +99,7 @@ Notation: HRR = (HR − HRrest) / (HRmax − HRrest), with HRmax and HRrest from
 - Swims: HRR against HRmax − 10 bpm (Settings), because heart rate runs lower in the water.
 - Rated session = minutes × rating × KEFF, where KEFF = median of TRIMP / (minutes × rating) over your rated runs (0.3 until there are 5).
 - Steps: extra = max(0, steps outside runs − usual day), where the usual day is the median of the 28 days before; load adds TRIMP(extra / 100 minutes, 86 bpm).
-- Running load ratio = 7-day run km ÷ (28-day run km / 4). Context, not an injury predictor.
+- Load ratio = 7-day load ÷ (28-day load / 4), overall (every activity plus extra walking) and for each main activity. Context, not an injury predictor.
 
 **Recovery and the mosaic**
 - Night read, against the median of the 28 nights before: HRV ±15% and sleep HR ±1.5 bpm, each scoring ±1. Leads the day panel; session cards show only whether it called the session (predictive, not predictive, no call), with the numbers one tap away.
