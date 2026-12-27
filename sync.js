@@ -9,6 +9,19 @@
   const blockId = b => b.id || 'b:' + (b.from || '') + ':' + String(b.name || '').trim().toLowerCase();
 
   /* ---------- settings ---------- */
+  /* a moment as local clock time, "YYYY-MM-DDTHH:MM", the same form a run's own start has */
+  function localStamp(ms, tz){
+    let f; const o = {year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'};
+    try { f = new Intl.DateTimeFormat('en-CA', Object.assign({timeZone: tz || undefined}, o)); } catch (e) { f = new Intl.DateTimeFormat('en-CA', o); }
+    const p = {}; f.formatToParts(new Date(ms)).forEach(x => { p[x.type] = x.value; });
+    return p.year + '-' + p.month + '-' + p.day + 'T' + p.hour + ':' + p.minute;
+  }
+  /* when a shoe's "km so far" was true. Figures entered before 0.9.38 carry no date: use the time that shoe was last edited */
+  function shoeAsOf(s, n){
+    const i = ((s || {}).shoeInfo || {})[n] || {}; if (!i.before) return undefined; if (i.asOf) return i.asOf;
+    const t = +((s.edits || {})['shoe:' + n]) || Date.parse(s.savedAt || '') || 0;
+    return t ? localStamp(t, s.timeZone) : undefined;
+  }
   function items(s){
     s = s || {}; const m = new Map();
     SINGLE.forEach(k => { if (s[k] != null && s[k] !== '') m.set(k, s[k]); });
@@ -19,7 +32,7 @@
     const info = s.shoeInfo || {}, cols = s.shoes || {};
     Object.keys(info).concat(Object.keys(cols)).forEach(n => {
       if (m.has('shoe:' + n)) return; const i = info[n] || {}, v = {color: cols[n] || ''};
-      ['rot', 'cold', 'retired', 'before', 'retireKm'].forEach(k => { if (i[k]) v[k] = i[k]; }); m.set('shoe:' + n, v);
+      ['rot', 'cold', 'retired', 'before', 'retireKm'].forEach(k => { if (i[k]) v[k] = i[k]; }); const as = shoeAsOf(s, n); if (as) v.asOf = as; m.set('shoe:' + n, v);
     });
     return m;
   }
@@ -113,6 +126,6 @@
   const line = n => [n.date, kd(n), hm(n)].concat(FIELDS.map(k => str(n[k]))).join('\u0001');
   const sameNotes = (a, b) => { const x = (a || []).map(line).sort(), y = (b || []).map(line).sort(); return J(x) === J(y); };
 
-  const api = {mergeSettings, stampSettings, sameItems, mergeNotes, upsertNotes, sameNotes, blockId, isBlank: n => FIELDS.every(k => !str(n[k]))};
+  const api = {localStamp, shoeAsOf, mergeSettings, stampSettings, sameItems, mergeNotes, upsertNotes, sameNotes, blockId, isBlank: n => FIELDS.every(k => !str(n[k]))};
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.CompoundSync = api;
 })(this);

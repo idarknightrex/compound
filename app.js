@@ -489,7 +489,6 @@ dash.draw('tapestry',el=>{
   svg.attr('data-focus',f);if(st.sel!=null&&days[st.sel])pick(st.sel,true)}
  function applyOp(){const o=st.op/100;days.forEach(d=>{if(d.stone)d.stone.attr('fill-opacity',Math.min(1,d.stone.datum().op*o))});L.haze.style('opacity',Math.min(1.4,o))}
  rng.oninput=()=>{st.op=+rng.value;applyOp()};
- function load(d){const a=allRuns.filter(r=>r.t<=d.t&&r.t>d.t-7*DAY),b=allRuns.filter(r=>r.t<=d.t&&r.t>d.t-28*DAY),k7=d3.sum(a,r=>r.km),k28=d3.sum(b,r=>r.km)/4;return {k7,k28,ratio:k28>0?k7/k28:null}}
  const line=(t,cl)=>mk('p',cl||'',t);
  function seqText(sq){return (sq||'').split(',').filter(Boolean).map(x=>({C:'clear',S:'shared',B:'busy'}[x.charAt(0)]+' '+x.slice(1))).join(', then ')}
  function pick(i,keep,open){
@@ -517,7 +516,6 @@ dash.draw('tapestry',el=>{
    const q=seqText(s.seq);det.push(line(q?'Lane by length: '+q+'. The shape runs from the first length (at the edge of the day) to the last (the far tip): red is clear, blue is shared or busy.':'Lane was not recorded for this swim.','mo-m'))});
   if(d.steps!=null){const k=v=>Math.round(v/100)*100,t='Steps: '+d.steps.toLocaleString()+(d.run?', about '+k(d.off).toLocaleString()+' outside the run':'')+(d.extra>0?'; '+k(d.extra).toLocaleString()+' more than your usual day, shown as the violet wash and counted in the day’s load':d.extra!=null?'; an ordinary day on foot':'')+'.';card.append(line(t,'mo-m'));
    if(d.base!=null)card.append(line('Your usual day: about '+k(d.base).toLocaleString()+' steps outside runs (median of the 28 days before)'+(d.base28!=null?', against '+k(d.base28).toLocaleString()+' a month earlier'+(Math.abs(d.base-d.base28)>=1000?(d.base>d.base28?': you have been moving more, so the bar has risen':': you have been moving less, so the bar has dropped'):'')+'.':'.'),'mo-m'))}
-  const ld=load(d);if(ld.ratio!=null)card.append(line('Load: 7-day running '+ld.k7.toFixed(1)+' km against a 28-day weekly average of '+ld.k28.toFixed(1)+' km ('+ld.ratio.toFixed(2)+'×).','mo-m'));
   if(d.ch!=null)card.append(line('Overnight charge '+Math.round(d.ch*100)+'%'+(d.use>.005?'. The day’s activity used about '+Math.round(d.use*100)+' points of it, leaving '+Math.round((d.ch-d.use)*100)+'%. This is heart-rate weighted (TRIMP, against your busiest days in this window), so long easy sessions count for less than short hard ones.':', and the day was left open.'),'mo-m'));
   if(d.rest)card.append(line('Rest day, and earned.'));
   else if(!d.sleep&&!d.run&&!d.swims.length&&!d.mob.length&&!(d.steps>0))card.append(line('Not logged. No sleep record or activity for this day.','mo-m'));
@@ -691,11 +689,12 @@ dash.draw('five',el=>{if(!need(el,'five'))return;const all=rt.W(dash.data('five'
  svg.selectAll('circle').on('mousemove',(ev,r)=>t.show(ev,rt.md(r.date)+': '+r.km.toFixed(1)+' km, '+rt.pace(r.pace)+' /km'+(r.power>0?', '+r.power+' W':'')+(r.shoe?', '+r.shoe:'')+'; '+effTxt(r))).on('mouseleave',t.hide)});
 
 dash.draw('shoes',el=>{if(!need(el,'runs'))return;
- /* shoe tracker over the whole log (not the window): noted km, likely km, km before the log, and the retire line from Settings */
+ /* shoe tracker over the whole log (not the window): the km entered in Settings on its date, plus noted and likely km from runs after it, and the retire line from Settings */
  const info=CFG.shoeInfo||{},S={};let none=0,noneKm=0;const asof=Date.parse(CFG.asof+'T00:00:00Z');
- dash.data('runs').data.forEach(r=>{const km=+r.distance_km||0;if(!r.shoe){none++;noneKm+=km;return}const o=S[r.shoe]=S[r.shoe]||{n:0,noted:0,likely:0,first:r.date,last:r.date,recent:0};
-  o.n++;o[r.shoe_src==='likely'?'likely':'noted']+=km;if(r.date<o.first)o.first=r.date;if(r.date>o.last)o.last=r.date;if(Date.parse(r.date+'T00:00:00Z')>asof-28*864e5)o.recent+=km});
- Object.keys(info).forEach(n=>{if(!S[n])S[n]={n:0,noted:0,likely:0,first:null,last:null,recent:0}});
+ dash.data('runs').data.forEach(r=>{const km=+r.distance_km||0;if(!r.shoe){none++;noneKm+=km;return}const o=S[r.shoe]=S[r.shoe]||{n:0,since:0,had:0,noted:0,likely:0,first:r.date,last:r.date,recent:0};
+  const as=(info[r.shoe]||{}).asOf,counted=as&&(r.start?r.date+'T'+r.start<=as:r.date<=as.slice(0,10));o.n++;
+  if(counted){if(r.shoe_src!=='likely')o.had+=km}else{o.since++;o[r.shoe_src==='likely'?'likely':'noted']+=km}if(r.date<o.first)o.first=r.date;if(r.date>o.last)o.last=r.date;if(Date.parse(r.date+'T00:00:00Z')>asof-28*864e5)o.recent+=km});
+ Object.keys(info).forEach(n=>{if(!S[n])S[n]={n:0,since:0,had:0,noted:0,likely:0,first:null,last:null,recent:0}});
  const names=Object.keys(S).sort((a,b)=>((info[a]||{}).retired?1:0)-((info[b]||{}).retired?1:0)||(S[b].last||'').localeCompare(S[a].last||''));
  if(!names.length){el.replaceChildren(mk('p','note','No shoes yet. Note a shoe on a run (Notes), or add shoes in Settings.'));return}
  const wrap=mk('div','shoe-list'),scale=Math.max(1,...names.map(n=>{const i=info[n]||{};return Math.max(+i.retireKm||0,(+i.before||0)+S[n].noted+S[n].likely)}));
@@ -706,11 +705,11 @@ dash.draw('shoes',el=>{if(!need(el,'runs'))return;
   [[before,'before'],[o.noted,'noted'],[o.likely,'likely']].forEach(([v,c])=>{if(v>0){const seg=mk('span','seg '+c);seg.style.width=(v/scale*100)+'%';if(c!=='before')seg.style.background=rt.shoeCol(n);bar.append(seg)}});
   if(cap){const m=mk('span','cap');m.style.left=Math.min(100,cap/scale*100)+'%';m.title='Retire at '+cap+' km';bar.append(m)}
   const txt=Math.round(tot)+' km'+(cap?' of '+cap+(tot>=cap?' · past the retire line':' · '+Math.round(cap-tot)+' km to go'):'')
-   +' · '+o.n+' run'+(o.n===1?'':'s')+(o.likely>0?' ('+Math.round(o.likely)+' km likely, not noted)':'')+(before?' · '+before+' km before the log':'')
+   +' · '+o.n+' run'+(o.n===1?'':'s')+' logged'+(o.likely>0?' ('+Math.round(o.likely)+' km likely, not noted)':'')+(before?' · '+before+' km'+(i.asOf?' on '+rt.md(i.asOf.slice(0,10)):'')+(o.since?' + '+Math.round(o.noted+o.likely)+' km since':', no runs since'):'')
    +(o.last?' · last '+rt.md(o.last)+', '+Math.round(o.recent)+' km in the last 4 weeks':' · not run in yet');
-  row.append(head,bar,mk('div','m',txt));wrap.append(row)});
+  row.append(head,bar,mk('div','m',txt));if(before&&o.had>before+1)row.append(mk('div','m shoe-warn','Check this one: runs noted with this shoe up to '+rt.md(i.asOf.slice(0,10))+' add up to '+Math.round(o.had)+' km, more than the '+before+' km entered.'));wrap.append(row)});
  const hasRoles=Object.values(info).some(i=>i.rot||i.cold);
- const foot=none?mk('p','note',none+' run'+(none===1?'':'s')+' ('+Math.round(noneKm)+' km) have no shoe. '+(hasRoles?'Likely shoes start from your first run with a shoe noted, so earlier runs stay blank; put their distance in a shoe’s “km before” in Settings if you know it.':'Mark shoes as rotation or cold in Settings and runs from your first noted shoe on get a likely shoe.')):'';
+ const foot=none?mk('p','note',none+' run'+(none===1?'':'s')+' ('+Math.round(noneKm)+' km) have no shoe. '+(hasRoles?'Likely shoes start from your first run with a shoe noted, so earlier runs stay blank; a shoe’s “km so far” in Settings covers them.':'Mark shoes as rotation or cold in Settings and runs from your first noted shoe on get a likely shoe.')):'';
  el.replaceChildren(wrap,...(foot?[foot]:[]))});
 
 dash.draw('swim',el=>{if(!need(el,'swimsTyped'))return;const s=rt.sum(),rows=rt.W(dash.data('swimsTyped').data).filter(r=>r.swolf!=null&&r.dist>=950&&r.dist<=1100),H=320,m={l:40,r:14,t:16,b:30};

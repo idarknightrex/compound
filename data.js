@@ -81,8 +81,8 @@
       name: s.name || '',
       timeZone: s.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone,
       start, asof, cut, blocks, shoeColors,
-      // shoe roles from Settings: rotation, cold, km before the log, retire at, retired
-      shoeInfo: s.shoeInfo || {}, coldBelow: s.coldBelow != null && s.coldBelow !== '' ? +s.coldBelow : 0,
+      // shoe roles from Settings: rotation, cold, km so far and when that was true, retire at, retired
+      shoeInfo: Object.fromEntries(Object.entries(s.shoeInfo || {}).map(([n, i]) => [n, Object.assign({}, i, {asOf: CompoundSync.shoeAsOf(s, n)})])), coldBelow: s.coldBelow != null && s.coldBelow !== '' ? +s.coldBelow : 0,
       // activities you have promoted next to runs and swims (Settings, Main activities)
       main: (Array.isArray(s.main) ? s.main : []).map(String).filter(Boolean),
       // heart rate runs lower in the water: swims are scored against a ceiling this many bpm below hrMax

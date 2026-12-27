@@ -122,6 +122,10 @@
       const go = () => { const d = document.querySelector('dialog[open]'); if (d) d.addEventListener('close', () => setTimeout(go, 300), {once: true}); else location.reload(); };
       go();
     });
-    window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js', {updateViaCache: 'none'}).catch(e => console.warn('offline copy unavailable', e)); });
+    window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js', {updateViaCache: 'none'}).then(reg => {
+      // a tab left open never asks on its own: check when you come back to it, at most once a minute
+      let last = Date.now();
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - last > 6e4) { last = Date.now(); reg.update().catch(() => {}); } });
+    }).catch(e => console.warn('offline copy unavailable', e)); });
   }
 })();

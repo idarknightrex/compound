@@ -42,7 +42,7 @@
       const keys = new Set(opts.onlyNew), newest = all.length ? all[0].date : '';
       const cutoff = newest ? new Date(Date.parse(newest + 'T00:00:00Z') - 13 * 864e5).toISOString().slice(0, 10) : '';
       list = all.filter(r => keys.has(r.start + '|' + r.kind) && r.date >= cutoff &&
-        (r.kind === 'run' ? !r.note.shoe : r.kind === 'swim' ? !r.note.lane : (r.type === 'Session' && !r.note.type)));
+        (r.kind === 'run' ? !r.note.shoe || ((r.temp_c === '' || r.temp_c == null) && r.note.temp_c == null) : r.kind === 'swim' ? !r.note.lane : (r.type === 'Session' && !r.note.type)));
     } else if (opts.date) list = all.filter(r => r.date === opts.date && (!opts.kind || r.kind === opts.kind));
     else list = all.filter(r => r.kind === 'run' || r.kind === 'swim' || (r.type === 'Session' && !r.note.type)).slice(0, 20);
     if ((opts.onlyNew || opts.date) && !list.length) return false;
@@ -75,9 +75,9 @@
         add.addEventListener('change', () => { const v = add.value.trim(); if (!v) return; added.add(v); shoes.includes(v) || shoes.push(v); add.hidden = true; document.querySelectorAll('dialog.notes select[aria-label^="Shoe"]').forEach(s => s.dispatchEvent(new Event('refill'))); sel.value = v; });
         sel.addEventListener('refill', () => { const v = sel.value; fill(); if (v && v !== '__add') sel.value = v; });
         const eff = effortPicker(r);
-        // only when the watch saved no temperature, or you have entered one already
+        // only when the files hold no temperature, or you have entered one already
         const had = r.temp_c === '' || r.temp_c == null, was = r.note.temp_c == null ? '' : String(r.note.temp_c);
-        const temp = had || was !== '' ? el('input', {type: 'number', step: '0.1', min: -50, max: 50, value: was, placeholder: '°C', 'aria-label': 'Temperature for ' + md(r.date) + ', degrees Celsius', class: 'set-num'}) : null;
+        const temp = had || was !== '' ? el('input', {type: 'number', step: '0.1', min: -50, max: 50, value: was, placeholder: '–', 'aria-label': 'Temperature for ' + md(r.date) + ', degrees Celsius', class: 'set-num'}) : null;
         get = () => {
           const v = sel.value === '__add' ? add.value.trim() : sel.value, out = {};
           if (v !== (r.note.shoe || '')) out.shoe = v;
@@ -85,7 +85,7 @@
           if (temp && temp.value !== was) out.temp_c = temp.value;
           return Object.keys(out).length ? out : null;
         };
-        rows.append(el('div', {class: 'nt-row'}, head, el('div', {class: 'nt-in'}, sel, add, eff, ...(temp ? [el('label', {class: 'nt-t'}, 'Temperature ', temp, ' °C')] : []))));
+        rows.append(el('div', {class: 'nt-row'}, head, el('div', {class: 'nt-in'}, sel, add, eff, ...(temp ? [el('label', {class: 'nt-t'}, had ? 'No temperature in files. Add: ' : 'Temperature ', temp, ' °C')] : []))));
       } else if (r.kind !== 'swim'){
         // any other session: what it was (the export may only say "Workout") and its effort
         const known = Array.from(new Set(['Hockey', 'Skating', 'Yoga', 'Rolling', 'Strength', 'Cycling', 'Hiking', 'Walking'].concat(all.map(x => x.note.type || (x.kind !== 'run' && x.kind !== 'swim' && x.type !== 'Session' ? x.type : '')).filter(Boolean)))).sort();

@@ -30,4 +30,9 @@ let cl1=S.upsertNotes(a,[{date:'2026-12-20',kind:'run',start:'07:10',shoe:''}],T
 ok(S.mergeNotes([{date:'d',kind:'run',start:'07:00',shoe:'A'}],[{date:'d',kind:'run',start:'17:00',shoe:'B'}],0,1).length,2);
 // hand edit in csv
 let hn=cl(a);hn[0].effort='7';ok(S.mergeNotes(a,hn,0,T+50)[0].effort,'7');
+// a shoe's km so far: old figures take the time they were entered, new ones keep their own date, both travel
+const od={timeZone:'UTC',shoeInfo:{G:{before:577}},edits:{'shoe:G':Date.parse('2026-12-26T14:46:15Z')},savedAt:'2026-12-26T15:00:00Z'};
+ok(S.shoeAsOf(od,'G'),'2026-12-26T14:46');ok(S.shoeAsOf({shoeInfo:{G:{before:5,asOf:'2026-01-02T23:59'}}},'G'),'2026-01-02T23:59');ok(S.shoeAsOf({shoeInfo:{G:{}}},'G'),undefined);
+const nw={timeZone:'UTC',shoeInfo:{G:{before:588,asOf:'2026-12-27T16:00'}},edits:{'shoe:G':Date.parse('2026-12-27T16:00:00Z')},savedAt:'2026-12-27T16:00:00Z'};
+ok(S.mergeSettings(od,cl(nw),0).shoeInfo.G,{before:588,asOf:'2026-12-27T16:00'});ok(S.mergeSettings(nw,cl(od),9e15).shoeInfo.G,{before:588,asOf:'2026-12-27T16:00'});
 console.log(n+' sync checks passed');

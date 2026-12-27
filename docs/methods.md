@@ -92,6 +92,8 @@ Most runs are not noted with a shoe. From the first run that has a shoe noted, a
 
 Retired shoes are skipped, and a noted shoe is never changed. Likely shoes are labelled as likely wherever they appear and counted apart from noted ones in the shoe tracker. Runs before the first noted shoe stay blank, because a rotation needs a starting point.
 
+**Shoe distance** is the "km so far" entered in Settings plus noted and likely runs that started after that figure was entered (or after the date set beside it). The figure is a total to date, as another app or a worn-in guess would give it, so earlier logged runs are already inside it. Figures entered before 0.9.38 had no date and use the time that shoe's settings were last saved. When runs noted up to that date add up to more than the figure, the tracker says so.
+
 *Judgement call.* Strict alternation is a simplification; real rotations skip turns. The "likely" label is there so it is never read as a record.
 
 ### 1.12 Settings and notes across devices
@@ -284,7 +286,7 @@ Load is the measure from 6.1 to 6.4: heart-rate load, or minutes × rating × KE
 
 A run or swim with no heart rate borrows the median of your runs or swims, so it is not counted as nothing. The ratio needs 28 days of data. It always uses the latest data, whatever window is picked.
 
-The two levels answer different questions: overall can hold steady while running rises, if swimming or walking falls by as much. This has the shape of the acute:chronic workload ratio (Hulin et al., 2016), which has well-documented statistical and conceptual problems as a risk predictor (Impellizzeri et al., 2020). It is shown as context, not as an injury risk, and has no warning line. The day panel keeps a simpler figure for any past day: running distance over the same two spans.
+The two levels answer different questions: overall can hold steady while running rises, if swimming or walking falls by as much. This has the shape of the acute:chronic workload ratio (Hulin et al., 2016), which has well-documented statistical and conceptual problems as a risk predictor (Impellizzeri et al., 2020). It is shown as context, not as an injury risk, and has no warning line.
 
 ---
 

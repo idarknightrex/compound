@@ -71,7 +71,7 @@ Notation: HRR = (HR − HRrest) / (HRmax − HRrest), with HRmax and HRrest from
 
 **Shoes**
 - Likely shoe (runs with none noted, from your first noted shoe on): the cold shoe if colder than the cold line, else the next shoe in your rotation. Always labelled likely.
-- Shoe km = km before the log + noted km + likely km, against the retire line from Settings.
+- Shoe km = the km so far you entered, on its date + noted and likely km from runs after that, against the retire line from Settings.
 
 **Per run**
 - Pace = elapsed time / distance. Watts per beat = average power / average HR.

@@ -104,7 +104,7 @@
     if (result.failed.length) lines.push(el('details', {class: 'imp-skip', open: ''},
       el('summary', {}, 'Could not read ' + result.failed.length + (result.failed.length === 1 ? ' file' : ' files') + '. The rest of the import is fine. Show the files and the reason'),
       el('ul', {}, result.failed.map(n => el('li', {}, n)))));
-    lines.push('Show my data asks about any new runs or swims with no shoe or lane, then opens the page.');
+    lines.push('Show my data asks about any new runs or swims missing a shoe, lane or temperature, then opens the page.');
     ui.done(lines, result.records.filter(r => r.kind === 'run' || r.kind === 'swim').map(r => r.start + '|' + r.kind));
   }
 

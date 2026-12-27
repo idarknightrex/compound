@@ -65,7 +65,7 @@
     s.blocks.forEach(addBlock);
 
     /* shoes: colour, whether it is in the everyday rotation, whether it is the cold-weather shoe,
-       km it had before your log starts, the km you plan to retire it at, and whether it is retired */
+       km it had on a given date (runs after that are added), the km you plan to retire it at, and whether it is retired */
     s.shoeInfo = s.shoeInfo || {};
     const shoeRows = el('div', {class: 'set-rows'});
     const names = Array.from(new Set(Object.keys(s.shoes).concat(shoesInData || []))).filter(Boolean);
@@ -75,12 +75,16 @@
       const i = s.shoeInfo[n] || {};
       const c = el('input', {type: 'color', value: s.shoes[n] || auto[n] || '#9ca3af', 'aria-label': 'Colour for ' + n});
       const [rot, rotL] = chk(i.rot, 'Rotation'), [cold, coldL] = chk(i.cold, 'Cold'), [ret, retL] = chk(i.retired, 'Retired');
-      const before = el('input', {type: 'number', min: 0, step: 1, value: i.before || '', placeholder: '0', inputmode: 'numeric', 'aria-label': 'km on ' + n + ' before your log', class: 'set-num'});
+      const before = el('input', {type: 'number', min: 0, step: 1, value: i.before || '', placeholder: '0', inputmode: 'numeric', 'aria-label': 'km so far on ' + n, class: 'set-num'});
+      let asOf = CompoundSync.shoeAsOf(s, n) || '';
+      const now = () => CompoundSync.localStamp(Date.now(), s.timeZone), on = el('input', {type: 'date', value: asOf.slice(0, 10), 'aria-label': 'Date the km so far on ' + n + ' was true'});
+      before.addEventListener('input', () => { asOf = +before.value ? now() : ''; on.value = asOf.slice(0, 10); });
+      on.addEventListener('change', () => { asOf = !on.value ? '' : on.value === now().slice(0, 10) ? now() : on.value + 'T23:59'; });
       const at = el('input', {type: 'number', min: 0, step: 10, value: i.retireKm || '', placeholder: '700', inputmode: 'numeric', 'aria-label': 'Retire ' + n + ' at km', class: 'set-num'});
       const row = el('div', {class: 'set-row shoe'}, el('span', {class: 'set-shoe'}, n), c, rotL, coldL,
-        el('label', {class: 'set-chk'}, 'km before ', before), el('label', {class: 'set-chk'}, 'retire at ', at), retL);
+        el('label', {class: 'set-chk'}, 'km so far ', before), el('label', {class: 'set-chk'}, 'as of ', on), el('label', {class: 'set-chk'}, 'retire at ', at), retL);
       row._get = () => [n, c.value, {rot: rot.checked || undefined, cold: cold.checked || undefined, retired: ret.checked || undefined,
-        before: +before.value || undefined, retireKm: +at.value || undefined}];
+        before: +before.value || undefined, asOf: +before.value && asOf ? asOf : undefined, retireKm: +at.value || undefined}];
       shoeRows.append(row);
     };
     names.forEach(addShoe);
@@ -173,7 +177,7 @@
           blockRows,
           el('button', {type: 'button', class: 'set-add', onclick: () => addBlock({})}, 'Add a block')),
         el('fieldset', {}, el('legend', {}, 'Shoes'),
-          el('p', {class: 'set-h'}, 'A run without a shoe note gets a likely shoe: the cold shoe when the run was colder than the line below, otherwise the next shoe in your rotation after the last one you wore. Likely shoes are marked as likely everywhere and counted apart from the ones you noted.'),
+          el('p', {class: 'set-h'}, 'A run without a shoe note gets a likely shoe: the cold shoe when the run was colder than the line below, otherwise the next shoe in your rotation after the last one you wore. Likely shoes are marked as likely everywhere and counted apart from the ones you noted. For “km so far”, enter the total another app shows; only runs after that date are added.'),
           shoeRows,
           el('div', {class: 'set-row'}, newShoe, el('button', {type: 'button', class: 'set-add', onclick: addNew}, 'Add a shoe')),
           el('div', {class: 'set-grid'}, field('Cold shoe below', coldBelow, '°C. Runs colder than this get the cold shoe.'))),
