@@ -17,7 +17,7 @@ Where a rule is a judgement call rather than something taken from a study, it sa
 ## 1. Reading the files
 
 ### 1.1 One session, many files
-The same workout can arrive as a per-workout CSV, inside a Health Export Kit JSON or Markdown export, and from a second app (Strava, Garmin). Sessions of the same kind (run, swim, or anything else) that start within 10 minutes of each other are one session. The record kept is the one with the highest score:
+The same workout can arrive as a per-workout CSV, inside a Health Export Kit JSON or Markdown export, and from a second app (Strava, Garmin). Sessions of the same kind (run, swim, or anything else) that start within 10 minutes of each other and overlap in time are one session. The record kept is the one with the highest score:
 
 ```
 score = 100 if per-second CSV, 50 if FIT/TCX/GPX, 0 otherwise
@@ -182,7 +182,9 @@ Within a class: percentile ranks of power, cadence, pace (faster ranks higher) a
 Best-minute power and best-minute pace are ranked against every run with per-second data.
 
 ### 4.4 Swim ranks
-Swims are grouped by distance (under 1,100 m, under 1,400 m, otherwise longer) and by stroke mix, using the freestyle share of lengths: under 15% is mostly breaststroke, under 40% is mixed, otherwise half freestyle. Within a group of clear-lane swims, SWOLF and total time are ranked, with lower values better. Shared and busy swims are shown but not ranked.
+Swims are grouped by distance (under 900 m, only with the same distance; then under 1,100 m, under 1,400 m, otherwise longer) and by stroke mix, using the freestyle share of lengths: under 15% is mostly breaststroke, under 40% is mixed, otherwise half freestyle. Within a group of clear-lane swims, SWOLF and total time are ranked, with lower values better. Shared and busy swims are shown but not ranked.
+
+In the mosaic, a swim earns the yellow edge when its SWOLF or total time beats at least 80% of the *other* swims in its group (at least 4 of them, shared and busy lanes left out of the comparison). A shared or busy swim is still not ranked, but it can earn the edge against clear-lane swims, since the conditions were harder. Water temperature is not recorded, so it is not allowed for.
 
 ### 4.5 Recent against older
 Peak tiles compare the mean of the last 5 sessions with the mean of the sessions before them.

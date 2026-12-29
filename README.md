@@ -61,7 +61,7 @@ Every figure is computed in your browser from your own files. The formulas are b
 Notation: HRR = (HR − HRrest) / (HRmax − HRrest), with HRmax and HRrest from Settings. A **percentile rank** is the share of comparable sessions a value beats, given only when there are 5 or more.
 
 **Cleaning**
-- Same session in several files: same kind, start within 10 minutes → one session; the most detailed source wins and fills its blanks from the others.
+- Same session in several files: same kind, start within 10 minutes and overlapping → one session (one that starts after another ends is always its own); the most detailed source wins and fills its blanks from the others.
 - Moving: speed > 0.8 m/s. Running minute: mean ≥ 1.8 m/s, no second < 1.0 m/s, after the first minute.
 - Power glitch: drop a second where power > 1.5 × (Σpower / Σspeed) × speed + 30 W.
 - Heart rate left out: the first 60 s; any second with |HR − steps per minute| ≤ 4; and stretches where heart rate followed the step rate (or half of it), then broke away by ≥ 15 bpm while pace (±10%) and cadence (±5%) held.

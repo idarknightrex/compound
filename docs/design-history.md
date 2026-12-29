@@ -97,6 +97,8 @@ Significant design changes from here on, newest first. One entry per change that
 
 Format: `version · date · what changed · why`.
 
+- **0.9.42 · 2026-12-29** · Swims can earn the mosaic's yellow edge: SWOLF or total time in the top fifth for the distance and stroke mix. A shared-lane swim can earn it too, judged against clear-lane swims. · The best SWOLF in the author's log looked like any other swim, because only runs were ever given the edge.
+- **0.9.41 · 2026-12-29** · Every session has its own shape on the mosaic, on its own edge of the day; logged walks are outlined. Two sessions are only treated as duplicates when they overlap in time. · A start and an end make an activity, whatever its type. The map drew only the longer of two runs, and a short session begun minutes after another could have been merged into it.
 - **0.9.40 · 2026-12-29** · Sessions are matched by date and start time everywhere, not date alone. Swims under 900 m are ranked only against swims of the same distance. · Two swims in one morning showed the first one's effort, ranks and stroke mix on both cards, and a 50 m swim was ranked for time against 1000 m swims.
 - **0.9.39 · 2026-12-29** · Lane notes rebuilt: the lane at the start plus any number of changes, shown again when reopened. A problem in Notes is named on screen. · Saving failed with no message when an import held a very short swim, and reopening a swim with a lane change then saving erased the change.
 - **Tried, not shipped · 2026-12-27** · The whole app as one HTML file that runs from disk (about 600 KB, works in Chrome). · It cannot update itself or be recalled, browsers let local files share storage, and the hosted page already works offline.

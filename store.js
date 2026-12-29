@@ -66,13 +66,16 @@
 
   function dedupe(records){
     // the same session can arrive as a per-workout file, in a JSON export, in a Markdown export,
-    // and from a second app (e.g. Garmin Connect). Same kind, starts within 10 minutes: one session.
+    // and from a second app (e.g. Garmin Connect). Same kind, starts within 10 minutes and overlapping in time: one session.
+    // One that starts after the other has ended is a new activity, however soon and whatever its type.
     const groupKey = r => r.kind === 'run' || r.kind === 'swim' ? r.kind : 'other';   // a walk saved as a generic session elsewhere is still one session
+    const mins = r => +r.duration_min > 0 ? +r.duration_min : +r.minutes > 0 ? +r.minutes : +r.distance_km > 0 && +r.pace_s_per_km > 0 ? r.distance_km * r.pace_s_per_km / 60 : 0;
+    const sameOne = (a, b) => { const gap = when(b) - when(a); return gap <= 10 * 60e3 && (gap <= 60e3 || !mins(a) || gap < mins(a) * 60e3); };   // a starts first
     const sorted = records.slice().sort((a, b) => when(a) - when(b)), out = [];
     const open = {};
     sorted.forEach(r => {
       const g = groupKey(r), cur = open[g];
-      if (cur && Math.abs(when(r) - when(cur[0])) <= 10 * 60e3) cur.push(r);
+      if (cur && sameOne(cur[0], r)) cur.push(r);
       else { if (cur) out.push(cur); open[g] = [r]; }
     });
     Object.values(open).forEach(c => out.push(c));
