@@ -200,6 +200,10 @@ dialog.notes .nt-pill{display:inline-flex;gap:4px;align-items:center;border:1px 
 dialog.notes .nt-pill:has(input:checked){border-color:var(--color-fg);font-weight:600}
 dialog.notes .nt-change{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 dialog.notes .nt-change input{width:70px}
+dialog.notes .nt-changes{display:grid;gap:6px}
+@media (max-width:560px){dialog.notes .nt-change{flex-wrap:nowrap}dialog.notes .nt-change .nt-t{white-space:nowrap}dialog.notes .nt-change input{width:56px;padding:6px}dialog.notes .nt-change select{flex:1 1 0;min-width:0}}
+dialog.notes .nt-more{justify-self:start;align-self:flex-start;font-size:13px}
+dialog.notes .set-msg:not(:empty){font-weight:600}
 @media (max-width:560px){dialog.notes .nt-row{grid-template-columns:1fr}}
 .rt .sup .ver{text-transform:none;letter-spacing:0;font-variant-numeric:tabular-nums}
 dialog.importer .imp-skip{margin-top:6px}
