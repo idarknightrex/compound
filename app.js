@@ -18,7 +18,7 @@
 
 window.startApp=function(){
 
-dash.calc('swimsTyped',{title:'Swims, typed',description:'Swim master with numbers converted.',inputs:['swims'],fn:(swims)=>swims.map(r=>({date:r.date,dist:+r.distance_m,swolf:r.avg_swolf===''||r.avg_swolf==null?null:+r.avg_swolf,hr:+r.avg_hr_bpm,lane:r.lane}))});
+dash.calc('swimsTyped',{title:'Swims, typed',description:'Swim master with numbers converted.',inputs:['swims'],fn:(swims)=>swims.map(r=>({date:r.date,start:r.start||'',dist:+r.distance_m,swolf:r.avg_swolf===''||r.avg_swolf==null?null:+r.avg_swolf,hr:+r.avg_hr_bpm,lane:r.lane}))});
 dash.calc('weekly',{title:'Weekly run km and efficiency',description:'Run km, run count and watts per bpm by Monday-to-Sunday week .',inputs:['runs'],fn:(runs)=>{
  const day=864e5,D=s=>Date.UTC(+s.slice(0,4),+s.slice(5,7)-1,+s.slice(8,10));
  const mon=t=>t-((new Date(t).getUTCDay()+6)%7)*day;
@@ -44,24 +44,24 @@ dash.calc('tempStats',{title:'Temperature relationships',description:'Straight-l
  const a=fit('power'),e=fit('eff'),c=fit('pace'),r2=x=>Math.round(x*100)/100;
  return [{n:n,rPower:r2(a.r),slopePower:r2(a.b),interceptPower:r2(a.a),rEff:r2(e.r),slopeEff:Math.round(e.b*1000)/1000,interceptEff:r2(e.a),rPace:r2(c.r),slopePace:r2(c.b)}];}});
 dash.calc('tapestry',{title:'Tapestry runs',description:'Every run with percentile ranks of power, cadence, pace and watts per bpm, plus shoe and temperature, and hold: the watts-per-bpm change across the middle 80% of the run.',inputs:['runs','peaks'],fn:(runs,pk)=>{
- const HM={};pk.forEach(q=>{if(q.low60_w!==''&&q.low60_w!=null&&+q.avg_power_w>0&&Number.isFinite(+q.low60_w))HM[q.date]=Math.round((+q.p60_w-+q.low60_w)/+q.avg_power_w*1000)/10});const hv=Object.values(HM);
+ const HM={};pk.forEach(q=>{if(q.low60_w!==''&&q.low60_w!=null&&+q.avg_power_w>0&&Number.isFinite(+q.low60_w))HM[rt.key(q)]=Math.round((+q.p60_w-+q.low60_w)/+q.avg_power_w*1000)/10});const hv=Object.values(HM);
  const D=s=>Date.UTC(+s.slice(0,4),+s.slice(5,7)-1,+s.slice(8,10));
- const R=runs.map(r=>({date:r.date,t:D(r.date),km:+r.distance_km,pace:+r.pace_s_per_km,power:+r.avg_power_w,hr:+r.avg_hr_bpm,cad:+r.cadence_spm,shoe:r.shoe||'',temp:r.temp_c===''||r.temp_c==null?null:+r.temp_c})).filter(r=>r.t>=D(CFG.start)&&r.pace>0&&r.power>0&&r.hr>0&&r.cad>0).sort((a,b)=>a.t-b.t);
+ const R=runs.map(r=>({date:r.date,start:r.start||'',t:D(r.date),km:+r.distance_km,pace:+r.pace_s_per_km,power:+r.avg_power_w,hr:+r.avg_hr_bpm,cad:+r.cadence_spm,shoe:r.shoe||'',temp:r.temp_c===''||r.temp_c==null?null:+r.temp_c})).filter(r=>r.t>=D(CFG.start)&&r.pace>0&&r.power>0&&r.hr>0&&r.cad>0).sort((a,b)=>a.t-b.t);
  const cl=CFG.classOf;
  R.forEach(r=>{r.eff=r.power/r.hr;r.cls=cl(r.km)});const grp={};R.forEach(r=>{(grp[r.cls]=grp[r.cls]||[]).push(r)});
  const pc=(k,sign)=>Object.values(grp).forEach(g=>{const v=g.map(r=>sign*r[k]).sort((a,b)=>a-b);g.forEach(r=>{const x=sign*r[k];r['p_'+k]=g.length<5?null:Math.round(v.filter(y=>y<x).length/(g.length-1)*100)/100})});
  pc('power',1);pc('cad',1);pc('pace',-1);pc('eff',1);
  const last=R.length?R[R.length-1].date:'';
- return R.map(r=>({date:r.date,km:r.km,pace:r.pace,power:r.power,shoe:r.shoe,temp:r.temp,pPower:r.p_power,pCad:r.p_cad,pPace:r.p_pace,pEff:r.p_eff,cls:r.cls,clsN:grp[r.cls].length,cad:r.cad,hr:r.hr,hold:HM[r.date]==null?null:HM[r.date],latest:r.date===last}));}});
+ return R.map(r=>({date:r.date,start:r.start,km:r.km,pace:r.pace,power:r.power,shoe:r.shoe,temp:r.temp,pPower:r.p_power,pCad:r.p_cad,pPace:r.p_pace,pEff:r.p_eff,cls:r.cls,clsN:grp[r.cls].length,cad:r.cad,hr:r.hr,hold:HM[rt.key(r)]==null?null:HM[rt.key(r)],latest:r.date===last}));}});
 dash.calc('swimRank',{title:'Swims by stroke mix',description:'Each swim ranked on SWOLF and total time against clear-lane swims of the same distance and stroke mix.',inputs:['swims'],fn:(swims)=>{
- const S=swims.map(r=>({date:r.date,dist:+r.distance_m,swolf:r.avg_swolf===''||r.avg_swolf==null?null:+r.avg_swolf,time:+r.duration_min,hr:+r.avg_hr_bpm,lane:r.lane,breast:r.breast_len===''||r.breast_len==null?null:+r.breast_len,free:r.free_len===''||r.free_len==null?null:+r.free_len}));
- S.forEach(r=>{r.bucket=r.dist<1100?1000:r.dist<1400?1250:1500;const tot=(r.breast==null||r.free==null)?0:r.breast+r.free;const f=tot?r.free/tot:null;r.mix=f==null?'mix unknown':f<.15?'mostly breaststroke':f<.4?'mixed':'half freestyle'});
+ const S=swims.map(r=>({date:r.date,start:r.start||'',dist:+r.distance_m,swolf:r.avg_swolf===''||r.avg_swolf==null?null:+r.avg_swolf,time:+r.duration_min,hr:+r.avg_hr_bpm,lane:r.lane,breast:r.breast_len===''||r.breast_len==null?null:+r.breast_len,free:r.free_len===''||r.free_len==null?null:+r.free_len}));
+ S.forEach(r=>{r.bucket=r.dist<900?r.dist:r.dist<1100?1000:r.dist<1400?1250:1500;const tot=(r.breast==null||r.free==null)?0:r.breast+r.free;const f=tot?r.free/tot:null;r.mix=f==null?'mix unknown':f<.15?'mostly breaststroke':f<.4?'mixed':'half freestyle'});
  const grp={};S.forEach(r=>{if(r.lane!=='shared'&&r.lane!=='busy'&&r.swolf!=null&&r.mix!=='mix unknown'){const k=r.bucket+'|'+r.mix;(grp[k]=grp[k]||[]).push(r)}});
  S.forEach(r=>{const g=r.lane!=='shared'&&r.lane!=='busy'&&r.swolf!=null&&r.mix!=='mix unknown'?grp[r.bucket+'|'+r.mix]:null;r.n=g?g.length:0;
   r.pSwolf=g&&g.length>=5?Math.round(g.filter(x=>x.swolf>r.swolf).length/(g.length-1)*100)/100:null;
   r.pTime=g&&g.length>=5?Math.round(g.filter(x=>x.time>r.time).length/(g.length-1)*100)/100:null});
  return S.sort((a,b)=>a.date<b.date?-1:1);}});
-dash.calc('strokeRows',{title:'Strokes per swim',description:'Per-stroke averages for each swim with a raw length file.',inputs:['strokes'],fn:(s)=>s.map(r=>({date:r.date,stroke:r.stroke,n:+r.lengths,swolf:+r.swolf,time:+r.time_s,strokes:+r.strokes,inMaster:r.in_master==='yes'}))});
+dash.calc('strokeRows',{title:'Strokes per swim',description:'Per-stroke averages for each swim with a raw length file.',inputs:['strokes'],fn:(s)=>s.map(r=>({date:r.date,start:r.start||'',stroke:r.stroke,n:+r.lengths,swolf:+r.swolf,time:+r.time_s,strokes:+r.strokes,inMaster:r.in_master==='yes'}))});
 dash.calc('strokeText',{title:'Free-length pace by volume',description:'Seconds per freestyle length, grouped by how many freestyle lengths were swum.',inputs:['strokeRows'],fn:(R)=>{
  const med=a=>{a=a.filter(Number.isFinite).sort((x,y)=>x-y);const n=a.length;return n?(n%2?a[(n-1)/2]:(a[n/2-1]+a[n/2])/2):null};
  const q=(a,p)=>{a=a.filter(Number.isFinite).sort((x,y)=>x-y);return a.length?a[Math.min(a.length-1,Math.floor(p*(a.length-1)+.5))]:null};
@@ -72,12 +72,12 @@ dash.calc('strokeText',{title:'Free-length pace by volume',description:'Seconds 
  const first=bands[0],last=bands[bands.length-1];
  return [{bands,breastMed:r1(med(bt)),breastLo:r1(q(bt,.1)),breastHi:r1(q(bt,.9)),rise:bands.length>1?r1(last.t-first.t):null,nSwims:new Set(R.map(r=>r.date)).size}];}});
 dash.calc('peakRank',{title:'Burst peaks',description:'Best 1-minute power and pace of each run with second-by-second data, ranked against every run in the log that has that data.',inputs:['peaks'],fn:(pk)=>{
- const P=pk.map(r=>({date:r.date,km:+r.km,ap:+r.avg_power_w,apace:+r.avg_pace_s_per_km,p60:+r.p60_w,pace60:+r.pace60_s_per_km})).filter(r=>r.p60>0&&r.pace60>0&&r.ap>0);
+ const P=pk.map(r=>({date:r.date,start:r.start||'',km:+r.km,ap:+r.avg_power_w,apace:+r.avg_pace_s_per_km,p60:+r.p60_w,pace60:+r.pace60_s_per_km})).filter(r=>r.p60>0&&r.pace60>0&&r.ap>0);
  const n=P.length,pc=(k,s)=>r=>n<5?null:Math.round(P.filter(x=>s*x[k]<s*r[k]).length/(n-1)*100)/100;
  const fp=pc('p60',1),fq=pc('pace60',-1);
- return P.sort((a,b)=>a.date<b.date?-1:1).map(r=>({date:r.date,km:r.km,p60:r.p60,pace60:r.pace60,gapW:Math.round((r.p60/r.ap-1)*100),gapPace:Math.round(r.apace-r.pace60),pPow:fp(r),pPace:fq(r),n:n}))}});
-dash.calc('peakRuns',{title:'Run peaks',description:'Best minute of power and pace per run with per-second data, beside the run average.',inputs:['peaks'],fn:(pk)=>pk.map(r=>{const nn=v=>v===''||v==null||!Number.isFinite(+v)?null:+v;const o={date:r.date,km:+r.km,pPow:+r.p60_w,aPow:+r.avg_power_w,pPace:+r.pace60_s_per_km,aPace:+r.avg_pace_s_per_km,lPow:nn(r.low60_w),lPace:nn(r.lowpace60_s_per_km)};o.gPow=o.lPow==null?null:Math.round(o.pPow-o.lPow);o.gPace=o.lPace==null?null:Math.round(o.lPace-o.pPace);o.hrx=r.hr_excl||'';o.mPowHi=nn(r.p90_w);o.mPowLo=nn(r.p10_w);o.mPaceHi=nn(r.pace10_s_per_km);o.mPaceLo=nn(r.pace90_s_per_km);o.hold=nn(r.hold_pct);o.drift=nn(r.hr_drift_bpm);o.pw=[nn(r.pw1),nn(r.pw2),nn(r.pw3)];o.hr=[nn(r.hr1),nn(r.hr2),nn(r.hr3)];o.gTh=o.pw[0]&&o.pw[2]&&o.hr[0]&&o.hr[2]?Math.round(((o.pw[2]/o.hr[2])/(o.pw[0]/o.hr[0])-1)*1000)/10:null;return o}).filter(r=>r.pPow>0&&r.pPace>0).sort((a,b)=>a.date<b.date?-1:1)});
-dash.calc('swimPeakRows',{title:'Swim peaks',description:'Best and worst SWOLF and fastest and slowest length per swim.',inputs:['swimPeaks'],fn:(s)=>{const n=v=>v===''||v==null||!Number.isFinite(+v)?null:+v;return s.map(r=>({date:r.date,dist:+r.dist_m,best:n(r.best_swolf),worst:n(r.worst_swolf),fast:n(r.fastest_lap_s),slow:n(r.slowest_lap_s),lane:r.lane,sw:[n(r.sw1),n(r.sw2),n(r.sw3)],sc:[n(r.sc1),n(r.sc2),n(r.sc3)],mSwHi:n(r.swolf10),mSwLo:n(r.swolf90),mLapHi:n(r.time10),mLapLo:n(r.time90)})).map(o=>({...o,gThS:o.sw[0]!=null&&o.sw[2]!=null?Math.round((o.sw[2]-o.sw[0])*10)/10:null,gBest:o.best!=null&&o.worst!=null?Math.round((o.worst-o.best)*10)/10:null,gLap:o.fast!=null&&o.slow!=null?Math.round((o.slow-o.fast)*10)/10:null})).sort((a,b)=>a.date<b.date?-1:1)}});
+ return P.sort((a,b)=>a.date<b.date?-1:1).map(r=>({date:r.date,start:r.start,km:r.km,p60:r.p60,pace60:r.pace60,gapW:Math.round((r.p60/r.ap-1)*100),gapPace:Math.round(r.apace-r.pace60),pPow:fp(r),pPace:fq(r),n:n}))}});
+dash.calc('peakRuns',{title:'Run peaks',description:'Best minute of power and pace per run with per-second data, beside the run average.',inputs:['peaks'],fn:(pk)=>pk.map(r=>{const nn=v=>v===''||v==null||!Number.isFinite(+v)?null:+v;const o={date:r.date,start:r.start||'',km:+r.km,pPow:+r.p60_w,aPow:+r.avg_power_w,pPace:+r.pace60_s_per_km,aPace:+r.avg_pace_s_per_km,lPow:nn(r.low60_w),lPace:nn(r.lowpace60_s_per_km)};o.gPow=o.lPow==null?null:Math.round(o.pPow-o.lPow);o.gPace=o.lPace==null?null:Math.round(o.lPace-o.pPace);o.hrx=r.hr_excl||'';o.mPowHi=nn(r.p90_w);o.mPowLo=nn(r.p10_w);o.mPaceHi=nn(r.pace10_s_per_km);o.mPaceLo=nn(r.pace90_s_per_km);o.hold=nn(r.hold_pct);o.drift=nn(r.hr_drift_bpm);o.pw=[nn(r.pw1),nn(r.pw2),nn(r.pw3)];o.hr=[nn(r.hr1),nn(r.hr2),nn(r.hr3)];o.gTh=o.pw[0]&&o.pw[2]&&o.hr[0]&&o.hr[2]?Math.round(((o.pw[2]/o.hr[2])/(o.pw[0]/o.hr[0])-1)*1000)/10:null;return o}).filter(r=>r.pPow>0&&r.pPace>0).sort((a,b)=>a.date<b.date?-1:1)});
+dash.calc('swimPeakRows',{title:'Swim peaks',description:'Best and worst SWOLF and fastest and slowest length per swim.',inputs:['swimPeaks'],fn:(s)=>{const n=v=>v===''||v==null||!Number.isFinite(+v)?null:+v;return s.map(r=>({date:r.date,start:r.start||'',dist:+r.dist_m,best:n(r.best_swolf),worst:n(r.worst_swolf),fast:n(r.fastest_lap_s),slow:n(r.slowest_lap_s),lane:r.lane,sw:[n(r.sw1),n(r.sw2),n(r.sw3)],sc:[n(r.sc1),n(r.sc2),n(r.sc3)],mSwHi:n(r.swolf10),mSwLo:n(r.swolf90),mLapHi:n(r.time10),mLapLo:n(r.time90)})).map(o=>({...o,gThS:o.sw[0]!=null&&o.sw[2]!=null?Math.round((o.sw[2]-o.sw[0])*10)/10:null,gBest:o.best!=null&&o.worst!=null?Math.round((o.worst-o.best)*10)/10:null,gLap:o.fast!=null&&o.slow!=null?Math.round((o.slow-o.fast)*10)/10:null})).sort((a,b)=>a.date<b.date?-1:1)}});
 window.pstats=(R,S)=>{
  if(!R.length&&!S.length)return [];
  const m=a=>a.length?a.reduce((s,x)=>s+x,0)/a.length:null,r1=x=>x==null?null:Math.round(x*10)/10;
@@ -87,9 +87,9 @@ window.pstats=(R,S)=>{
   nBest:bs.n,bsAll:r1(bs.all),bsRec:r1(bs.rec),wsAll:r1(ws.all),wsRec:r1(ws.rec),nSw:fl.n,flAll:r1(fl.all),flRec:r1(fl.rec),slAll:r1(sl.all),slRec:r1(sl.rec),lwAll:r1(lw.all),lwRec:r1(lw.rec),lwOld:r1(lw.old),gwAll:r1(gw.all),gwRec:r1(gw.rec),gwOld:r1(gw.old),lpAll:Math.round(lp.all),lpRec:Math.round(lp.rec),lpOld:Math.round(lp.old),gpAll:Math.round(gp.all),gpRec:Math.round(gp.rec),gpOld:Math.round(gp.old),sgAll:r1(sg.all),sgRec:r1(sg.rec),lgAll:r1(lg.all),lgRec:r1(lg.rec),nValley:lw.n}]};
 dash.calc('peakStats',{title:'Average peaks',description:'Average of the per-session peaks, all sessions and the last five, for run power and pace and swim SWOLF and length time.',inputs:['peakRuns','swimPeakRows'],fn:window.pstats});
 dash.calc('recent',{title:'Recent sessions',description:'The six most recent runs and swims.',inputs:['runs','swims'],fn:(runs,swims)=>{
- const A=runs.map(r=>({date:r.date,kind:'run',km:+r.distance_km,pace:+r.pace_s_per_km,power:+r.avg_power_w,hr:+r.avg_hr_bpm,shoe:r.shoe||'',likely:r.shoe_src==='likely',temp:r.temp_c===''||r.temp_c==null?null:+r.temp_c,swolf:null,lane:''}))
-  .concat(swims.map(r=>({date:r.date,kind:'swim',km:+r.distance_m/1000,pace:null,power:null,hr:+r.avg_hr_bpm,shoe:'',temp:null,swolf:r.avg_swolf===''?null:+r.avg_swolf,lane:r.lane,clear:r.clear_pct===''||r.clear_pct==null?null:+r.clear_pct,seq:r.lane_seq||'',dur:+r.duration_min,breast:r.breast_len===''||r.breast_len==null?null:+r.breast_len,free:r.free_len===''||r.free_len==null?null:+r.free_len})));
- return A.sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:(a.kind<b.kind?1:-1)).slice(0,6);}});
+ const A=runs.map(r=>({date:r.date,start:r.start||'',kind:'run',km:+r.distance_km,pace:+r.pace_s_per_km,power:+r.avg_power_w,hr:+r.avg_hr_bpm,shoe:r.shoe||'',likely:r.shoe_src==='likely',temp:r.temp_c===''||r.temp_c==null?null:+r.temp_c,swolf:null,lane:''}))
+  .concat(swims.map(r=>({date:r.date,start:r.start||'',kind:'swim',km:+r.distance_m/1000,pace:null,power:null,hr:+r.avg_hr_bpm,shoe:'',temp:null,swolf:r.avg_swolf===''?null:+r.avg_swolf,lane:r.lane,clear:r.clear_pct===''||r.clear_pct==null?null:+r.clear_pct,seq:r.lane_seq||'',dur:+r.duration_min,breast:r.breast_len===''||r.breast_len==null?null:+r.breast_len,free:r.free_len===''||r.free_len==null?null:+r.free_len})));
+ return A.sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:a.start!==b.start?(a.start<b.start?1:-1):(a.kind<b.kind?1:-1)).slice(0,6);}});
 /* one reading of a night, used everywhere: HRV and sleep HR against the median of the 28 logged nights before it (needs 10) */
 const readNight=(nights,date)=>{const num=v=>v===''||v==null||!Number.isFinite(+v)?null:+v,med=a=>{const s=a.filter(v=>v!=null).sort((x,y)=>x-y);if(!s.length)return null;const m=s.length>>1;return s.length%2?s[m]:(s[m-1]+s[m])/2};
  const N=nights.map(n=>({date:n.date,hr:num(n.sleep_hr),hrv:num(n.hrv)})).filter(n=>n.hr!=null||n.hrv!=null).sort((a,b)=>a.date<b.date?-1:1);
@@ -102,13 +102,13 @@ dash.calc('agree',{title:'Recovery against the session',description:'For each ru
  const num=v=>v===''||v==null||!Number.isFinite(+v)?null:+v,med=a=>{const s=a.filter(v=>v!=null).sort((x,y)=>x-y);if(!s.length)return null;const m=s.length>>1;return s.length%2?s[m]:(s[m-1]+s[m])/2};
  const rec=date=>readNight(nights,date)||{read:'none'};
  const out=[],cls=CFG.classOf||(()=>'all');
- const R=runs.map(r=>({date:r.date,km:num(r.distance_km),p:num(r.avg_power_w),h:num(r.avg_hr_bpm)})).filter(r=>r.km&&r.p&&r.h).sort((a,b)=>a.date<b.date?-1:1);
+ const R=runs.map(r=>({date:r.date,start:r.start||'',km:num(r.distance_km),p:num(r.avg_power_w),h:num(r.avg_hr_bpm)})).filter(r=>r.km&&r.p&&r.h).sort((a,b)=>a.date<b.date?-1:1);
  R.forEach((r,i)=>{const c=cls(r.km),prior=R.slice(0,i).filter(q=>cls(q.km)===c).slice(-15);if(prior.length<5)return;const e=r.p/r.h,m=med(prior.map(q=>q.p/q.h)),d=(e/m-1)*100;
-  out.push({date:r.date,kind:'run',perf:d>=3?'good':d<=-3?'poor':'typical',perfTxt:'watts per beat '+(d>0?'+':'')+(Math.round(d*10)/10)+'% against '+prior.length+' earlier '+c+' runs',...rec(r.date)})});
- const S=swims.map(r=>({date:r.date,m:num(r.distance_m),sw:num(r.avg_swolf),lane:r.lane||'unknown'})).filter(r=>r.sw).sort((a,b)=>a.date<b.date?-1:1);
+  out.push({date:r.date,start:r.start,kind:'run',perf:d>=3?'good':d<=-3?'poor':'typical',perfTxt:'watts per beat '+(d>0?'+':'')+(Math.round(d*10)/10)+'% against '+prior.length+' earlier '+c+' runs',...rec(r.date)})});
+ const S=swims.map(r=>({date:r.date,start:r.start||'',m:num(r.distance_m),sw:num(r.avg_swolf),lane:r.lane||'unknown'})).filter(r=>r.sw).sort((a,b)=>a.date<b.date?-1:1);
  const tier=l=>l==='shared'||l==='busy'?'crowded':l==='clear'?'clear':'unknown';
  S.forEach((r,i)=>{const prior=S.slice(0,i).filter(q=>tier(q.lane)===tier(r.lane)&&Math.abs(q.m-r.m)<=100).slice(-15);if(prior.length<4)return;const m=med(prior.map(q=>q.sw)),d=r.sw-m;
-  out.push({date:r.date,kind:'swim',perf:d<=-1?'good':d>=1?'poor':'typical',perfTxt:'SWOLF '+(d>0?'+':'')+(Math.round(d*10)/10)+' against '+prior.length+' earlier '+(tier(r.lane)==='crowded'?'shared or busy':tier(r.lane))+'-lane swims',...rec(r.date)})});
+  out.push({date:r.date,start:r.start,kind:'swim',perf:d<=-1?'good':d>=1?'poor':'typical',perfTxt:'SWOLF '+(d>0?'+':'')+(Math.round(d*10)/10)+' against '+prior.length+' earlier '+(tier(r.lane)==='crowded'?'shared or busy':tier(r.lane))+'-lane swims',...rec(r.date)})});
  out.forEach(o=>{o.tag=o.read==='none'||o.perf==='typical'||o.read==='typical'?'':o.read===o.perf?'agreed':'split'});
  return out.sort((a,b)=>a.date<b.date?-1:1)}});
 dash.calc('sleepStats',{title:'Sleep signals',description:'Latest night against the average of the nights logged: sleep HR, HR floor and HRV.',inputs:['sleep'],fn:(sleep)=>{
@@ -201,21 +201,24 @@ base:(el,h,label)=>{const W=Math.max(300,el.clientWidth||600);const svg=d3.creat
 (()=>{try{const od=dash.draw,ids=new Set(['winbar','extra','agree','sesskey','sessions','tapestry','weekly','eff','pw','ew','pwtxt','five','swim','lead','pkpow','pkpace','pkswolf','pklap','gpow','gpace','gswolf','glap','gthr','gths','gaptiles','peaktxt','peaktiles','stime','scount']);
  dash.draw=function(id,fn){return ids.has(id)?od.call(dash,id,el=>{rt._re[id]=()=>fn(el);fn(el)}):od.call(dash,id,fn)}}catch(e){}})();
 /* main activities beyond runs and swims (Settings, Main activities) */
-rt.agreeLine=r=>{const g=dash.data('agree');if(g.status!=='ok'||!g.data)return null;const a=g.data.find(q=>q.date===r.date&&q.kind===r.kind);if(!a||a.read==='none')return null;
+/* the same session in two tables: date, and start time whenever both have one (two swims in a day are two sessions) */
+rt.same=(q,r)=>q.date===r.date&&(!q.start||!r.start||q.start===r.start);
+rt.key=r=>r.date+'|'+(r.start||'');
+rt.agreeLine=r=>{const g=dash.data('agree');if(g.status!=='ok'||!g.data)return null;const a=g.data.find(q=>rt.same(q,r)&&q.kind===r.kind);if(!a||a.read==='none')return null;
  return 'Session '+a.perf+(a.tag==='agreed'?', and the night called it':a.tag==='split'?', and the night did not call it':'')};
 /* the night before a date, in words: read against the 28 nights before it where the agreement calc has it, else the raw numbers */
 rt.nightLine=(date)=>{const N=dash.data('nights');if(N.status!=='ok'||!N.data)return null;const n=readNight(N.data,date);if(!n)return null;
  const u=v=>v!=null?' (usual '+Math.round(v)+')':'';
  return {read:n.read,txt:'Night before: '+(n.read==='none'?'':(n.mixed?'mixed, HRV and sleep HR point opposite ways':n.read==='good'?'better than usual':n.read==='poor'?'below usual':'about usual')+' · ')+'HRV '+(n.hrv!=null?Math.round(n.hrv)+' ms':'–')+u(n.mv)+', sleep HR '+(n.hr!=null?Math.round(n.hr)+' bpm':'–')+u(n.mh)}};
 /* share of a run whose heart rate was set aside because it followed the step rate; exact from newer imports, else from the excluded minutes */
-rt.lockPct=date=>{const R=dash.data('runs'),r=R.status==='ok'&&R.data?R.data.find(q=>q.date===date):null;if(!r)return null;
+rt.lockPct=s=>{const R=dash.data('runs'),r=R.status==='ok'&&R.data?R.data.find(q=>rt.same(q,s)):null;if(!r)return null;
  if(r.lock_pct!==''&&r.lock_pct!=null&&Number.isFinite(+r.lock_pct))return {pct:+r.lock_pct,exact:true};
- const P=dash.data('peaks'),p=P.status==='ok'&&P.data?P.data.find(q=>q.date===date):null;if(!p)return null;if(!p.hr_excl)return {pct:0,exact:false};
+ const P=dash.data('peaks'),p=P.status==='ok'&&P.data?P.data.find(q=>rt.same(q,s)):null;if(!p)return null;if(!p.hr_excl)return {pct:0,exact:false};
  const m=String(p.hr_excl).split(' ').filter(Boolean).reduce((t,x)=>{const [a,b]=x.split('-').map(Number);return t+Math.max(0,b-a)},0),dur=(+r.distance_km)*(+r.pace_s_per_km)/60;
  return dur>0?{pct:Math.min(100,Math.round(m/dur*1000)/10),exact:false}:null};
 rt.thirdsLine=r=>{const j=a=>a.every(v=>v!=null)?a.join(' → '):null;
- if(r.kind==='run'){const g=dash.data('peakRuns');if(g.status!=='ok'||!g.data)return null;const p=g.data.find(q=>q.date===r.date);if(!p)return null;const w=j(p.pw),h=j(p.hr),x=p.hrx?'\nHR left out '+p.hrx.split(' ').map(s=>s.replace('-','–')+' min').join(', ')+' (it followed the step rate)':'';const hd=p.hold!=null?'\nMiddle 80%: watts per beat '+(p.hold>0?'+':'')+p.hold+'%'+(p.drift!=null?', HR '+(p.drift>0?'+':'')+p.drift+' bpm':''):'';return w?'Thirds '+w+' W'+(h?'\nThirds HR '+h:'')+hd+x:((hd+x).slice(1)||null)}
- if(r.kind==='swim'){const g=dash.data('swimPeakRows');if(g.status!=='ok'||!g.data)return null;const p=g.data.find(q=>q.date===r.date);if(!p||!p.sw)return null;const w=j(p.sw),c=j(p.sc);return w?'Thirds SWOLF '+w+(c?'\nThirds strokes '+c:''):null}
+ if(r.kind==='run'){const g=dash.data('peakRuns');if(g.status!=='ok'||!g.data)return null;const p=g.data.find(q=>rt.same(q,r));if(!p)return null;const w=j(p.pw),h=j(p.hr),x=p.hrx?'\nHR left out '+p.hrx.split(' ').map(s=>s.replace('-','–')+' min').join(', ')+' (it followed the step rate)':'';const hd=p.hold!=null?'\nMiddle 80%: watts per beat '+(p.hold>0?'+':'')+p.hold+'%'+(p.drift!=null?', HR '+(p.drift>0?'+':'')+p.drift+' bpm':''):'';return w?'Thirds '+w+' W'+(h?'\nThirds HR '+h:'')+hd+x:((hd+x).slice(1)||null)}
+ if(r.kind==='swim'){const g=dash.data('swimPeakRows');if(g.status!=='ok'||!g.data)return null;const p=g.data.find(q=>rt.same(q,r));if(!p||!p.sw)return null;const w=j(p.sw),c=j(p.sc);return w?'Thirds SWOLF '+w+(c?'\nThirds strokes '+c:''):null}
  return null};
 rt.exSlug=t=>'x-'+String(t).toLowerCase().replace(/[^a-z0-9]+/g,'-');
 rt.exName=t=>/(ing|s|yoga|pilates|tai chi)$/i.test(t)?t:t+'s';
@@ -284,16 +287,16 @@ dash.draw('sessions',el=>{const g=dash.data('recent');if(g.status!=='ok'||!g.dat
    x.append(mk('span','cl',lab),mk('span','cv',txt));dets.push({lab:lab,val:val,txt:txt,pk:pk,cls:hi?'hi':lo?'lo':'',why:why||''});return x};
   const rk=p=>p==null?'no class rank':p>=.5?'top '+Math.max(1,Math.round((1-p)*100))+'%':'bottom '+Math.max(1,Math.round(p*100))+'%';
   const tg=dash.data('tapestry'),sg=dash.data('swimRank');
-  const ri=tg.status==='ok'&&tg.data?tg.data.findIndex(x=>x.date===r.date):-1;
+  const ri=tg.status==='ok'&&tg.data?tg.data.findIndex(x=>rt.same(x,r)):-1;
   const pv=(k,t)=>tg.status==='ok'&&tg.data&&t?tg.data.filter(x=>x.cls===t.cls&&x.date<t.date).slice(-4).map(x=>x[k]):[];
   const why=(p,prev)=>{if(p==null||prev.length<2)return '';const hi=p>=.8,lo=p<=.2;if(!hi&&!lo)return '';const side=prev.filter(q=>q!=null&&(hi?q>=.65:q<=.35)).length,w=hi?'high':'low';
    return side>=2?'Part of a trend: '+side+' of the previous '+prev.length+' also ranked '+w+' on this.':'Outlier: only '+side+' of the previous '+prev.length+' ranked '+w+' on this, so it stands apart from recent form.'};
-  if(r.kind==='run'&&tg.status==='ok'&&tg.data){const t=tg.data.find(x=>x.date===r.date);if(t)cnote=t.clsN<5?'Only '+t.clsN+' runs in the '+t.cls+' class, so no rank yet.':'Ranked within the '+t.cls+' class ('+t.clsN+' runs in your log).';
+  if(r.kind==='run'&&tg.status==='ok'&&tg.data){const t=tg.data.find(x=>rt.same(x,r));if(t)cnote=t.clsN<5?'Only '+t.clsN+' runs in the '+t.cls+' class, so no rank yet.':'Ranked within the '+t.cls+' class ('+t.clsN+' runs in your log).';
    if(t)chips.append(chip('Power',t.pPower,rk(t.pPower),'Power '+t.power+' W',why(t.pPower,pv('pPower',t))),chip('Pace',t.pPace,rk(t.pPace),'Pace '+rt.pace(t.pace)+' /km',why(t.pPace,pv('pPace',t))),chip('Cadence',t.pCad,rk(t.pCad),'Cadence '+t.cad+' spm',why(t.pCad,pv('pCad',t))),chip('W/bpm',t.pEff,rk(t.pEff),'Watts per bpm '+(r.hr>0?(r.power/r.hr).toFixed(2):'n/a'),why(t.pEff,pv('pEff',t))));
-   const pg=dash.data('peakRank'),pr=pg.status==='ok'&&pg.data?pg.data.find(x=>x.date===r.date):null;
+   const pg=dash.data('peakRank'),pr=pg.status==='ok'&&pg.data?pg.data.find(x=>rt.same(x,r)):null;
    if(pr){const bm=q=>Math.max(q.pPow==null?-1:q.pPow,q.pPace==null?-1:q.pPace),bp=bm(pr)<0?null:bm(pr),prev=pg.data.filter(x=>x.date<pr.date).slice(-4).map(bm);
     chips.append(chip('Best min',bp,pr.p60+' W','Best minute '+pr.p60+' W ('+rt.sig(pr.gapW,'%')+' on the run average) at '+rt.pace(pr.pace60)+' /km ('+pr.gapPace+' s/km faster than the run average). Power '+rk(pr.pPow)+' and pace '+rk(pr.pPace)+' among '+pr.n+' runs with second-by-second data.',why(bp,prev)))}}
-  if(r.kind==='swim'&&sg.status==='ok'&&sg.data){const s2=sg.data.find(x=>x.date===r.date);if(s2){
+  if(r.kind==='swim'&&sg.status==='ok'&&sg.data){const s2=sg.data.find(x=>rt.same(x,r));if(s2){
    const pr=k=>sg.data.filter(x=>x.bucket===s2.bucket&&x.mix===s2.mix&&x.date<s2.date&&x.lane!=='shared'&&x.lane!=='busy'&&x[k]!=null).slice(-4).map(x=>x[k]);
    const sh=s2.lane==='shared'||s2.lane==='busy',rkx=p=>sh?'shared lane':rk(p),pace=(s2.time/(s2.dist/100)).toFixed(2);
    cnote=s2.mix==='mix unknown'?'Stroke mix not recorded, so no rank.':sh?'Shared lane, so not ranked.':s2.n<5?'Only '+s2.n+' clear-lane '+s2.bucket+' m swims that were '+s2.mix+', so no rank yet.':'Ranked against '+s2.n+' clear-lane '+s2.bucket+' m swims that were '+s2.mix+'.';
@@ -307,11 +310,11 @@ dash.draw('sessions',el=>{const g=dash.data('recent');if(g.status!=='ok'||!g.dat
    c.append(det)}
   /* card face: two short lines at most. Everything behind them opens with the card. */
   {const full=[],num=v=>v===''||v==null||!Number.isFinite(+v)?null:+v;
-   const nl=rt.nightLine(r.date),G=dash.data('agree'),A=G.status==='ok'&&G.data?G.data.find(q=>q.date===r.date&&q.kind===r.kind):null;
-   const RW=dash.data(r.kind==='run'?'runs':'swims'),raw=RW.status==='ok'&&RW.data?RW.data.find(q=>q.date===r.date&&num(q.effort)):null,e=raw?+raw.effort:null;
+   const nl=rt.nightLine(r.date),G=dash.data('agree'),A=G.status==='ok'&&G.data?G.data.find(q=>rt.same(q,r)&&q.kind===r.kind):null;
+   const RW=dash.data(r.kind==='run'?'runs':'swims'),raw=RW.status==='ok'&&RW.data?RW.data.find(q=>rt.same(q,r)):null,e=raw?num(raw.effort):null;
    const face=[];if(nl)face.push('Sleep: '+(A&&A.tag==='agreed'?'predictive':A&&A.tag==='split'?'not predictive':'no call'));if(e)face.push('Effort '+e);
    if(face.length)top.append(mk('div','m brief'+(nl?' n-'+nl.read:''),face.join(' · ')));
-   const lk=r.kind==='run'?rt.lockPct(r.date):null;
+   const lk=r.kind==='run'?rt.lockPct(r):null;
    if(lk&&lk.pct>=1){top.append(mk('div','m lockflag','Cadence lock '+(lk.exact?'':'~')+lk.pct+'%'));full.push('Heart rate followed the step rate for '+(lk.exact?'':'about ')+lk.pct+'% of the run. That part is left out of the heart-rate figures.')}
    if(nl)full.unshift(nl.txt+'.');
    const ag=rt.agreeLine(r);if(ag)full.push(ag+'.');else if(nl)full.push('Sleep made no call: there is not enough history to compare the night and the session.');
@@ -320,7 +323,7 @@ dash.draw('sessions',el=>{const g=dash.data('recent');if(g.status!=='ok'||!g.dat
    const th=rt.thirdsLine(r);if(th)full.push(th);
    let det=c.querySelector('.det');if(!det){det=mk('div','det');c.append(det)}
    const box=mk('div','det-notes');full.forEach(t=>box.append(mk('div','m th',t)));
-   if(window.COMPOUND_MINE&&window.CompoundNotes){const nb=mk('button','sess-note',r.kind==='run'?'Shoe and notes':'Lane and notes');nb.type='button';nb.addEventListener('click',ev=>{ev.stopPropagation();CompoundNotes.open({date:r.date,kind:r.kind})});box.append(nb)}
+   if(window.COMPOUND_MINE&&window.CompoundNotes){const nb=mk('button','sess-note',r.kind==='run'?'Shoe and notes':'Lane and notes');nb.type='button';nb.addEventListener('click',ev=>{ev.stopPropagation();CompoundNotes.open({date:r.date,kind:r.kind,start:r.start})});box.append(nb)}
    det.prepend(box);
    c.tabIndex=0;c.setAttribute('role','button');c.setAttribute('aria-expanded','false');
    const tog=()=>{const o=c.classList.toggle('open');c.setAttribute('aria-expanded',o?'true':'false')};
@@ -500,7 +503,7 @@ dash.draw('tapestry',el=>{
   /* every session of the day, by start time, whatever the map is showing */
   {const RW=dash.data('runs'),num=v=>v===''||v==null||!Number.isFinite(+v)?null:+v,hrT=(a,m)=>a?'HR '+a+(num(m)?' (max '+m+')':''):'',effT=e=>num(e)?'effort '+e+'/10':'';
    const acts=[];
-   (RW.status==='ok'&&RW.data?RW.data.filter(r=>r.date===d.d):[]).forEach(r=>{const lk=rt.lockPct(r.date),min=num(r.distance_km)&&num(r.pace_s_per_km)?Math.round(r.distance_km*r.pace_s_per_km/60):null;
+   (RW.status==='ok'&&RW.data?RW.data.filter(r=>r.date===d.d):[]).forEach(r=>{const lk=rt.lockPct(r),min=num(r.distance_km)&&num(r.pace_s_per_km)?Math.round(r.distance_km*r.pace_s_per_km/60):null;
     acts.push({t:r.start||'',name:'Run',bits:[r.distance_km+' km',min?min+' min':'',num(r.avg_power_w)?r.avg_power_w+' W':'',hrT(r.avg_hr_bpm,r.max_hr_bpm),num(r.temp_c)!=null?r.temp_c+' °C':'',r.shoe?r.shoe+(r.shoe_src==='likely'?' (likely)':''):'shoe not noted',effT(r.effort),lk&&lk.pct>=1?'⚑ HR locked '+(lk.exact?'':'~')+lk.pct+'%':''],kind:'run'})});
    SW.data.filter(r=>r.date===d.d).forEach(r=>acts.push({t:r.start||'',name:'Swim',bits:[r.distance_m+' m',num(r.duration_min)?Math.round(r.duration_min)+' min':'',num(r.avg_swolf)?'SWOLF '+r.avg_swolf:'',hrT(r.avg_hr_bpm,r.max_hr_bpm),r.lane?r.lane+' lane':'lane not noted',effT(r.effort)],kind:'swim'}));
    OT.data.filter(r=>r.date===d.d).forEach(r=>{const unnamed=r.type==='Session';acts.push({t:r.start||'',name:unnamed?'Workout (unnamed)':r.type,bits:[num(r.minutes)?Math.round(r.minutes)+' min':'',num(r.distance_km)?r.distance_km+' km':'',hrT(r.avg_hr_bpm,r.max_hr_bpm),effT(r.effort)],kind:r.kind,unnamed})});
@@ -856,8 +859,8 @@ dash.draw('gswolf',el=>{if(!need(el,'swimPeakRows'))return;const R=rt.W(dash.dat
 dash.draw('glap',el=>{if(!need(el,'swimPeakRows'))return;const R=rt.W(dash.data('swimPeakRows').data).filter(r=>r.gLap!=null);if(!R.length){el.textContent='—';return}rt.peakChart(el,R,'gLap',null,'Length-time spread of each swim',v=>(Math.round(v*10)/10)+' s',false,r=>r.gLap+' s ('+r.fast+' fastest, '+r.slow+' slowest)'+(r.lane==='shared'||r.lane==='busy'?', '+r.lane+' lane':''),{col:'#5a7fb8',avg:'average spread',smooth:true})});
 dash.draw('gthr',el=>{if(!need(el,'peakRuns'))return;const R=rt.W(dash.data('peakRuns').data).filter(r=>r.gTh!=null);if(R.length<3){el.textContent='No thirds yet: import your files again once on this version (runs need second-by-second power and heart rate).';el.classList.add('empty');return}rt.peakChart(el,R,'gTh',null,'Watts per heartbeat, last third against first',v=>(v>0?'+':'')+(Math.round(v*10)/10)+'%',false,r=>(r.gTh>0?'+':'')+r.gTh+'% · power '+r.pw.join(' → ')+' W, HR '+r.hr.join(' → ')+', '+r.km+' km',{col:'#5a7fb8',avg:'average',smooth:true})});
 dash.draw('gths',el=>{if(!need(el,'swimPeakRows'))return;const R=rt.W(dash.data('swimPeakRows').data).filter(r=>r.gThS!=null);if(R.length<3){el.textContent='No thirds yet: import your files again once on this version (swims need per-length data).';el.classList.add('empty');return}rt.peakChart(el,R,'gThS',null,'SWOLF, last third minus first',v=>(v>0?'+':'')+(Math.round(v*10)/10),false,r=>(r.gThS>0?'+':'')+r.gThS+' · SWOLF '+r.sw.join(' → ')+(r.sc[0]!=null?', strokes '+r.sc.join(' → '):'')+(r.lane==='shared'||r.lane==='busy'?', '+r.lane+' lane':''),{col:'#5a7fb8',avg:'average',smooth:true})});
-dash.draw('ctxswolf',el=>{if(!need(el,'swimPeakRows','swimsTyped'))return;const sw=new Map(dash.data('swimsTyped').data.filter(r=>r.swolf!=null).map(r=>[r.date,r.swolf]));const R=rt.W(dash.data('swimPeakRows').data).filter(r=>r.best!=null&&r.worst!=null).map(r=>({...r,mid:sw.get(r.date)})).filter(r=>r.mid!=null);if(!R.length){el.textContent='—';return}rt.bandChart(el,R,'best','worst','mid','Overall SWOLF of each swim, with its best-to-worst range',v=>(Math.round(v*10)/10)+'',r=>'overall '+r.mid+', best '+r.best+', worst '+r.worst+(r.lane==='shared'||r.lane==='busy'?', '+r.lane+' lane':''))});
-dash.draw('ctxlap',el=>{if(!need(el,'swimPeakRows','strokeRows'))return;const A=new Map();dash.data('strokeRows').data.forEach(r=>{if(!(r.n>0)||!Number.isFinite(r.time))return;const a=A.get(r.date)||{n:0,t:0};a.n+=r.n;a.t+=r.n*r.time;A.set(r.date,a)});const R=rt.W(dash.data('swimPeakRows').data).filter(r=>r.fast!=null&&r.slow!=null&&A.has(r.date)).map(r=>({...r,mid:Math.round(A.get(r.date).t/A.get(r.date).n*10)/10}));if(!R.length){el.textContent='—';return}rt.bandChart(el,R,'fast','slow','mid','Average length time of each swim, with its fastest-to-slowest range',v=>(Math.round(v*10)/10)+' s',r=>'average length '+r.mid+' s, fastest '+r.fast+' s, slowest '+r.slow+' s'+(r.lane==='shared'||r.lane==='busy'?', '+r.lane+' lane':''))});
+dash.draw('ctxswolf',el=>{if(!need(el,'swimPeakRows','swimsTyped'))return;const sw=new Map(dash.data('swimsTyped').data.filter(r=>r.swolf!=null).map(r=>[rt.key(r),r.swolf]));const R=rt.W(dash.data('swimPeakRows').data).filter(r=>r.best!=null&&r.worst!=null).map(r=>({...r,mid:sw.get(rt.key(r))})).filter(r=>r.mid!=null);if(!R.length){el.textContent='—';return}rt.bandChart(el,R,'best','worst','mid','Overall SWOLF of each swim, with its best-to-worst range',v=>(Math.round(v*10)/10)+'',r=>'overall '+r.mid+', best '+r.best+', worst '+r.worst+(r.lane==='shared'||r.lane==='busy'?', '+r.lane+' lane':''))});
+dash.draw('ctxlap',el=>{if(!need(el,'swimPeakRows','strokeRows'))return;const A=new Map();dash.data('strokeRows').data.forEach(r=>{if(!(r.n>0)||!Number.isFinite(r.time))return;const a=A.get(rt.key(r))||{n:0,t:0};a.n+=r.n;a.t+=r.n*r.time;A.set(rt.key(r),a)});const R=rt.W(dash.data('swimPeakRows').data).filter(r=>r.fast!=null&&r.slow!=null&&A.has(rt.key(r))).map(r=>({...r,mid:Math.round(A.get(rt.key(r)).t/A.get(rt.key(r)).n*10)/10}));if(!R.length){el.textContent='—';return}rt.bandChart(el,R,'fast','slow','mid','Average length time of each swim, with its fastest-to-slowest range',v=>(Math.round(v*10)/10)+' s',r=>'average length '+r.mid+' s, fastest '+r.fast+' s, slowest '+r.slow+' s'+(r.lane==='shared'||r.lane==='busy'?', '+r.lane+' lane':''))});
 dash.draw('gaptiles',el=>{const s=rt.ps();if(!s){el.textContent='—';return}
  const tile=(lab,big,unit,sub)=>{const t=mk('div','tile');t.setAttribute('data-sport-only',/swim|SWOLF|length/i.test(lab)?'swim':'run');const _t=t,b=mk('div','big');b.append(document.createTextNode(big));if(unit){b.append(document.createTextNode(' '),mk('span','unit',unit))}t.append(mk('div','lab',lab),b,mk('div','sub',sub));return t};
  el.replaceChildren(

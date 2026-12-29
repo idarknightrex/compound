@@ -97,6 +97,7 @@ Significant design changes from here on, newest first. One entry per change that
 
 Format: `version · date · what changed · why`.
 
+- **0.9.40 · 2026-12-29** · Sessions are matched by date and start time everywhere, not date alone. Swims under 900 m are ranked only against swims of the same distance. · Two swims in one morning showed the first one's effort, ranks and stroke mix on both cards, and a 50 m swim was ranked for time against 1000 m swims.
 - **0.9.39 · 2026-12-29** · Lane notes rebuilt: the lane at the start plus any number of changes, shown again when reopened. A problem in Notes is named on screen. · Saving failed with no message when an import held a very short swim, and reopening a swim with a lane change then saving erased the change.
 - **Tried, not shipped · 2026-12-27** · The whole app as one HTML file that runs from disk (about 600 KB, works in Chrome). · It cannot update itself or be recalled, browsers let local files share storage, and the hosted page already works offline.
 - **0.9.38 · 2026-12-27** · A shoe's distance is now "km so far" on a date, and only later runs are added. · The box asked for distance before the log, but the number people have to hand is another app's running total, so every logged run was counted twice.

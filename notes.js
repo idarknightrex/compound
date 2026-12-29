@@ -48,7 +48,7 @@
       const cutoff = newest ? new Date(Date.parse(newest + 'T00:00:00Z') - 13 * 864e5).toISOString().slice(0, 10) : '';
       list = all.filter(r => keys.has(r.start + '|' + r.kind) && r.date >= cutoff &&
         (r.kind === 'run' ? !r.note.shoe || ((r.temp_c === '' || r.temp_c == null) && r.note.temp_c == null) : r.kind === 'swim' ? !r.note.lane : (r.type === 'Session' && !r.note.type)));
-    } else if (opts.date) list = all.filter(r => r.date === opts.date && (!opts.kind || r.kind === opts.kind));
+    } else if (opts.date) list = all.filter(r => r.date === opts.date && (!opts.kind || r.kind === opts.kind) && (!opts.start || hhmm(r) === opts.start));
     else list = all.filter(r => r.kind === 'run' || r.kind === 'swim' || (r.type === 'Session' && !r.note.type)).slice(0, 20);
     if ((opts.onlyNew || opts.date) && !list.length) return false;
 

@@ -118,18 +118,18 @@
     const recs = dedupe(records);
     const runs = [], peaks = [], swims = [], strokes = [], swimPeaks = [], other = [];
     recs.forEach(r => {
-      const a = A(r);
+      const a = A(r), start = String(r.start || '').slice(11, 16);
       if (r.kind === 'run'){
         runs.push({date: r.date, distance_km: r.distance_km, pace_s_per_km: r.pace_s_per_km, avg_hr_bpm: pick(a.avg_hr_bpm, r.avg_hr_bpm),
           avg_power_w: r.avg_power_w, cadence_spm: r.cadence_spm, shoe: pick(a.shoe, r.shoe || ''), temp_c: pick(a.temp_c, r.temp_c), effort: a.effort || '',
           start: String(r.start || '').slice(11, 16), max_hr_bpm: r.max_hr_bpm != null ? r.max_hr_bpm : '', lock_pct: r.peak && r.peak.lock_pct !== undefined ? r.peak.lock_pct : ''});
-        if (r.peak) peaks.push(r.peak);
+        if (r.peak) peaks.push(Object.assign({}, r.peak, {start}));
       } else if (r.kind === 'swim'){
         swims.push({date: r.date, distance_m: r.distance_m, avg_swolf: r.avg_swolf, avg_hr_bpm: r.avg_hr_bpm, lane: pick(a.lane, r.lane || ''),
           duration_min: r.duration_min, breast_len: r.breast_len, free_len: r.free_len, clear_pct: pick(a.clear_pct, r.clear_pct), lane_seq: pick(a.lane_seq, r.lane_seq), effort: a.effort || '',
           start: String(r.start || '').slice(11, 16), max_hr_bpm: r.max_hr_bpm != null ? r.max_hr_bpm : ''});
-        (r.strokes || []).forEach(s => strokes.push(s));
-        if (r.swimPeak) swimPeaks.push(Object.assign({}, r.swimPeak, {lane: a.lane || ''}));
+        (r.strokes || []).forEach(s => strokes.push(Object.assign({}, s, {start})));
+        if (r.swimPeak) swimPeaks.push(Object.assign({}, r.swimPeak, {start, lane: a.lane || ''}));
       } else {
         other.push({date: r.date, start: String(r.start || '').slice(11, 16), kind: r.kind === 'walk' ? 'walk' : 'mob', minutes: r.minutes,
           type: a.type || sameName(r.type), named: a.type ? 'note' : '', avg_hr_bpm: r.avg_hr_bpm, max_hr_bpm: r.max_hr_bpm != null ? r.max_hr_bpm : '', distance_km: r.distance_km, effort: a.effort || '', note: a.note || ''});
