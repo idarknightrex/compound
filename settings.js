@@ -88,6 +88,7 @@
       shoeRows.append(row);
     };
     names.forEach(addShoe);
+    const shoeKm = el('details', {class: 'how'}, el('summary', {}, 'Kilometres on each shoe'), el('div', {class: 'rt chart'}));
     const newShoe = el('input', {type: 'text', placeholder: 'New shoe name', 'aria-label': 'New shoe name'});
     const addNew = () => { const v = newShoe.value.trim(); if (!v || names.includes(v)) return; names.push(v); addShoe(v); newShoe.value = ''; };
     const coldBelow = el('input', {type: 'number', step: 1, value: s.coldBelow != null ? s.coldBelow : '', placeholder: '0', inputmode: 'numeric'});
@@ -170,7 +171,7 @@
             field('Time zone', tz, 'Session times are read in this zone.'),
             field('Distance classes', edges, 'Edges in km. Runs are ranked against their class.'))),
         el('fieldset', {}, el('legend', {}, 'Main activities'),
-          el('p', {class: 'set-h'}, 'Runs and swims are always main. Tick any other activity to give it its own button, its own section with weekly totals, and a place in Recent sessions.'),
+          el('p', {class: 'set-h'}, 'Runs and swims are always main. Tick any other activity to give it its own row of weekly totals in Trends, a place in the Sport menu, and cards among the latest sessions.'),
           types.length ? el('div', {class: 'set-chks'}, mainBoxes) : el('p', {class: 'set-h'}, 'Other activities appear here once they are imported.')),
         el('fieldset', {}, el('legend', {}, 'Training blocks'),
           el('p', {class: 'set-h'}, 'The latest block is the one the page compares against. Injured blocks are shaded on the peak charts. Leave the end empty and a block runs until the next one starts.'),
@@ -178,7 +179,7 @@
           el('button', {type: 'button', class: 'set-add', onclick: () => addBlock({})}, 'Add a block')),
         el('fieldset', {}, el('legend', {}, 'Shoes'),
           el('p', {class: 'set-h'}, 'A run without a shoe note gets a likely shoe: the cold shoe when the run was colder than the line below, otherwise the next shoe in your rotation after the last one you wore. Likely shoes are marked as likely everywhere and counted apart from the ones you noted. For “km so far”, enter the total another app shows; only runs after that date are added.'),
-          shoeRows,
+          shoeRows, shoeKm,
           el('div', {class: 'set-row'}, newShoe, el('button', {type: 'button', class: 'set-add', onclick: addNew}, 'Add a shoe')),
           el('div', {class: 'set-grid'}, field('Cold shoe below', coldBelow, '°C. Runs colder than this get the cold shoe.'))),
         el('fieldset', {}, el('legend', {}, 'Keeping devices in step'),
@@ -195,6 +196,7 @@
     dlg.addEventListener('close', () => dlg.remove());
     document.body.append(dlg);
     dlg.showModal();
+    if (window.rt && rt.drawShoes) try { rt.drawShoes(shoeKm.lastChild); } catch (e) { shoeKm.hidden = true; }
   }
 
   window.CompoundSettings = {KEY, read, write, classOf, open, DEFAULT_EDGES};

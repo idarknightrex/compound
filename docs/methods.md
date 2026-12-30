@@ -186,44 +186,57 @@ Swims are grouped by distance (under 900 m, only with the same distance; then un
 
 In the mosaic, a swim earns the yellow edge when its SWOLF or total time beats at least 80% of the *other* swims in its group (at least 4 of them, shared and busy lanes left out of the comparison). A shared or busy swim is still not ranked, but it can earn the edge against clear-lane swims, since the conditions were harder. Water temperature is not recorded, so it is not allowed for.
 
-### 4.5 Recent against older
-Peak tiles compare the mean of the last 5 sessions with the mean of the sessions before them.
-
 ---
 
-## 5. Trends over time
+## 5. Trends
 
-### 5.1 Runs by distance, pace over time
-The chart filters to one distance class (or all) and to one effort band:
+### 5.1 The year as a heat map
+One row per measure, one column per Monday-to-Sunday week, up to 53 weeks (26 on a phone). It always shows the whole log, whatever window is picked; the window is marked under the months.
 
-- **Rated runs** use the rating: 1–3 easy, 4–6 moderate, 7–10 hard.
-- **Unrated runs** use average heart rate as a share of HRR: under 65% easy, 65–80% moderate, above that hard.
+- **Runs (power, watts per beat).** Each run is ranked within its distance class over the whole log. The week takes the median of those ranks, and the weeks are then ranked against each other. Ranking within the class first keeps a week of long, slow runs from reading as a poor week.
+- **Swims.** The week's median for your main stroke. Shared and busy lanes are left out when both four-week spans have at least 3 swims without them.
+- **Run finish, swim finish.** The week's median thirds change (2.3, 3).
+- **Sleep heart rate, HRV.** The week's median night. Two sleep apps read these differently, so when the source changes and both sides hold 8 weeks or more, each side is ranked by itself and a dotted line marks the join.
+- **Distance (runs, swims, other main activities).** Drawn by size, not colour, because more distance is not better in itself.
 
-Dashed lines are the medians before and within the current block. The dotted trend is a straight-line fit of pace against date, reported as `slope × 30` s/km per month. It is drawn faint on purpose: the sessions are the content and the trend is context.
+A week has a colour only when there are 5 or more weeks to rank it against. Colour shows order, not amount: a green week may be 1% better or 10% better. That is why the words and the opened chart sit beside it.
+
+### 5.2 Four weeks against four
+```
+d  = median(last 28 days) − median(the 28 days before)
+s  = pooled interquartile range / 1.35
+se = 1.25 × s × √(1/n₁ + 1/n₂)          (large-sample standard error of a median)
+```
+`|d| / se` under 1 reads "No change", from 1 to 2 "Probably", and 2 or more is stated plainly. Each side needs 3 sessions. Runs here come from the distance class with the most runs in both spans. "Last n better" means the newest sessions all fall outside the middle half of the ones before them.
+
+### 5.3 The opened chart
+Each dot is a session, the two bars are the four-week medians, and the dotted line is a least-squares fit, drawn faint on purpose: the sessions are the content. Better is always higher, so SWOLF, sleep heart rate and pace are drawn upside down.
+
+Runs can be split by distance class and by effort, and the power row can show average power, best minute, weakest minute or pace. Swims can be split by stroke. Effort uses your rating (1–3 easy, 4–6 moderate, 7–10 hard); unrated runs use average heart rate as a share of HRR: under 65% easy, 65–80% moderate, above that hard.
 
 *Judgement call.* The HRR cut-offs are a starting point. They sit in the range commonly used for easy, steady and hard zones but are not taken from a specific study, and they are not fitted to each person.
 
-### 5.2 Stroke by stroke
-Same fit, per stroke, using swims with 4 or more lengths of that stroke. Reported in seconds or strokes per length per month.
+### 5.4 Inside each session
+Each third is ranked against the same third of your other sessions of that kind: first with first, last with last. A usual fade therefore does not make every last third look poor. Width shows how uneven the session was (the rank of its middle-80% range).
 
-### 5.3 Weekly run efficiency
-Per Monday-to-Sunday week, a distance-weighted watts per beat:
+### 5.5 What might affect a session
+Nine questions, always of one measure, the **finish** (thirds change for runs, SWOLF change for swims):
 
+| | Compared |
+|---|---|
+| Runs | good or poor night before · below or above the window's median temperature · dew point 10 °C and above or below · AQHI 4 and above or 1–3 · ran the day before or not · swam the day before or not |
+| Swims (shared and busy lanes left out) | good or poor night before · ran the day before or not · swam the day before or not |
+
+Each session is first compared with the median of the five before it, which takes out the slow rise or fall of a season. The two groups are then compared as in 5.2. An effect is stated only when `|d| / se` is 2 or more and each side has at least 4 sessions.
+
+**Why so few questions, and so high a bar.** Checking every influence against every measure would make 37 comparisons. With nothing going on, a bar of 1 would still be passed by about a third of them. At 2, about one in twenty passes, so nine questions still turn up one false answer roughly a third of the time. The other measures are listed under each question as exploring only, without a verdict. Nothing is controlled for (surface, session type, planned hard days), so an effect is a pattern, not a cause.
+
+**The air.** Temperature and humidity come from the exports. Humidity alone says little in cold air, so it is turned into dew point with the Magnus formula:
 ```
-weekly efficiency = Σ(km × power) / Σ(km × HR)
+g = ln(humidity / 100) + 17.62 T / (243.12 + T)
+dew point = 243.12 g / (17.62 − g)
 ```
-
-### 5.4 Power, pace and temperature
-Straight-line fits of average power, watts per beat and pace against the run's logged temperature. This is a description of one person's runs, not a weather adjustment. Large race studies find that performance is best around 10–17.5 °C air temperature. They also find that a combined heat-stress index (WBGT) predicts performance better than temperature alone, with about a 0.3–0.4% loss per degree WBGT outside the optimum (Mantzios et al., 2022; see also Ely et al., 2007; El Helou et al., 2012). A weather-adjusted pace is planned but not built.
-
-### 5.5 What came before each session
-Pick a session kind (run, swim or any main activity) and an activity on the day before (swim, run, yoga/rolling/strength, or any main activity). Sessions in the window are split by whether the day before held that activity, and the two means are compared like with like:
-
-- **Runs**: average power, using only the distance class with the most runs in the window.
-- **Swims**: SWOLF, clear lanes only (lower is better).
-- **Other main activities**: speed (km/h) when they carry a distance, otherwise minutes.
-
-When the smaller group has fewer than 8 sessions, the result is labelled a lead to check, not a finding. Nothing else is controlled for (sleep, surface, weather, the block's own drift), so a difference is a pattern to watch, not a cause.
+Heat and moisture together slow endurance running more than temperature alone does (Mantzios et al., 2022; see also Ely et al., 2007; El Helou et al., 2012). 10 °C is a judgement call: running calculators commonly treat dew points below it as negligible. No export carries AQHI, so it is entered in Notes; 4 is where Canada's index moves from low to moderate risk. UV can be noted and is shown on the session, but it is not tested: strong sun nearly always arrives with heat and a later start, so its share could not be told apart. A lookup by location was turned down, because it would send a place and a date to an outside service.
 
 ---
 
@@ -295,7 +308,7 @@ The two levels answer different questions: overall can hold steady while running
 ## 7. Recovery
 
 ### 7.1 Sleep signals
-The latest night's sleep heart rate, heart-rate floor and HRV, against the mean of all logged nights. HRV and resting heart rate measured in sleep are standard markers of how training is being absorbed. Trends over days mean more than any single night (Plews et al., 2013; Buchheit, 2014).
+Sleep heart rate and HRV, as rows in Trends (5.1). HRV and resting heart rate measured in sleep are standard markers of how training is being absorbed. Trends over days mean more than any single night (Plews et al., 2013; Buchheit, 2014).
 
 ### 7.2 Did the night call it?
 For each run and swim, the night before and the session are each read as good, typical or poor.
@@ -305,16 +318,13 @@ For each run and swim, the night before and the session are each read as good, t
 - Sleep HR ≤ median − 1.5 bpm: +1. Sleep HR ≥ median + 1.5 bpm: −1.
 - A total of +1 or more is good, −1 or less is poor, and anything else is typical. When HRV and sleep HR point opposite ways they cancel out: the night counts as typical and is described as mixed.
 
-This one reading is used on session cards, in the day panel and in the agreement tiles. Cards shorten the result to "Sleep: predictive" (agreed), "not predictive" (split) or "no call" (not counted).
+This one reading is used on session cards, in the day panel and in the strip. Cards shorten the result to "Sleep: predictive" (agreed) or "not predictive" (split), and say nothing when it was not counted.
 
 **Run**, against the median watts per beat of up to 15 earlier runs in the same class (needs ≥ 5): +3% or more is good, −3% or less is poor.
 
 **Swim**, against the median SWOLF of up to 15 earlier swims in the same lane tier (clear, or crowded: shared or busy) within 100 m of the distance (needs ≥ 4): at least 1 lower is good, at least 1 higher is poor.
 
-A session where both sides stood out is **agreed** when they match and **split** when they don't. Sessions where either side was typical are not counted. The tile shows:
-- the agreed count over all counted sessions in the window;
-- the latest session, counted or not;
-- the last 10 counted sessions, when there are more than 10.
+A session where both sides stood out is **agreed** when they match and **split** when they don't. Sessions where either side was typical are not counted. The agreed count for the window is shown under Night before, once opened.
 
 *Judgement call.* The ±15%, ±1.5 bpm, ±3% and ±1 SWOLF cut-offs are set to roughly the night-to-night and session-to-session noise in one person's data. They are not from a study.
 
@@ -341,7 +351,7 @@ Each day is a hexagonal tile. Week rows wrap like lines of text.
 - A per-person check of the HRR effort bands, the 72 and 86 bpm assumptions and the agreement cut-offs.
 - Female TRIMP constants as a setting.
 - Interval-aware swim load (TRIMPc) for files that mark work and rest.
-- Separate baselines for each watch generation, since sensor changes shift HRV and heart rate.
+- Separate baselines for each watch generation, since sensor changes shift HRV and heart rate (a change of sleep app is handled, a change of watch is not).
 - A weather-adjusted pace.
 
 ---

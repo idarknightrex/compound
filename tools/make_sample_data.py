@@ -89,10 +89,30 @@ for i in range(a.days):
     days_rows.append([ds, max(800, round(base + run_steps.get(ds, 0)))])
 write("days.csv", "date,steps".split(","), days_rows)
 
-write("runs.csv", "date,distance_km,pace_s_per_km,avg_hr_bpm,avg_power_w,cadence_spm,shoe,temp_c".split(","), runs)
-write("peaks.csv", "date,km,avg_power_w,avg_pace_s_per_km,p60_w,p300_w,pace60_s_per_km,pace300_s_per_km,low60_w,lowpace60_s_per_km,hold_pct,hr_drift_bpm".split(","), peaks)
+# thirds, the middle 80% and the air: a third generator, for the same reason
+trnd = random.Random(11)
+hum = {}
+for r in runs:
+    h = max(30, min(98, round(trnd.gauss(68, 14))))
+    smoke = r[0] >= "2025-06-01" and trnd.random() < .35          # a smoky stretch in early summer
+    aqhi = trnd.randint(4, 8) if smoke else trnd.choice([2, 2, 3, 3, ""])
+    hum[r[0]] = (h, aqhi)
+for q, r in zip(peaks, runs):
+    pw, hr = r[4], r[3]
+    fade = trnd.gauss(4, 4) + (6 if (hum[r[0]][1] or 0) >= 4 else 0)     # heart rate climbs, more on smoky days
+    ps = [round(pw * (1 + trnd.gauss(k, .02))) for k in (-.015, 0, .015)]
+    hs = [round(hr - 5 + trnd.gauss(0, 1)), round(hr), round(hr + fade + trnd.gauss(0, 1))]
+    spread = trnd.uniform(.05, .13)
+    q += ps + hs + [round(pw * (1 - spread), 1), round(pw * (1 + spread), 1),
+                    round(r[2] * (1 - spread * .7)), round(r[2] * (1 + spread * .7))]
+for q, r in zip(swimpeaks, swims):
+    sw = [round(r[2] + trnd.gauss(k, 1.1), 1) for k in (-.6, 0, .6)]
+    q += sw + [round(x * .29, 1) for x in sw] + [round(r[2] - trnd.uniform(3, 6), 1), round(r[2] + trnd.uniform(3, 6), 1)]
+runs = [r + list(hum[r[0]]) + [""] for r in runs]
+write("runs.csv", "date,distance_km,pace_s_per_km,avg_hr_bpm,avg_power_w,cadence_spm,shoe,temp_c,humidity,aqhi,uv".split(","), runs)
+write("peaks.csv", "date,km,avg_power_w,avg_pace_s_per_km,p60_w,p300_w,pace60_s_per_km,pace300_s_per_km,low60_w,lowpace60_s_per_km,hold_pct,hr_drift_bpm,pw1,pw2,pw3,hr1,hr2,hr3,p10_w,p90_w,pace10_s_per_km,pace90_s_per_km".split(","), peaks)
 write("swims.csv", "date,distance_m,avg_swolf,avg_hr_bpm,lane,duration_min,breast_len,free_len,clear_pct,lane_seq".split(","), swims)
-write("swimpeaks.csv", "date,dist_m,best_swolf,worst_swolf,fastest_lap_s,slowest_lap_s,lane".split(","), swimpeaks)
+write("swimpeaks.csv", "date,dist_m,best_swolf,worst_swolf,fastest_lap_s,slowest_lap_s,lane,sw1,sw2,sw3,sc1,sc2,sc3,swolf10,swolf90".split(","), swimpeaks)
 write("strokes.csv", "date,stroke,lengths,swolf,time_s,strokes,in_master".split(","), strokes)
 write("nights.csv", "date,sleep_hr,hrv".split(","), nights)
 write("sleep.csv", "date,sleep_hr_avg,sleep_hr_floor,hrv_ms".split(","), sleep)

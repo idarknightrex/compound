@@ -83,15 +83,19 @@
         // only when the files hold no temperature, or you have entered one already
         const had = r.temp_c === '' || r.temp_c == null, was = r.note.temp_c == null ? '' : String(r.note.temp_c);
         const temp = had || was !== '' ? el('input', {type: 'number', step: '0.1', min: -50, max: 50, value: was, placeholder: '–', 'aria-label': 'Temperature for ' + md(r.date) + ', degrees Celsius', class: 'set-num'}) : null;
-        check = () => temp && (temp.validity.badInput || Math.abs(+temp.value) > 60) ? 'that temperature does not look right.' : '';
+        // the air: no export carries these, so they are yours to add when they matter (smoke, strong sun)
+        const air = (k, lab, step) => el('input', {type: 'number', step, min: 0, max: 15, value: r.note[k] == null ? '' : String(r.note[k]), placeholder: '–', 'aria-label': lab + ' for ' + md(r.date), class: 'set-num'});
+        const aqhi = air('aqhi', 'AQHI', '1'), uv = air('uv', 'UV index', '0.1'), odd = i => i.validity.badInput || +i.value < 0 || +i.value > 15;
+        check = () => odd(aqhi) ? 'AQHI runs from 1 to 10+.' : odd(uv) ? 'that UV index does not look right.' : temp && (temp.validity.badInput || Math.abs(+temp.value) > 60) ? 'that temperature does not look right.' : '';
         get = () => {
           const v = sel.value === '__add' ? add.value.trim() : sel.value, out = {};
           if (v !== (r.note.shoe || '')) out.shoe = v;
           if (eff.value !== String(r.note.effort || '')) out.effort = eff.value;
           if (temp && temp.value !== was) out.temp_c = temp.value;
+          [['aqhi', aqhi], ['uv', uv]].forEach(([k, i]) => { if (i.value !== (r.note[k] == null ? '' : String(r.note[k]))) out[k] = i.value; });
           return Object.keys(out).length ? out : null;
         };
-        rows.append(el('div', {class: 'nt-row'}, head, el('div', {class: 'nt-in'}, sel, add, eff, ...(temp ? [el('label', {class: 'nt-t'}, had ? 'No temperature in files. Add: ' : 'Temperature ', temp, ' °C')] : []))));
+        rows.append(el('div', {class: 'nt-row'}, head, el('div', {class: 'nt-in'}, sel, add, eff, ...(temp ? [el('label', {class: 'nt-t'}, had ? 'No temperature in files. Add: ' : 'Temperature ', temp, ' °C')] : []), el('label', {class: 'nt-t'}, 'AQHI ', aqhi), el('label', {class: 'nt-t'}, 'UV ', uv))));
       } else if (r.kind !== 'swim'){
         // any other session: what it was (the export may only say "Workout") and its effort
         const known = Array.from(new Set(['Hockey', 'Skating', 'Yoga', 'Rolling', 'Strength', 'Cycling', 'Hiking', 'Walking'].concat(all.map(x => x.note.type || (x.kind !== 'run' && x.kind !== 'swim' && x.type !== 'Session' ? x.type : '')).filter(Boolean)))).sort();

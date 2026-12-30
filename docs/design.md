@@ -8,6 +8,13 @@ These are the decisions behind the views, so the reasoning survives the code.
 - **Look inside the numbers.** The aim is the composition behind a headline figure: the gaps, how a build happened, what one session did to the next.
 - **Audience:** people who train most days. The native Fitness or Workout app is plenty for a weekend runner. This is for the person who wants more than "graph goes up, good".
 
+## Quiet first
+- **One question per section**, and the general view answers it without a click. A click opens the detail behind it, in place. Two levels, never three, and one thing open at a time.
+- **One visual language**, taken from the mosaic: colour is rank (navy, blue, green), a yellow edge is the top fifth, size is amount, warm is recovery, a dashed shape is something missing or poor, and higher is better.
+- **Trends over the latest value.** The direction and its certainty come first. Trend lines stay faint, so no chart says "line go up".
+- **Say nothing until it is clear.** "No change" and "too few yet" are shown, never hidden.
+- **The session card is the one way into a session**, wherever you start from.
+
 ## The mosaic
 A calendar-like field of hexagonal tiles. Runs are the large patches. Swims, walks and mobility sessions sit inside or beside them. Rest fills the rest.
 - **Glow = overnight charge.** A warm glow is how much the night gave back, from sleep heart rate and HRV against the athlete's own window.

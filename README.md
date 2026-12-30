@@ -38,6 +38,15 @@ Pre-1.0 and in daily use. It imports your own files, keeps them in the browser, 
 | `sample-data/` | Invented data in the real schema. No one's health data is in this repo |
 | `images/` | Banners and 1280x640 social previews |
 
+## What the page shows
+
+Four sections, each quiet until you open something. One detail is open at a time.
+
+1. **Trends.** Up to a year as a heat map: one row per measure, one column per week. Colour is the week's rank among your own weeks, size is distance, and the words compare the last four weeks with the four before. A name opens the dated chart, with splits by distance, effort or stroke.
+2. **Inside each session.** The first, middle and last third of every session as stones, with the middle 80% beneath, then the latest session cards. A card is the way into a session, from the strip or the mosaic too.
+3. **Mosaic.** Every day, every session, and the night before.
+4. **Sleep, weather, day before.** Whether each one shows up in how a session finishes. It says so only when the gap is clear.
+
 ## Inputs
 
 Use **Import** and pick (or drop) the folder your exports land in. On an iPhone or iPad, use **Choose files** and select the files instead. Only files not seen before are read, so importing again after new workouts is quick.
@@ -50,7 +59,7 @@ Read today:
 - zip files containing any of the above
 - your own `compound-notes.csv` and `compound-settings.json`, read on every import and merged item by item; the latest edit of each shoe, block, setting or note field wins
 
-Runs and swims are the main activities. In **Settings → Main activities** you can tick any other activity found in your data (walking, hiking, cycling, rowing…) to give it its own button, a section with weekly totals and a place in Recent sessions.
+Runs and swims are the main activities. In **Settings → Main activities** you can tick any other activity found in your data (walking, hiking, cycling, rowing…) to give it its own row of weekly totals in Trends, a place in the Sport menu, and cards among the latest sessions.
 
 The same session found in several files (or recorded by two apps) is counted once. Planned next: Apple Health's own export (export.zip), AutoSleep's CSV, and a lowest-data mode (time, elevation and temperature, no heart rate) so the app is still useful without a watch.
 
@@ -86,12 +95,17 @@ Notation: HRR = (HR − HRrest) / (HRmax − HRrest), with HRmax and HRrest from
 - Thirds change = SWOLF of the last third of lengths − SWOLF of the first third.
 - Middle 80% = 10th to 90th percentile of length SWOLF and length time.
 
+**Air**
+- Dew point (Magnus) = 243.12g / (17.62 − g), where g = ln(humidity / 100) + 17.62T / (243.12 + T).
+- Temperature and humidity come from the exports. AQHI and UV are yours to add in Notes; UV is shown, not tested.
+
 **Comparisons and trends**
 - Runs ranked within distance class (edges in Settings) on power, cadence and watts per beat; pace only for runs of 10 km or more.
 - Swims ranked against clear-lane swims of the same distance group and stroke mix; lower SWOLF and time rank higher.
-- Weekly efficiency = Σ(km × power) / Σ(km × HR).
-- What came before: mean of the session metric (run power within its most common distance class, clear-lane SWOLF, or activity speed) for sessions after a chosen activity the day before, against sessions without; under 8 in the smaller group is labelled a lead, not a finding.
-- Trends = least-squares line over the sessions shown, × 30 days; "weak" when |r| < 0.4, "no clear change" when |r| < 0.2.
+- Four weeks against four: d = median(last 28 days) − median(28 days before), se = 1.25 × s × √(1/n₁ + 1/n₂), where s = the pooled interquartile range / 1.35. |d| / se under 1 reads "No change", 1 to 2 "Probably", 2 or more is stated. Needs 3 on each side.
+- Heat map: a run is ranked within its distance class, the week takes the median rank, and weeks are ranked against each other. Swims and nights use the week's median value. Nights are ranked separately on each side of a change of sleep app.
+- What might affect it: each session's finish minus the median finish of the five before it, compared between two groups with the same d / se. An effect is stated only at 2 or more, with at least 4 sessions on each side. Nine questions, one measure.
+- Trend line on an opened chart = least-squares line over the sessions shown, drawn faint.
 - Effort band = your rating (1–3 easy, 4–6 moderate, 7–10 hard), else HRR (< 65% easy, 65–80% moderate, above hard).
 
 **Load**
@@ -102,7 +116,7 @@ Notation: HRR = (HR − HRrest) / (HRmax − HRrest), with HRmax and HRrest from
 - Load ratio = 7-day load ÷ (28-day load / 4), overall (every activity plus extra walking) and for each main activity. Context, not an injury predictor.
 
 **Recovery and the mosaic**
-- Night read, against the median of the 28 nights before: HRV ±15% and sleep HR ±1.5 bpm, each scoring ±1. Leads the day panel; session cards show only whether it called the session (predictive, not predictive, no call), with the numbers one tap away.
+- Night read, against the median of the 28 nights before: HRV ±15% and sleep HR ±1.5 bpm, each scoring ±1. Leads the day panel; session cards say so only when it called the session (predictive or not predictive), with the numbers one tap away.
 - Session read: watts per beat ±3% against up to 15 earlier runs of its class; SWOLF ±1 against up to 15 earlier swims of its lane tier and distance. Agreed when both stood out the same way.
 - Glow: charge = 1 − mean(rank of sleep HR, 1 − rank of HRV); the day spends min(1, day load / 90th-percentile day) of it.
 - Hole when the recovery shortfall is above 0.72 (about the worst quarter of nights). Shared edge when a day in the top 30% of load is followed by a poor session or a hole.
@@ -127,7 +141,6 @@ Local-first. There is no backend and no account. Imported files are read in the 
 
 ## Roadmap
 
-- Adding shoe and lane notes from inside the app (today they come from `compound-notes.csv`).
 - Apple Health export.zip and AutoSleep CSV import.
 - A native iOS app reading HealthKit directly, with a watch complication and a Home Screen widget.
 - Support for other watch brands as first-class sources (Garmin, Suunto and others), starting from FIT files.

@@ -3,7 +3,7 @@
 (function(){
   'use strict';
   const FOLDER_KEY = 'compound-folder-v1';
-  const READER = 7, READER_KEY = 'compound-reader';   // 5: middle 80%; 6: daily steps from Health Export files; 7: max heart rate and start time of every session (Health Export files)
+  const READER = 8, READER_KEY = 'compound-reader';   // 5: middle 80%; 6: daily steps from Health Export files; 7: max heart rate and start time of every session (Health Export files); 8: humidity (Health Export files)
   // earlier: 2: distance for walks and others; 3: thirds; 4: cadence-lock stretches left out of run heart rate
   const WANT = /\.(csv|json|md|zip|gpx|tcx|fit|gz)$/i;
   const el = (tag, attrs, ...kids) => {
@@ -33,8 +33,8 @@
        a few files on a phone never marks the rest as done. */
     let reader = 0; try { reader = +localStorage.getItem(READER_KEY) || 0; } catch (e) {}
     const isHealth = k => /\.(md|json|zip|gz)\|/i.test(k), readers = await CompoundStore.readers();
-    // version 7 changed only the Health Export files; others are current from version 5
-    const seen = new Set(Array.from(readers).filter(([k, r]) => isHealth(k) ? r >= 7 : (r || reader) >= 5).map(x => x[0]));
+    // versions 7 and 8 changed only the Health Export files; others are current from version 5
+    const seen = new Set(Array.from(readers).filter(([k, r]) => isHealth(k) ? r >= 8 : (r || reader) >= 5).map(x => x[0]));
     const again = files.some(f => readers.has(f.key) && !seen.has(f.key)), healthOnly = again && reader >= 5;
     // your settings and notes files are read on every import, so a copy saved on another device is picked up
     const SYNC = /^compound-(settings(?:[ -]?\(?\d+\)?)?\.json|notes(?:[ -]?\(?\d+\)?)?\.csv)$/i;
@@ -42,7 +42,7 @@
     const unread = fresh.filter(f => !SYNC.test(f.name)).length;   // settings and notes are compared every time, new or not
     setFolder({name: folderName || (getFolder() || {}).name || '', at: new Date().toISOString()});
     if (!fresh.length){ ui.status('No new files ' + (folderName ? 'in ' + folderName : 'there') + '. ' + files.length + ' already imported.'); return; }
-    ui.status(!unread ? 'No new files. Comparing settings and notes with this browser…' : healthOnly ? 'This version reads more from your Health Export files (steps, start times and peak heart rate), so ' + fresh.length + ' files are read once more…'
+    ui.status(!unread ? 'No new files. Comparing settings and notes with this browser…' : healthOnly ? 'This version reads more from your Health Export files (humidity), so ' + fresh.length + ' files are read once more…'
       : again ? 'This version reads more from your files (thirds, the middle 80% of each session, and heart rate that locked onto the step rate), so ' + fresh.length + ' files are read once more…'
       : 'Reading ' + fresh.length + ' new file' + (fresh.length === 1 ? '' : 's') + '…');
     const w = new Worker('import-worker.js');

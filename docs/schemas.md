@@ -5,13 +5,14 @@ The views read a handful of flat tables. Anything that can produce these tables 
 The sample files in `sample-data/` follow these exactly.
 
 ## runs.csv — one row per run
-`date, start, distance_km, pace_s_per_km, avg_hr_bpm, max_hr_bpm, avg_power_w, cadence_spm, shoe, shoe_src, temp_c, effort, lock_pct`
+`date, start, distance_km, pace_s_per_km, avg_hr_bpm, max_hr_bpm, avg_power_w, cadence_spm, shoe, shoe_src, temp_c, humidity, aqhi, uv, effort, lock_pct`
 
+- `humidity`: relative humidity in percent, from the export. `aqhi` and `uv`: air quality (AQHI) and UV index, from your notes.
 - `shoe_src`: `noted` when you recorded the shoe, `likely` when it was filled in from your rotation or cold-weather shoe (see methods 1.11). Likely shoes are always shown as likely.
 - `lock_pct`: share of the run's moving seconds (after the first minute) whose heart rate was set aside because it followed the step rate. Blank for runs imported before 0.9.32; the app then estimates it from the excluded minutes.
 
 ## peaks.csv — runs with per-second data
-`date, km, avg_power_w, avg_pace_s_per_km, p60_w, p300_w, pace60_s_per_km, pace300_s_per_km, low60_w, lowpace60_s_per_km, hold_pct, hr_drift_bpm`
+`date, km, avg_power_w, avg_pace_s_per_km, p60_w, p300_w, pace60_s_per_km, pace300_s_per_km, low60_w, lowpace60_s_per_km, hold_pct, hr_drift_bpm, pw1, pw2, pw3, hr1, hr2, hr3, p10_w, p90_w, pace10_s_per_km, pace90_s_per_km`
 
 - `p60_w` and `p300_w`: best 60-second and 300-second average power. `pace60_s_per_km` and `pace300_s_per_km`: the fastest 60 and 300 seconds of pace.
 - `low60_w`, `lowpace60_s_per_km`: the weakest running minute. The lowest 60-second stretch after the first minute, with average speed of at least 1.8 m/s and no second under 1.0 m/s, so stops and walk breaks do not count as running.
@@ -26,7 +27,7 @@ The sample files in `sample-data/` follow these exactly.
 - `clear_pct`: share of lengths in a clear lane. `lane_seq`: lane per length in order, run-length coded (`C` clear, `S` shared, `B` busy), for example `C30,S10`.
 
 ## swimpeaks.csv — best and worst per swim
-`date, dist_m, best_swolf, worst_swolf, fastest_lap_s, slowest_lap_s, lane`
+`date, dist_m, best_swolf, worst_swolf, fastest_lap_s, slowest_lap_s, lane, sw1, sw2, sw3, sc1, sc2, sc3, swolf10, swolf90`
 
 ## strokes.csv — per-stroke averages per swim
 `date, stroke, lengths, swolf, time_s, strokes, in_master`
@@ -35,7 +36,7 @@ One row per stroke per swim: number of lengths, average SWOLF, seconds per lengt
 
 ## sleep.csv and nights.csv — overnight signals
 - `sleep.csv`: `date, sleep_hr_avg, sleep_hr_floor, hrv_ms`
-- `nights.csv`: `date, sleep_hr, hrv`, one row per wake date.
+- `nights.csv`: `date, sleep_hr, hrv, source`, one row per wake date. `source` is the sleep app; the sample data has none.
 
 ## days.csv — one row per day
 `date, steps`
@@ -75,7 +76,7 @@ Kept beside the data, never in code. Every field is optional.
 ## compound-notes.csv — your notes per session
 What no export records: the shoe, the lane, a corrected heart rate or temperature, a short note. Keep it beside your exports; it is read on import, and an edited copy is read again.
 
-`date, start, kind, type, shoe, lane, clear_pct, lane_seq, effort, temp_c, avg_hr_bpm, note, edited`
+`date, start, kind, type, shoe, lane, clear_pct, lane_seq, effort, temp_c, aqhi, uv, avg_hr_bpm, note, edited`
 
 - `edited` holds the time each field was last changed (`effort:1798294265193 note:1798294266858`). The app writes it; leave it alone when you edit the file by hand.
 - `kind` is `run`, `swim`, `walk` or `mob`. `type` names any other session (Hockey, say), which matters most for sessions your watch saved as a plain "Workout".

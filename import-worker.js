@@ -539,7 +539,7 @@ function fromHealthJSON(obj){
     if (kind === 'run') records.push(Object.assign(base, {
       distance_km: w.distanceKm != null ? Math.round(w.distanceKm * 100) / 100 : '',
       pace_s_per_km: r0(w.averagePaceSecPerKm != null ? w.averagePaceSecPerKm : (w.distanceKm > 0.2 ? w.durationSec / w.distanceKm : NaN)),
-      avg_power_w: r0(w.averagePowerW), cadence_spm: r0(w.averageCadenceSPM), shoe: '', temp_c: r1(w.weatherTemperatureC)}));
+      avg_power_w: r0(w.averagePowerW), cadence_spm: r0(w.averageCadenceSPM), shoe: '', temp_c: r1(w.weatherTemperatureC), humidity: r0(w.weatherHumidityPercent)}));
     else if (kind === 'swim') records.push(Object.assign(base, {
       distance_m: r0((w.distanceKm || 0) * 1000), avg_swolf: '', lane: '', duration_min: r1((w.durationSec || 0) / 60),
       breast_len: '', free_len: '', clear_pct: '', lane_seq: ''}));
@@ -588,7 +588,7 @@ function fromHealthMD(text){
       const pace = g(/avg pace: (\d+):(\d\d)/) ? (() => { const p = block.match(/avg pace: (\d+):(\d\d)/); return +p[1] * 60 + +p[2]; })() : (km > 0.2 ? secs / km : NaN);
       records.push(Object.assign(base, {distance_km: Number.isFinite(km) ? km : '', pace_s_per_km: r0(pace),
         avg_power_w: r0(num(g(/avg power: (\d+) W/))), cadence_spm: r0(num(g(/avg cadence: (\d+)/))), shoe: '',
-        temp_c: r1(num(g(/\n- weather: (-?[\d.]+)°C/)))}));
+        temp_c: r1(num(g(/\n- weather: (-?[\d.]+)°C/))), humidity: r0(num(g(/\n- weather: [^\n]*?(\d+)% humidity/)))}));
     } else if (kind === 'swim'){
       records.push(Object.assign(base, {distance_m: r0(Number.isFinite(m) ? m : km * 1000), avg_swolf: '', lane: '', duration_min: r1(secs / 60),
         breast_len: '', free_len: '', clear_pct: '', lane_seq: ''}));
