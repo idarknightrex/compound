@@ -299,7 +299,8 @@ rt.card=r=>{if(r.type)return rt.exCard(r);const c=mk('div','sess'),band=mk('div'
 
 /* ---------- the two choices that apply to the whole page ---------- */
 rt.menu=(label,items,value,set)=>{const s=mk('select','menu');s.setAttribute('aria-label',label);items.forEach(([v,t])=>{const o=mk('option','',t);o.value=v;o.selected=v===value;s.append(o)});s.onchange=()=>set(s.value);return s};
-rt.again=(...ids)=>(ids.length?ids:Object.keys(rt._re)).forEach(k=>{try{if(rt._re[k])rt._re[k]()}catch(e){console.error(k,e)}});
+/* a redraw never moves the page (or the dialog) under the reader */
+rt.again=(...ids)=>{const y=scrollY,d=document.querySelector('.rt dialog[open]'),t=d&&d.scrollTop;(ids.length?ids:Object.keys(rt._re)).forEach(k=>{try{if(rt._re[k])rt._re[k]()}catch(e){console.error(k,e)}});if(Math.abs(scrollY-y)>1)scrollTo(0,y);if(d&&d.isConnected&&d.scrollTop!==t)d.scrollTop=t};
 dash.draw('winbar',el=>{const s=rt.sum();if(!s){el.textContent='';return}rt.sport=rt.sport||'both';
  const has=k=>{const g=dash.data(k);return g.status==='ok'&&g.data&&g.data.length>0},run=has('runs'),swim=has('swims'),ex=rt.exTypes();
  if((rt.sport==='run'&&!run)||(rt.sport==='swim'&&!swim))rt.sport='both';
@@ -400,20 +401,45 @@ rt.yearMap=(el,sport,mark)=>{rt._re.trends=()=>{if(el.isConnected)rt.yearMap(el,
 rt.sid=r=>r.date+'|'+(r.start||'')+'|'+r.kind;
 rt.findSession=q=>(dash.data('allSessions').data||[]).find(r=>r.kind===q.kind&&rt.same(r,q));
 rt.phone=()=>window.innerWidth<620;
-rt.openSession=(q,stay)=>{const r=rt.findSession(q);if(!r)return;const id=rt.sid(r),D=document.querySelector('.rt dialog[open]');
+rt.openSession=(q,inline)=>{const r=rt.findSession(q);if(!r)return;const id=rt.sid(r),D=document.querySelector('.rt dialog[open]');
  /* inside a full-screen session (phone, or a mosaic day) the next one takes its place */
  if(D&&D._ses){rt.sessionInto(D,r,D._back);return}
- if(rt.phone()){const d=mk('dialog','mo-dlg se-dlg');document.querySelector('.rt').append(d);d.addEventListener('close',()=>d.remove());rt.sessionInto(d,r);return}
- rt._ses=rt._ses===id&&!stay?'':id;rt.again('sessions');if(rt._ses){const c=document.querySelector('[data-draw=sessions] .sess.open');if(c){const t=c.getBoundingClientRect().top;if(t<70||t>innerHeight-120)scrollBy({top:t-80,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})}}};
+ if(rt.phone()||inline!==true){const d=mk('dialog','mo-dlg se-dlg'),keep={_gem:rt._gem,_third:rt._third,_nd:rt._nd,_wk:rt._wk},R1=rt._re.strip,R2=rt._re.trends,op=rt._trOpen,y=scrollY;document.querySelector('.rt').append(d);
+  /* the page beneath keeps what it had open, and where it was */
+  d.addEventListener('close',()=>{d.remove();Object.assign(rt,keep);rt._trOpen=op;rt._re.strip=R1;rt._re.trends=R2;if(Math.abs(scrollY-y)>1)scrollTo(0,y)});d.addEventListener('click',ev=>{if(ev.target===d)d.close()});rt._gem=null;rt._third=null;rt._nd=null;rt._trOpen=new Set();rt.sessionInto(d,r);return}
+ rt._ses=rt._ses===id?'':id;rt.again('sessions');if(rt._ses){const c=document.querySelector('[data-draw=sessions] .sess.open');if(c){const t=c.getBoundingClientRect().top;if(t<70||t>innerHeight-120)scrollBy({top:t-80,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})}}};
+/* best and weakest of every session, on one graph. The sessions lead: a thin pale line through each side is the middle value of five sessions, and the stem is the middle 80%. */
+rt.RANGE={run:{pow:['Power',['pPow','lPow','mPowHi','mPowLo'],1,v=>Math.round(v)+' W','minute'],pace:['Pace',['pPace','lPace','mPaceHi','mPaceLo'],-1,v=>rt.pace(v)+' /km','minute']},swim:{swolf:['SWOLF',['best','worst','mSwHi','mSwLo'],-1,v=>String(Math.round(v*10)/10),'length'],time:['Seconds per length',['fast','slow','mLapHi','mLapLo'],-1,v=>Math.round(v*10)/10+' s','length']}};
+rt.rangePic=(kind,m,W,H,from,end)=>{const [name,[hi,lo,mh,ml],up,f,unit]=rt.RANGE[kind][m],D=d=>Date.parse(d+'T00:00:00Z'),R=(dash.data(kind==='run'?'peakRuns':'swimPeakRows').data||[]).filter(r=>r[hi]!=null&&(!from||r.date>=from)&&r.date<=end),mg={l:58,r:kind==='run'?74:74,t:16,b:26};
+ const svg=d3.create('svg').attr('viewBox','0 0 '+W+' '+H).attr('width',W).attr('height',H).attr('role','img').attr('aria-label','Best and weakest '+unit+' of each '+kind+', '+name.toLowerCase());if(R.length<2)return {svg,R,f};
+ const V=R.flatMap(r=>[r[hi],r[lo]]).filter(v=>v!=null),a=d3.min(V),b=d3.max(V),pad=(b-a)*.07||1,t0=D(R[0].date),t1=Math.max(D(R[R.length-1].date),t0+864e5),x=d3.scaleLinear().domain([t0,t1]).range([mg.l+6,W-mg.r]),y=d3.scaleLinear().domain(up>0?[a-pad,b+pad]:[b+pad,a-pad]).range([H-mg.b,mg.t]);
+ y.ticks(4).forEach(v=>svg.append('text').attr('x',mg.l-8).attr('y',y(v)+4).attr('text-anchor','end').attr('class','tr-ax').text(m==='pace'?rt.pace(v):v));
+ const n=Math.max(2,Math.min(7,Math.floor((W-mg.l)/110)));d3.range(n).forEach(i=>{const t=t0+(t1-t0)*i/(n-1);svg.append('line').attr('x1',x(t)).attr('x2',x(t)).attr('y1',mg.t).attr('y2',H-mg.b).style('stroke','var(--cds-chart-grid)');svg.append('text').attr('x',x(t)).attr('y',H-7).attr('text-anchor',i===0?'start':i===n-1?'end':'middle').attr('class','tr-ax').text(d3.utcFormat('%b %-d')(new Date(t)))});
+ svg.selectAll('line.rg-s').data(R.filter(r=>r[mh]!=null&&r[ml]!=null)).join('line').attr('class','rg-s').attr('x1',r=>x(D(r.date))).attr('x2',r=>x(D(r.date))).attr('y1',r=>y(r[mh])).attr('y2',r=>y(r[ml]));
+ const ends=[];[[hi,'rg-b','best'],[lo,'rg-w','weakest']].forEach(([k,c,t])=>{const P=R.filter(r=>r[k]!=null);if(P.length<5)return;const L=P.map((r,i)=>[x(D(r.date)),y(d3.median(P.slice(Math.max(0,i-2),i+3),q=>q[k]))]);svg.append('path').attr('d',d3.line().curve(d3.curveMonotoneX)(L)).attr('class','rg-l '+c);ends.push([L[L.length-1][1],t])});
+ if(ends.length===2&&Math.abs(ends[0][0]-ends[1][0])<18){const s=ends[0][0]<=ends[1][0]?1:-1;ends[0][0]-=9*s;ends[1][0]+=9*s}
+ ends.forEach(([v,t])=>svg.append('text').attr('x',W-mg.r+12).attr('y',v+4).attr('class','tr-ax').text(t));
+ [[lo,'rg-dw',5],[hi,'rg-db',6]].forEach(([k,c,q])=>svg.selectAll('circle.'+c).data(R.filter(r=>r[k]!=null)).join('circle').attr('class',c).attr('cx',r=>x(D(r.date))).attr('cy',r=>y(r[k])).attr('r',q));
+ return {svg,R,f,tip:r=>rt.md(r.date)+': best '+f(r[hi])+(r[lo]!=null?', weakest '+f(r[lo]):'')+(r[mh]!=null&&r[ml]!=null?', middle 80% '+(up>0?f(r[ml])+' to '+f(r[mh]):f(r[mh])+' to '+f(r[ml])):'')}};
+rt.rangeBox=(box,kind,wide)=>{const M=rt.RANGE[kind],T=rt.trendRows(),sel=rt._rng=rt._rng||{},m=sel[kind]||Object.keys(M)[0],bar=mk('div','tr-bar'),pic=mk('div','chart'),z=rt.rangePic(kind,m,Math.max(300,wide),rt.phone()?300:380,T.from,T.end),u=M[m][4];
+ bar.append(rt.menu('Measure',Object.keys(M).map(k=>[k,M[k][0]]),m,v=>{sel[kind]=v;rt.again('strip')}));
+ if(z.R.length<2)pic.append(mk('p','note','Fewer than two '+kind+'s with this detail in the window.'));else{pic.append(z.svg.node());const t=rt.tip(pic);z.svg.selectAll('circle').on('mousemove',(ev,r)=>t.show(ev,z.tip(r))).on('mouseleave',t.hide)}
+ box.append(mk('b','','Best and weakest '+u+' of each '+kind),bar,pic,mk('p','note','Filled is the best '+u+', open is the weakest, and higher is better. The stem is the middle 80%. The pale lines are the middle value of five sessions.'))};
+/* the night before a session, in words, with that signal over time */
+rt.nightBox=(box,date,wide)=>{const T=rt.trendRows(),n=rt.nightLine(date),pick=rt._nm||'Sleep heart rate',O=['Sleep heart rate','HRV'].map(k=>T&&T.rows.find(o=>o.name===k)).filter(Boolean),o=O.find(q=>q.name===pick)||O[0];
+ box.append(mk('b','',n?n.txt.replace(/^Night before: /,'Night before '+rt.md(date)+': ')+'.':'No sleep record for the night before '+rt.md(date)+'.'));
+ if(o){const bar=mk('div','tr-bar');bar.append(rt.menu('Measure',O.map(q=>[q.name,q.name]),o.name,v=>{rt._nm=v;rt.again('strip')}));const pic=mk('div','chart'),z=rt.trendPic(o,Math.max(300,wide),rt.phone()?280:360,T.end,T.from);pic.append(z.svg.node());const t=rt.tip(pic),C=z.svg.selectAll('circle');C.on('mousemove',(ev,p)=>t.show(ev,rt.md(p.date)+': '+rt.tv(o,p.v))).on('mouseleave',t.hide).filter(p=>p&&p.date===date).attr('r',7).attr('class','rg-on').raise();box.append(bar,pic)}
+ box.append(mk('p','note','In the row above: a full gem is a night better than usual, an outline is below usual, a small one is about usual or mixed, and a blank has no sleep record. Usual is the middle of the 28 nights before. Tap another night to read it.'))};
 rt.strip=(el,kind,here,mark)=>{rt._re.strip=()=>{if(el.isConnected)rt.strip(el,kind,here,mark)};const G=dash.data('inner'),all=G.status==='ok'&&G.data?G.data:[];
  const R0=rt.W(all.filter(r=>r.kind===kind)),run=kind==='run',bar=mk('div','st-bar');
  if(!R0.length){el.replaceChildren(bar,mk('p','note',all.length?'No '+(run?'runs':'swims')+' with thirds in this window.':'Thirds need a workout file with second-by-second or length data.'));return}
- const LW=rt.phone()?66:118,W=el.clientWidth-LW,CW=Math.max(28,Math.min(62,W/Math.max(6,R0.length))),R=R0.slice(-Math.floor(W/CW)),TH=CW<42?56:66,NH=38,MH=104,H=NH+3*TH+MH+22,mid=r=>r.mid;
+ const LW=rt.phone()?66:118,W=el.clientWidth-LW,CW=Math.max(rt.phone()?31:44,Math.min(62,W/Math.max(6,R0.length))),R=R0.slice(-Math.floor(W/CW)),TH=CW<42?56:66,NH=38,MH=104,H=NH+3*TH+MH+22,mid=r=>r.mid;
  bar.append(mk('span','note',(run?'Watts per beat':'SWOLF')+' by third'+(R.length<R0.length?', latest '+R.length+' of '+R0.length:'')));
- const lab=mk('div','st-lab');lab.style.width=LW+'px';const L=[['Night before',null,NH],['First third',0,TH],['Middle third',1,TH],['Last third',2,TH],['Middle 80%',3,MH]];
- L.forEach(([t,j,h])=>{const b=mk(j==null?'span':'button','',rt.phone()?t.replace(' third','').replace(' before',''):t);b.style.height=h+'px';if(j!=null){b.type='button';b.setAttribute('aria-expanded',rt._third===j);if(j===mark)b.className='mark';b.onclick=()=>{rt._third=rt._third===j?null:j;rt.again('strip')}}lab.append(b)});
+ const lab=mk('div','st-lab');lab.style.width=LW+'px';const L=[['Night before','n',NH],['First third',0,TH],['Middle third',1,TH],['Last third',2,TH],['Range',3,MH]];
+ L.forEach(([t,j,h])=>{const b=mk(j==null?'span':'button','',rt.phone()?t.replace(' third','').replace(' before',''):t);b.style.height=h+'px';if(j!=null){b.type='button';b.setAttribute('aria-expanded',rt._third===j);if(j===mark)b.className='mark';b.onclick=()=>{rt._third=rt._third===j?null:j;rt._nd=null;rt.again('strip')}}lab.append(b)});
  const svg=d3.create('svg').attr('width',CW*R.length).attr('height',H).attr('viewBox','0 0 '+CW*R.length+' '+H).attr('role','group').attr('aria-label',(run?'Runs':'Swims')+' by thirds');
  const ends=R.filter(r=>r.lo!=null&&r.hi!=null),a=d3.quantile(ends.map(r=>Math.min(r.lo,r.hi)).sort(d3.ascending),0),b=d3.quantile(ends.map(r=>Math.max(r.lo,r.hi)).sort(d3.ascending),.97),y=d3.scaleLinear().domain(run?[a,b]:[b,a]).range([NH+3*TH+MH-6,NH+3*TH+8]).clamp(true);let lastX=-99,lastM='';
+ const nd0=(R.find(r=>rt.sid(r)===here)||R[R.length-1]).date;
  R.forEach((r,i)=>{const cx=CW*(i+.5),id=rt.sid(r),on=here===id,g=svg.append('g').attr('class','st-c').attr('tabindex',0).attr('role','button').attr('aria-label',rt.md(r.date)+', open').attr('aria-expanded',on).datum(r);
   g.append('path').attr('d',rt.stone(cx,NH+TH*1.5,CW*.5,TH*1.56,id+'g')).style('fill',on?'var(--ground-on)':'var(--ground)');
   if(r.night==='good')g.append('path').attr('d',rt.stone(cx,NH/2,Math.min(CW*.4,14),12,id+'n')).style('fill','var(--warm)');else if(r.night==='poor')g.append('path').attr('d',rt.stone(cx,NH/2,Math.min(CW*.36,12),11,id+'n')).attr('class','st-hole');else if(r.night)g.append('path').attr('d',rt.stone(cx,NH/2,5,5,id+'n')).style('fill','var(--warm)').style('opacity',.7);
@@ -425,9 +451,14 @@ rt.strip=(el,kind,here,mark)=>{rt._re.strip=()=>{if(el.isConnected)rt.strip(el,k
   if(r.m1!=null&&r.m2!=null)g.append('line').attr('x1',cx).attr('x2',cx).attr('y1',y(r.m1)).attr('y2',y(r.m2)).attr('class','st-mid');
   const mo=rt.md(r.date).split(' '),t=mo[0]===lastM?mo[1]:mo.join(' ');{const w=t.length*7+4;if(cx-w/2>lastX){g.append('text').attr('x',Math.max(cx,w/2)).attr('y',H-6).attr('text-anchor','middle').attr('class','tr-ax').text(t);lastX=(Math.max(cx,w/2))+w/2+4;lastM=mo[0]}}
   g.append('rect').attr('x',cx-CW/2).attr('y',0).attr('width',CW).attr('height',H).style('fill','transparent');
-  g.on('click',()=>rt.openSession(r)).on('keydown',ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();rt.openSession(r)}})});
+  g.on('click',()=>rt.openSession(r)).on('keydown',ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();rt.openSession(r)}});
+  /* the night has its own detail: hover to read it, tap to open it below */
+  g.append('rect').attr('class','st-nt').attr('x',cx-CW/2).attr('y',0).attr('width',CW).attr('height',NH).style('fill','transparent').on('click',ev=>{ev.stopPropagation();const same=rt._third==='n'&&rt._nd===r.date;rt._third=same?null:'n';rt._nd=same?null:r.date;rt.again('strip')});
+  if(rt._third==='n'&&(rt._nd||nd0)===r.date)g.append('path').attr('d','M'+(cx-8)+' '+(NH-3)+'H'+(cx+8)).attr('class','st-peak')});
  const box=mk('div','st');box.append(lab,svg.node());el.replaceChildren(bar,box);
- /* a row label opens that third (or the width of the middle 80%) over time */
+ {const t=rt.tip(box),P=rt.RANGE[kind][run?'pow':'swolf'][3];svg.selectAll('g.st-c').on('mousemove',(ev,r)=>{const j=Math.floor((d3.pointer(ev,svg.node())[1]-NH)/TH),n=j<0&&rt.nightLine(r.date);t.show(ev,rt.md(r.date)+': '+(j<0?(n?n.txt.replace(/^Night before: /,'night before, '):'no sleep record for the night before'):j<3?(r.a?L[j+1][0].toLowerCase()+' '+r.a[j].toFixed(run?2:1)+(run?' watts per beat':' SWOLF'):'no usable heart rate'):r.lo!=null&&r.hi!=null?'best '+P(r.hi)+', weakest '+P(r.lo)+(r.m1!=null?', middle 80% '+P(Math.min(r.m1,r.m2))+' to '+P(Math.max(r.m1,r.m2)):''):'no range recorded'))}).on('mouseleave',t.hide)}
+ if(rt._third==='n'||rt._third===3){const f=mk('div','tr-full');el.append(f);if(rt._third==='n')rt.nightBox(f,rt._nd||nd0,el.clientWidth);else rt.rangeBox(f,kind,el.clientWidth);return}
+ /* a row label opens that third over time */
  if(rt._third!=null){const j=rt._third,o={name:L[j+1][0],up:j===3?-1:run?1:-1,dp:run&&j<3?2:run?0:1,unit:j===3&&run?' W':'',k:5,words:j===3?['Steadier','More uneven']:null,pts:all.filter(r=>r.kind===kind).map(r=>({date:r.date,v:j===3?r.spread:r.a&&r.a[j]})).filter(p=>p.v!=null)},T=rt.trendRows();
   if(T&&o.pts.length>2){rt.judge(o);const full=mk('div','tr-full'),pic=mk('div','chart'),z=rt.trendPic(o,Math.max(300,el.clientWidth),rt.phone()?280:360,T.end,T.from);pic.append(z.svg.node());const t=rt.tip(pic);z.svg.selectAll('circle').on('mousemove',(ev,p)=>t.show(ev,rt.md(p.date)+': '+rt.tv(o,p.v))).on('mouseleave',t.hide);
    full.append(mk('b','',o.name+(j===3?', width of the range':'')+': '+o.say.toLowerCase()),mk('span','note','  '+rt.tv(o,o.A)+(o.B==null?'':', was '+rt.tv(o,o.B))+'.'+(z.then||'')),pic);el.append(full)}}};
@@ -436,7 +467,7 @@ rt.strip=(el,kind,here,mark)=>{rt._re.strip=()=>{if(el.isConnected)rt.strip(el,k
    A gem opens the same gem over time (the strip for thirds, the year for the rest), and a row there opens the dated graph. */
 rt.gems=r=>{const T=rt.trendRows(),run=r.kind==='run',G=dash.data('inner').data||[],q=G.find(x=>x.kind===r.kind&&rt.same(x,r)),row=n=>T&&T.rows.find(o=>o.name===n&&(!o.sport||o.sport===r.kind)),out={in:[],on:[]};
  if(q){const J=[['First third',0],['Middle third',1],['Last third',2]].map(([n,j])=>{const o={name:n,up:run?1:-1,dp:run?2:1,unit:'',k:5,pts:G.filter(x=>x.kind===r.kind&&x.a).map(x=>({date:x.date,v:x.a[j]}))};if(rt.judge&&o.pts.length>2)rt.judge(o);return {name:n,go:'strip',mark:j,v:q.a?rt.tv(o,q.a[j]):'',r:q.a?(q.ra?q.ra[j]:undefined):null,o}});out.in=J;
-  if(q.m1!=null){const o={name:'Middle 80%',up:-1,dp:run?0:1,unit:run?' W':'',k:5,words:['Steadier','More uneven'],plain:1,pts:G.filter(x=>x.kind===r.kind&&x.spread!=null).map(x=>({date:x.date,v:x.spread}))};if(rt.judge&&o.pts.length>2)rt.judge(o);out.in.push({name:'Middle 80%',go:'strip',mark:3,bar:q,v:Math.min(Math.round(q.m1),Math.round(q.m2))+'–'+Math.max(Math.round(q.m1),Math.round(q.m2))+(run?' W':''),o})}}
+  if(q.m1!=null){const o={name:'Middle 80%',up:-1,dp:run?0:1,unit:run?' W':'',k:5,words:['Steadier','More uneven'],plain:1,pts:G.filter(x=>x.kind===r.kind&&x.spread!=null).map(x=>({date:x.date,v:x.spread}))};if(rt.judge&&o.pts.length>2)rt.judge(o);out.in.push({name:'Range',go:'strip',mark:3,bar:q,v:Math.min(Math.round(q.m1),Math.round(q.m2))+'–'+Math.max(Math.round(q.m1),Math.round(q.m2))+(run?' W':''),o})}}
  const wk=d=>{const t=Date.parse(d+'T00:00:00Z');return new Date(t-((new Date(t).getUTCDay()+6)%7)*864e5).toISOString().slice(0,10)},pool=n=>{const o=row(n);return o?o.pts.map(p=>p.v):[]};
  const add=(n,v,p,label)=>{const o=row(n);if(o&&v!=null)out.on.push({name:label||n,go:'year',mark:n,v:rt.tv(o,v),r:p,o})};
  const near=(n,v)=>{const p=rt.pct(v,pool(n)),o=row(n);return p==null?undefined:o&&o.up<0?1-p:p};
@@ -447,7 +478,7 @@ rt.gems=r=>{const T=rt.trendRows(),run=r.kind==='run',G=dash.data('inner').data|
  return out};
 rt.sessionDetail=(r,c)=>{const p=mk('div','se-det'),g=rt.gems(r),under=mk('div','se-under'),id=rt.sid(r),btns=[];{const V=rt.vs();rt._gv=V&&r.date>=V.cur.from&&r.date<=rt.bend(V.cur)?V:null}
  const show=()=>{const s=rt._gem;btns.forEach(([b,k])=>b.setAttribute('aria-expanded',!!s&&s.go===k.go&&s.mark===k.mark));under.replaceChildren();under.hidden=!s||(s.go==='strip'&&!g.in.length);if(under.hidden)return;
-  const run=r.kind==='run',box=mk('div');under.append(mk('p','note',s.go==='strip'?'This '+(run?'run':'swim')+' is lit. Tap a row’s name for its graph, or a column for that session.':'The year, week by week: navy is your weakest, green your best; for distance, bigger is more. Tap a name for its graph.'),box);
+  const run=r.kind==='run',box=mk('div');under.append(mk('p','note',s.go==='strip'?'This '+(run?'run':'swim')+' is lit. Hover for the numbers. Tap a row’s name for its graph, a night for its detail, or a column to open that session here.':'The year, week by week: navy is your weakest, green your best; for distance, bigger is more. Tap a name for its graph.'),box);
   if(s.go==='strip')rt.strip(box,r.kind,id,s.mark);else{rt._wk=null;const t=Date.parse(r.date+'T00:00:00Z');rt._wk=new Date(t-((new Date(t).getUTCDay()+6)%7)*864e5).toISOString().slice(0,10);rt.yearMap(box,r.kind,s.mark)}};
  const gem=k=>{const b=mk('button','gem'),s=d3.create('svg').attr('viewBox','0 0 92 58').attr('aria-hidden','true');b.type='button';
   if(k.bar){const x=d3.scaleLinear().domain([k.bar.lo==null?k.bar.m1:k.bar.lo,k.bar.hi==null?k.bar.m2:k.bar.hi]).range([6,86]);s.append('line').attr('x1',6).attr('x2',86).attr('y1',29).attr('y2',29).attr('class','st-range');s.append('line').attr('x1',x(k.bar.m1)).attr('x2',x(k.bar.m2)).attr('y1',29).attr('y2',29).attr('class','st-mid')}
@@ -456,9 +487,9 @@ rt.sessionDetail=(r,c)=>{const p=mk('div','se-det'),g=rt.gems(r),under=mk('div',
   if(k.r>=.8)s.append('path').attr('d','M28 52Q47 59 68 49').attr('class','st-peak');
   if(!k.bar&&k.v)s.append('text').attr('x',46).attr('y',34).attr('text-anchor','middle').attr('class','se-t').text(k.v.replace(/ (bpm|km)$/,''));
   const say=k.o&&k.o.say?k.o.say:'',V=rt._gv,lt=V&&k.o&&k.name!=='Distance that week'?rt.vsRow(k.o,V,r.kind==='run'&&r.km?CFG.classOf(r.km):undefined):null;b.append(s.node(),mk('b','',k.name),mk('span',say==='No change'||say==='Too few yet'?'':'mv',(k.bar?k.v+(say?', ':''):k.r===null?'no usable heart rate':'')+(k.r===null?'':say.toLowerCase())));
-  if(lt&&lt.b!=null&&lt.nb>=3)b.append(mk('span','lt','last time '+rt.tv(k.o,lt.b)));
+  if(lt&&lt.b!=null&&lt.nb>=3)b.append(mk('span','lt','last time '+rt.tv(k.o,lt.b)+(k.bar?' wide':'')));
   b.title=k.name+(k.v?' '+k.v:'')+(say?'. Last four weeks against the four before: '+say.toLowerCase():'');
-  b.onclick=()=>{const same=rt._gem&&rt._gem.go===k.go&&rt._gem.mark===k.mark;rt._gem=same?null:{go:k.go,mark:k.mark};rt._third=null;(rt._trOpen||new Set()).clear();show()};btns.push([b,k]);return b};
+  b.onclick=()=>{const same=rt._gem&&rt._gem.go===k.go&&rt._gem.mark===k.mark;rt._gem=same?null:{go:k.go,mark:k.mark};rt._third=null;(rt._trOpen||new Set()).clear();const y=scrollY,d=b.closest('dialog'),t=d&&d.scrollTop;show();if(Math.abs(scrollY-y)>1)scrollTo(0,y);if(d)d.scrollTop=t};btns.push([b,k]);return b};
  const set=(h,L)=>{if(!L.length)return;const d=mk('div','gems');d.append(mk('h4','se-h',h));const w=mk('div','gem-row');L.forEach(k=>w.append(gem(k)));d.append(w);p.append(d)};
  set('Inside it',g.in);set('Beside your others',g.on);p.append(under);
  const G=dash.data('inner').data||[],q=G.find(x=>x.kind===r.kind&&rt.same(x,r)),run=r.kind==='run',tx=mk('div','se-tx'),det=c._det;
@@ -586,7 +617,7 @@ rt.archive=key=>{const old=document.querySelector('dialog.ar');if(old)old.remove
 dash.draw('sessions',el=>{const g0=dash.data('allSessions'),inB=CFG.blocks.some(b=>b.id===rt.win),g={status:g0.status,data:g0.data},all=g0.data;if(g.status!=='ok'||!g.data||!g.data.length){el.textContent='';return}if(inB)g.data=rt.W(g.data);if(!g.data.length){el.replaceChildren(mk('p','note','No runs or swims in this block.'));return}
  if(rt._ses==null&&!rt.phone()){const L=g.data.filter(r=>rt.shows(r.kind)).slice(0,6),I=dash.data('inner').data||[],f=L.find(r=>I.some(q=>q.kind===r.kind&&q.a&&rt.same(q,r)))||L[0];rt._ses=f?rt.sid(f):''}
  const ex=(inB?rt.W(rt.exRows()):rt.exRows()).filter(r=>rt.shows(r.slug)),six=g.data.filter(r=>rt.shows(r.kind)).slice(0,6).concat(ex).sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:0).slice(0,rt.phone()?3:6),n=Math.max(1,Math.min(3,Math.floor((el.clientWidth+20)/310))),id=r=>r.type?rt.exId(r):rt.sid(r);
- const build=r=>{const c=rt.card(r),go=()=>r.type?rt.exOpen(r):rt.openSession(r);const on=!rt.phone()&&rt._ses===id(r);c.classList.toggle('open',on);c.tabIndex=0;c.setAttribute('role','button');c.setAttribute('aria-expanded',on);c.onclick=go;c.onkeydown=ev=>{if(ev.target===c&&(ev.key==='Enter'||ev.key===' ')){ev.preventDefault();go()}};return c};
+ const build=r=>{const c=rt.card(r),go=()=>r.type?rt.exOpen(r):rt.openSession(r,true);const on=!rt.phone()&&rt._ses===id(r);c.classList.toggle('open',on);c.tabIndex=0;c.setAttribute('role','button');c.setAttribute('aria-expanded',on);c.onclick=go;c.onkeydown=ev=>{if(ev.target===c&&(ev.key==='Enter'||ev.key===' ')){ev.preventDefault();go()}};return c};
  el.replaceChildren();const picked=!rt.phone()&&rt._ses?all.find(r=>rt.sid(r)===rt._ses):null;
  const row=(list,one)=>{const w=mk('div','se-row'+(one?' one':''));w.style.setProperty('--n',n);let op=null;list.forEach(r=>{const c=build(r);if(c.classList.contains('open'))op=r.type?rt.exDetail(r):rt.sessionDetail(r,c);w.append(c)});if(op){w.append(op);later.push(op)}return w},later=[];
  if(picked&&!six.some(r=>id(r)===rt._ses))el.append(mk('h3','se-t2','Picked'),row([picked],n>1),mk('h3','se-t2',inB?'Last six of the block':'Latest six'));
@@ -621,7 +652,7 @@ dash.draw('effects',el=>{const sec=el.closest('section'),hide=!['both','run','sw
    svg.append('line').attr('x1',x(0)).attr('x2',x(0)).attr('y1',12).attr('y2',H-34).style('stroke','var(--color-fg-muted)').style('stroke-dasharray','2 5');
    [[1,ys[0],'#d9b65a',e.A,e.la],[0,ys[1],'#7f8fb0',e.B,e.lb]].forEach(([g,y,c,a,t])=>{svg.append('text').attr('x',W<560?l:0).attr('y',W<560?y-20:y+5).attr('class','tr-md').text(t+' ('+a.length+')');svg.selectAll('.g'+g).data(e.P.filter(p=>!!p.g===!!g)).join('circle').attr('class','g'+g).attr('cx',p=>x(p.v)).attr('cy',y).attr('r',9).style('fill',c).style('fill-opacity',.85);if(a.length)svg.append('line').attr('x1',x(rt.med(a))).attr('x2',x(rt.med(a))).attr('y1',y-14).attr('y2',y+14).style('stroke','var(--color-fg)').style('stroke-width',2.5)});
    [['start',l+8,'weaker finish'],['middle',x(0),W<560?'usual':'same as the five before'],['end',W-10,'stronger finish']].forEach(([a,q,t])=>svg.append('text').attr('x',q).attr('y',H-10).attr('text-anchor',a).attr('class','tr-ax').text(t));
-   const pic=mk('div','chart');pic.append(svg.node());const t=rt.tip(pic);svg.selectAll('circle').style('cursor','pointer').on('click',(ev,p)=>rt.openSession(p.r,true)).on('mousemove',(ev,p)=>t.show(ev,rt.md(p.r.date)+': '+(p.v>0?'+':'')+p.v.toFixed(1)+(e.kind==='run'?' points':' SWOLF')+' against the five before. Tap to open it.')).on('mouseleave',t.hide);box.append(pic)}
+   const pic=mk('div','chart');pic.append(svg.node());const t=rt.tip(pic);svg.selectAll('circle').style('cursor','pointer').on('click',(ev,p)=>rt.openSession(p.r)).on('mousemove',(ev,p)=>t.show(ev,rt.md(p.r.date)+': '+(p.v>0?'+':'')+p.v.toFixed(1)+(e.kind==='run'?' points':' SWOLF')+' against the five before. Tap to open it.')).on('mouseleave',t.hide);box.append(pic)}
   if(e.o.hint)box.append(mk('p','note',e.o.hint));
   if(!e.few){const m=e.more();box.append(mk('p','note','Middle values '+Math.abs(e.d).toFixed(1)+(e.kind==='run'?' points':' SWOLF')+' apart.'+(m.length?' Exploring only, not judged: '+m.join(', ')+'.':'')))}
   if(e.name==='Night before'){const A=(dash.data('agree').data||[]).filter(r=>r.kind===e.kind&&r.tag),W2=rt.W(A);if(W2.length)box.append(mk('p','note','When a night and a session both stood out, they agreed '+W2.filter(r=>r.tag==='agreed').length+' times of '+W2.length+'.'))}

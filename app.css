@@ -418,3 +418,13 @@ dialog.importer .imp-behind button.save.done{background:transparent;color:var(--
 .ar-f{margin-top:6px}.ar-f textarea{display:block;width:100%;box-sizing:border-box;font:inherit;font-size:16px;line-height:1.5;padding:10px 12px;border:1px solid var(--color-border-line);border-radius:10px;background:var(--color-bg);color:var(--color-fg)}
 dialog.settings .set-row.block{grid-template-columns:1.2fr 1fr auto;padding:12px 0;border-top:1px solid var(--color-border-line)}dialog.settings .set-row.block>.set-x{grid-column:3;grid-row:1}dialog.settings .set-row.block .set-chk[hidden]{display:none}
 @media (max-width:620px){.vs-r{grid-template-columns:1fr 1fr;gap:2px 14px;padding:12px 0}.vs-r>.vs-n,.vs-r>.vs-s{grid-column:auto}.vs-r>.vs-s{grid-row:1;grid-column:2;text-align:right}.vs-r.hd>:first-child,.vs-r.hd>:last-child{display:none}.mo-dlg.ar{padding:20px 18px}dialog.settings .set-row.block{grid-template-columns:minmax(0,1fr) auto}dialog.settings .set-row.block>*{grid-column:1/-1}dialog.settings .set-row.block>input[type=text]:first-child{grid-column:1}dialog.settings .set-row.block>.set-x{grid-column:2}.set-row.block .set-chk input{flex:1}}
+
+/* ---------- 0.9.47: best to weakest, and the night before ---------- */
+.rg-s{stroke:var(--dot0);stroke-width:7;stroke-linecap:round;opacity:.28}.rg-l{fill:none;stroke-width:1.5;stroke-linecap:round;opacity:.5}.rg-l.rg-b{stroke:#16a85a}.rg-l.rg-w{stroke:var(--valc)}
+.rg-db{fill:#16a85a}.rg-dw{fill:var(--color-bg);stroke:var(--valc);stroke-width:2}.rg-on{stroke:var(--color-fg);stroke-width:2.5}
+.rt{overflow-anchor:none}
+@media (min-width:621px){.mo-dlg{max-height:90vh;overflow:auto;box-sizing:border-box}.se-dlg,.mo-dlg:has(>.se-det){width:min(1040px,94vw);max-width:none;max-height:90vh;overflow:auto;box-sizing:border-box;padding:28px 34px}.mo-dlg[open]:has(>.se-det){display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:26px 40px;align-content:start}
+.mo-dlg>.se-det{display:contents}.mo-dlg:has(>.se-det)>.sess{grid-area:1/1;align-self:start;margin:0}.mo-dlg>.se-det>.se-tx{display:contents}.mo-dlg>.se-det>.se-tx>div{grid-area:1/2/span 2/auto;padding-right:140px}.mo-dlg>.se-det>.se-tx>div+div{grid-area:2/1;padding:0}.mo-dlg>.se-det:has(>.se-tx)>.gems{grid-row:auto}
+.rt .mo-dlg .gem-row{gap:10px 8px}.rt .mo-dlg .gem{box-sizing:border-box;flex:0 0 130px;width:130px;padding-left:4px;padding-right:4px}
+.mo-dlg>.se-det>.gems,.mo-dlg>.se-det>.se-under{grid-column:1/-1;margin:0}.mo-dlg:has(>.se-det)>.mo-close{grid-area:1/2;justify-self:end;align-self:start;position:sticky;top:0;z-index:2;margin:0}}
+.st{position:relative}.st-nt{cursor:help}

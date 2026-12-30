@@ -221,6 +221,10 @@ Runs can be split by distance class and by effort, and the power row can show av
 ### 5.4 Inside each session
 Each third is ranked against the same third of your other sessions of that kind: first with first, last with last. A usual fade therefore does not make every last third look poor. Width shows how uneven the session was (the rank of its middle-80% range).
 
+The **Range** row opens one graph of the best and weakest minute (or length) of every session in the window, with the middle 80% as a stem between them. The two pale lines are centred five-session medians (two before, two after, fewer at the ends), drawn only with five sessions or more. They are context for the sessions, not a forecast.
+
+The **night before** row shows the reading in 7.1: a full gem is better than usual, an outline below usual, a small one about usual or mixed, a blank has no sleep record.
+
 ### 5.5 What might affect a session
 Nine questions, always of one measure, the **finish** (thirds change for runs, SWOLF change for swims):
 

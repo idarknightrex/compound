@@ -44,8 +44,8 @@ Three panels, and three layers beneath the first.
 
 1. **Latest.** The six latest session cards. Open one and you go down a layer at a time:
    - **its gems:** the thirds, the middle 80%, and each main measure, coloured by rank, with the way that measure is moving over your last four weeks;
-   - **a gem over time:** every session by thirds, or the year week by week;
-   - **its graph:** each session on a dated chart, with splits by distance, effort or stroke.
+   - **a gem over time:** every session by thirds, with its range and the night before, or the year week by week. Tap a session there and it opens over the page;
+   - **its graph:** each session on a dated chart, with splits by distance, effort or stroke. Range shows the best and weakest of every session together.
 2. **Mosaic.** Every day, every session, and the night before. A day opens, and a session in it opens the same way as a card.
 3. **Surroundings.** Whether sleep, weather or the day before shows up in how a session finishes. It says so only when the gap is clear. A dot opens its session.
 
