@@ -169,7 +169,7 @@ base:(el,h,label)=>{const W=Math.max(300,el.clientWidth||600);const svg=d3.creat
  W:(rows,key)=>{const r=rt.range();if(!r)return rows;const k=key||'date',day=864e5;return rows.filter(x=>{const d=x[k];if(!d)return true;const e=k==='week'?new Date(Date.parse(d+'T00:00:00Z')+6*day).toISOString().slice(0,10):d;return e>=r.from&&d<=r.to})},
  fit:(rows,k)=>{const n=rows.length;if(n<3)return null;const mx=d3.mean(rows,r=>r.temp),my=d3.mean(rows,r=>r[k]);let sxy=0,sxx=0,syy=0;rows.forEach(r=>{sxy+=(r.temp-mx)*(r[k]-my);sxx+=(r.temp-mx)**2;syy+=(r[k]-my)**2});if(!sxx||!syy)return null;const b=sxy/sxx;return {a:my-b*mx,b:b,r:sxy/Math.sqrt(sxx*syy)}}
 };
-(()=>{try{const od=dash.draw,ids=new Set(['winbar','sessions','tapestry','trends','strip','effects']);
+(()=>{try{const od=dash.draw,ids=new Set(['winbar','sessions','tapestry','effects']);
  dash.draw=function(id,fn){return ids.has(id)?od.call(dash,id,el=>{rt._re[id]=()=>fn(el);fn(el)}):od.call(dash,id,fn)}}catch(e){}})();
 /* main activities beyond runs and swims (Settings, Main activities) */
 /* the same session in two tables: date, and start time whenever both have one (two swims in a day are two sessions) */
@@ -274,7 +274,7 @@ rt.card=r=>{if(r.type)return rt.exCard(r);const c=mk('div','sess'),band=mk('div'
   if(chips.childNodes.length){const nc=chips.childNodes.length;chips.childNodes.forEach((x,i)=>{x.style.setProperty('--a',(14*(1-i/nc)).toFixed(1)+'px');x.style.setProperty('--b',(14*(1-(i+1)/nc)).toFixed(1)+'px')});c.append(chips);
    const det=mk('div','det');
    /* only what the card's face does not already say */
-   const extra=dets.map(d=>({'Cadence':d.val,'W/bpm':d.val,'Best min':d.short,'Time':d.val}[d.lab])).filter(Boolean);if(extra.length)det.append(mk('div','m',extra.join('. ')+'.'));dets.forEach(d=>{if(d.why)det.append(mk('div','m',d.lab+': '+d.why.charAt(0).toLowerCase()+d.why.slice(1)))});
+   const extra=dets.map(d=>({'Cadence':d.val,'W/bpm':d.val,'Best min':d.short,'Time':d.val}[d.lab])).filter(Boolean);if(extra.length)det.append(mk('div','m',extra.join('. ')+'.'));dets.forEach(d=>{if(d.why)det.append(mk('div','m',d.lab+': '+(d.why.charAt(0).toLowerCase()+d.why.slice(1)).replace(':',',')))});
    det.append(mk('div','m',cnote));
    c._det=det}
   /* card face: two short lines at most. Everything behind them opens with the card. */
@@ -304,7 +304,7 @@ dash.draw('winbar',el=>{const s=rt.sum();if(!s){el.textContent='';return}rt.spor
  const has=k=>{const g=dash.data(k);return g.status==='ok'&&g.data&&g.data.length>0},run=has('runs'),swim=has('swims'),ex=rt.exTypes();
  if((rt.sport==='run'&&!run)||(rt.sport==='swim'&&!swim))rt.sport='both';
  el.replaceChildren(rt.menu('Time window',rt.wins,rt.win,v=>{rt.win=v;rt.again()}),
-  rt.menu('Sport',[['both','All sports']].concat(run?[['run','Runs']]:[],swim?[['swim','Swims']]:[],ex.map(t=>[rt.exSlug(t),rt.exName(t)])),rt.sport,v=>{rt.sport=v;rt.again('trends','strip','sessions','tapestry','effects')}))});
+  rt.menu('Sport',[['both','All sports']].concat(run?[['run','Runs']]:[],swim?[['swim','Swims']]:[],ex.map(t=>[rt.exSlug(t),rt.exName(t)])),rt.sport,v=>{rt.sport=v;rt._ses=null;rt.again('sessions','tapestry','effects')}))});
 rt.shows=k=>!rt.sport||rt.sport==='both'||!k||k===rt.sport;
 
 /* ---------- drawing helpers shared by the year, the strip and the cards ---------- */
@@ -321,7 +321,7 @@ rt.trendPic=(o,W,H,end,from)=>{const DAY=864e5,D=s=>Date.parse(s+'T00:00:00Z'),t
  const n=Math.max(2,Math.min(7,Math.floor((W-m.l)/110)));d3.range(n).forEach(i=>{const t=t0+(t1-t0)*i/(n-1);svg.append('line').attr('x1',x(t)).attr('x2',x(t)).attr('y1',m.t).attr('y2',H-m.b).style('stroke','var(--cds-chart-grid)');svg.append('text').attr('x',x(t)).attr('y',H-7).attr('text-anchor',i===0?'start':i===n-1?'end':'middle').attr('class','tr-ax').text(d3.utcFormat(t1-t0>300*DAY?'%b %Y':'%b %-d')(new Date(t)))});
  if(P.length>=6){const mx=d3.mean(P,p=>D(p.date)),my=d3.mean(P,p=>p.v),k=d3.sum(P,p=>(D(p.date)-mx)*(p.v-my))/d3.sum(P,p=>(D(p.date)-mx)**2),a=D(P[0].date),b=D(P[P.length-1].date);svg.append('path').attr('d','M'+x(a)+' '+y(my+k*(a-mx))+'L'+x(b)+' '+y(my+k*(b-mx))).style('stroke','var(--color-fg-muted)').style('stroke-dasharray','2 6').style('opacity',.7)}
  [[o.B,55,28,'var(--dot0)'],[o.A,27,0,'var(--dot1)']].forEach(([v,a,b])=>{if(v==null)return;const xa=x(Math.max(t0,t1-a*DAY)),xb=x(t1-b*DAY);svg.append('line').attr('x1',xa).attr('x2',xb).attr('y1',y(v)).attr('y2',y(v)).style('stroke','var(--color-fg)').style('stroke-width',2).style('opacity',.8)});
- svg.selectAll('circle').data(P).join('circle').attr('cx',p=>x(D(p.date))).attr('cy',p=>y(p.v)).attr('r',o.night?3:5).style('fill',p=>t1-D(p.date)<28*DAY?'var(--dot1)':'var(--dot0)');
+ svg.selectAll('circle').data(P).join('circle').attr('cx',p=>x(D(p.date))).attr('cy',p=>y(p.v)).attr('r',o.night?3.5:6.5).style('fill',p=>t1-D(p.date)<28*DAY?'var(--dot1)':'var(--dot0)');
  [[o.B,55],[o.A,27]].forEach(([v,a])=>{if(v!=null)svg.append('text').attr('x',x(Math.max(t0,t1-a*DAY))).attr('y',y(v)-7).attr('class','tr-md').text(rt.tv(o,v))});
  return {svg,P}};
 /* what a run or swim row can be split by, once it is open */
@@ -359,10 +359,10 @@ rt.yearRows=()=>{const T=rt.trendRows(),S=rt.sum();if(!T||!S)return null;const D
   let side=weeks.map(()=>0);if(o.night){const g=weeks.map(w=>{const c={};for(let i=0;i<7;i++){const s=src[iso(D(w)+i*DAY)];if(s)c[s]=(c[s]||0)+1}return (c.a||0)>(c.w||0)?1:0}),n=g.filter(Boolean).length;if(n>=8&&g.length-n>=8)side=g}
   o.cells=med.map((v,i)=>{const all=med.filter((x,j)=>x!=null&&side[j]===side[i]),p=rt.pct(v,all);return {v:raw[weeks[i]]?rt.med(raw[weeks[i]]):null,r:v==null?null:p==null?undefined:o.runs||o.up>0?p:1-p,seam:i>0&&side[i]!==side[i-1]}})});
  return Object.assign(T,{weeks})};
-dash.draw('trends',el=>{const T=rt.yearRows();if(!T||!T.rows.length){el.replaceChildren(mk('p','note','Nothing to compare yet. Trends need a few sessions.'));return}
- const wide=el.clientWidth>680,W=Math.max(220,wide?el.clientWidth-(150+236+32):el.clientWidth),N=Math.min(T.weeks.length,wide?53:26),off=T.weeks.length-N,WK=T.weeks.slice(off),CW=Math.min(26,W/N),H=wide?30:26,open=rt._trOpen=rt._trOpen||new Set(),D=s=>Date.parse(s+'T00:00:00Z'),DAY=864e5;
+rt.yearMap=(el,sport,mark)=>{rt._re.trends=()=>{if(el.isConnected)rt.yearMap(el,sport,mark)};const T=rt.yearRows();if(!T||!T.rows.length){el.replaceChildren(mk('p','note','Nothing to compare yet. Trends need a few sessions.'));return}
+ const wide=el.clientWidth>680,W=Math.max(220,wide?el.clientWidth-(172+250+32):el.clientWidth),N=Math.min(T.weeks.length,wide?53:26),off=T.weeks.length-N,WK=T.weeks.slice(off),CW=Math.min(26,W/N),H=wide?40:34,open=rt._trOpen=rt._trOpen||new Set(),D=s=>Date.parse(s+'T00:00:00Z'),DAY=864e5;
  if(rt._wk==null||!WK.includes(rt._wk))rt._wk=WK[Math.max(0,N-2)];
- const rows=T.rows.filter(o=>rt.shows(o.sport)),marks=[],read=mk('p','yr-read');read.setAttribute('aria-live','polite');el.replaceChildren();
+ const rows=T.rows.filter(o=>!o.sport||o.sport===sport),marks=[],read=mk('p','yr-read');read.setAttribute('aria-live','polite');el.replaceChildren();
  const say=()=>{const i=T.weeks.indexOf(rt._wk),bits=rows.map(o=>{const c=o.cells[i];if(!c||c.v==null||(o.size&&!c.v))return '';return o.name.toLowerCase().replace('hrv','HRV').replace('swolf','SWOLF')+' '+rt.tv(o,c.v)}).filter(Boolean);read.replaceChildren(mk('b','','Week of '+rt.md(rt._wk)+': '),bits.join(', ')+'.');marks.forEach(m=>m.attr('x',(i-off)*CW))};
  const svgFor=h=>d3.create('svg').attr('viewBox','0 0 '+W+' '+h).attr('width',W).attr('height',h).attr('class','yr-svg');
  const line=()=>mk('div','yr-row');
@@ -373,7 +373,7 @@ dash.draw('trends',el=>{const T=rt.yearRows();if(!T||!T.rows.length){el.replaceC
   CFG.blocks.filter(b=>b.type==='injured').forEach(b=>span(b.from,b.to||rt.sum().asof,'var(--rest)',b.name));
   r.append(mk('span'),s.node(),mk('span'));el.append(r)}
  let grp='';rows.forEach(o=>{o.id=o.grp+o.name;const r=line();if(grp&&grp!==o.grp)r.classList.add('gap');grp=o.grp;
-  const nm=mk('button','yr-n',o.name),vd=mk('button','yr-v'),s=svgFor(H);[nm,vd].forEach(b=>{b.type='button'});vd.tabIndex=-1;
+  const nm=mk('button','yr-n'+(o.name===mark?' mark':''),o.name),vd=mk('button','yr-v'),s=svgFor(H);[nm,vd].forEach(b=>{b.type='button'});vd.tabIndex=-1;
   vd.append(mk('b',o.dir?'':'same',o.say),mk('small','',o.A==null?'':rt.tv(o,o.A)+(o.B==null?'':', was '+rt.tv(o,o.B))));
   marks.push(s.append('rect').attr('y',0).attr('width',CW).attr('height',H).style('fill','var(--color-fg)').style('opacity',.13));
   o.cells.slice(off).forEach((c,i)=>{const x=i*CW+CW/2,y=H/2,k=o.name+WK[i];
@@ -384,33 +384,33 @@ dash.draw('trends',el=>{const T=rt.yearRows();if(!T||!T.rows.length){el.replaceC
   s.attr('role','img').attr('aria-label',o.name+' by week, last '+N+' weeks').on('click',ev=>{const q=s.node().getBoundingClientRect(),i=Math.floor((ev.clientX-q.left)/q.width*W/CW);if(WK[i]){rt._wk=WK[i];say()}});
   const full=mk('div','tr-full');const set=on=>{nm.setAttribute('aria-expanded',on);full.hidden=!on;if(!on)return;
    const {o:q,menus}=rt.splitRow(o,T),pic=mk('div','chart');let txt;
-   if(q.pts.length<2){pic.append(mk('p','note','Fewer than two sessions fit that choice.'));txt=''}else{const z=rt.trendPic(q,Math.max(300,el.clientWidth),240,T.end,T.from);if(z.P.length)pic.append(z.svg.node());else pic.append(mk('p','note','Nothing in this window.'));
+   if(q.pts.length<2){pic.append(mk('p','note','Fewer than two sessions fit that choice.'));txt=''}else{const z=rt.trendPic(q,Math.max(300,el.clientWidth),rt.phone()?280:360,T.end,T.from);if(z.P.length)pic.append(z.svg.node());else pic.append(mk('p','note','Nothing in this window.'));
     const t=rt.tip(pic);z.svg.selectAll('circle').on('mousemove',(ev,p)=>t.show(ev,rt.md(p.date)+': '+rt.tv(q,p.v))).on('mouseleave',t.hide);
     txt=q.say+(q.late?' ('+q.late+')':'')+'. Latest '+rt.tv(q,q.last.v)+'. '+q.nA+' against '+q.nB+(o.night?' nights':o.size?' weeks':' sessions')+(q.note?', '+q.note:'')+'.'+(o.load?' '+o.load:'')}
    const bar=mk('div','tr-bar');menus.forEach(m=>bar.append(m));bar.append(mk('span','',txt));full.replaceChildren(pic,bar)};
   nm.onclick=vd.onclick=()=>{const on=full.hidden;open.clear();if(on)open.add(o.id);rt.again('trends')};
   r.append(nm,s.node(),vd);el.append(r,full);set(open.has(o.id))});
- el.append(read);say()});
+ el.append(read);say()};
 
 /* ---------- inside each session: thirds as stones, the middle 80% beneath ---------- */
 rt.sid=r=>r.date+'|'+(r.start||'')+'|'+r.kind;
 rt.findSession=q=>(dash.data('allSessions').data||[]).find(r=>r.kind===q.kind&&rt.same(r,q));
 rt.phone=()=>window.innerWidth<620;
-rt.openSession=q=>{const r=rt.findSession(q);if(!r)return;if(rt.phone()){const d=mk('dialog','mo-dlg se-dlg');document.querySelector('.rt').append(d);d.addEventListener('close',()=>d.remove());rt.sessionInto(d,r);return}
- const id=rt.sid(r);rt._ses=rt._ses===id?null:id;rt.again('strip','sessions');if(rt._ses){const c=document.querySelector('[data-draw=sessions] .sess.open');if(c)c.scrollIntoView({block:'nearest'})}};
-dash.draw('strip',el=>{const G=dash.data('inner'),all=G.status==='ok'&&G.data?G.data:[],hasK=k=>all.some(r=>r.kind===k);
- let kind=rt.sport==='run'||rt.sport==='swim'?rt.sport:rt._strip||(hasK('run')?'run':'swim');if(!hasK(kind)&&rt.sport==='both')kind=kind==='run'?'swim':'run';
- if(rt.sport!=='both'&&rt.sport!=='run'&&rt.sport!=='swim'){el.replaceChildren();return}
+rt.openSession=(q,stay)=>{const r=rt.findSession(q);if(!r)return;const id=rt.sid(r),D=document.querySelector('.rt dialog[open]');
+ /* inside a full-screen session (phone, or a mosaic day) the next one takes its place */
+ if(D&&D._ses){rt.sessionInto(D,r,D._back);return}
+ if(rt.phone()){const d=mk('dialog','mo-dlg se-dlg');document.querySelector('.rt').append(d);d.addEventListener('close',()=>d.remove());rt.sessionInto(d,r);return}
+ rt._ses=rt._ses===id&&!stay?'':id;rt.again('sessions');if(rt._ses){const c=document.querySelector('[data-draw=sessions] .sess.open');if(c){const t=c.getBoundingClientRect().top;if(t<70||t>innerHeight-120)scrollBy({top:t-80,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})}}};
+rt.strip=(el,kind,here,mark)=>{rt._re.strip=()=>{if(el.isConnected)rt.strip(el,kind,here,mark)};const G=dash.data('inner'),all=G.status==='ok'&&G.data?G.data:[];
  const R0=rt.W(all.filter(r=>r.kind===kind)),run=kind==='run',bar=mk('div','st-bar');
- if(rt.sport==='both'&&hasK('run')&&hasK('swim'))[['run','Runs'],['swim','Swims']].forEach(([k,t])=>{const b=mk('button','tab',t);b.type='button';b.setAttribute('aria-pressed',k===kind);b.onclick=()=>{rt._strip=k;rt._third=null;rt.again('strip')};bar.append(b)});
  if(!R0.length){el.replaceChildren(bar,mk('p','note',all.length?'No '+(run?'runs':'swims')+' with thirds in this window.':'Thirds need a workout file with second-by-second or length data.'));return}
- const LW=rt.phone()?66:96,W=el.clientWidth-LW,CW=Math.max(28,Math.min(62,W/Math.max(6,R0.length))),R=R0.slice(-Math.floor(W/CW)),TH=CW<42?42:50,NH=32,MH=74,H=NH+3*TH+MH+22,mid=r=>r.mid;
+ const LW=rt.phone()?66:118,W=el.clientWidth-LW,CW=Math.max(28,Math.min(62,W/Math.max(6,R0.length))),R=R0.slice(-Math.floor(W/CW)),TH=CW<42?56:66,NH=38,MH=104,H=NH+3*TH+MH+22,mid=r=>r.mid;
  bar.append(mk('span','note',(run?'Watts per beat':'SWOLF')+' by third'+(R.length<R0.length?', latest '+R.length+' of '+R0.length:'')));
  const lab=mk('div','st-lab');lab.style.width=LW+'px';const L=[['Night before',null,NH],['First third',0,TH],['Middle third',1,TH],['Last third',2,TH],['Middle 80%',3,MH]];
- L.forEach(([t,j,h])=>{const b=mk(j==null?'span':'button','',rt.phone()?t.replace(' third','').replace(' before',''):t);b.style.height=h+'px';if(j!=null){b.type='button';b.setAttribute('aria-expanded',rt._third===j);b.onclick=()=>{rt._third=rt._third===j?null:j;rt.again('strip')}}lab.append(b)});
+ L.forEach(([t,j,h])=>{const b=mk(j==null?'span':'button','',rt.phone()?t.replace(' third','').replace(' before',''):t);b.style.height=h+'px';if(j!=null){b.type='button';b.setAttribute('aria-expanded',rt._third===j);if(j===mark)b.className='mark';b.onclick=()=>{rt._third=rt._third===j?null:j;rt.again('strip')}}lab.append(b)});
  const svg=d3.create('svg').attr('width',CW*R.length).attr('height',H).attr('viewBox','0 0 '+CW*R.length+' '+H).attr('role','group').attr('aria-label',(run?'Runs':'Swims')+' by thirds');
  const ends=R.filter(r=>r.lo!=null&&r.hi!=null),a=d3.quantile(ends.map(r=>Math.min(r.lo,r.hi)).sort(d3.ascending),0),b=d3.quantile(ends.map(r=>Math.max(r.lo,r.hi)).sort(d3.ascending),.97),y=d3.scaleLinear().domain(run?[a,b]:[b,a]).range([NH+3*TH+MH-6,NH+3*TH+8]).clamp(true);let lastX=-99,lastM='';
- R.forEach((r,i)=>{const cx=CW*(i+.5),id=rt.sid(r),on=rt._ses===id,g=svg.append('g').attr('class','st-c').attr('tabindex',0).attr('role','button').attr('aria-label',rt.md(r.date)+', open').attr('aria-expanded',on).datum(r);
+ R.forEach((r,i)=>{const cx=CW*(i+.5),id=rt.sid(r),on=here===id,g=svg.append('g').attr('class','st-c').attr('tabindex',0).attr('role','button').attr('aria-label',rt.md(r.date)+', open').attr('aria-expanded',on).datum(r);
   g.append('path').attr('d',rt.stone(cx,NH+TH*1.5,CW*.5,TH*1.56,id+'g')).style('fill',on?'var(--ground-on)':'var(--ground)');
   if(r.night==='good')g.append('path').attr('d',rt.stone(cx,NH/2,Math.min(CW*.4,14),12,id+'n')).style('fill','var(--warm)');else if(r.night==='poor')g.append('path').attr('d',rt.stone(cx,NH/2,Math.min(CW*.36,12),11,id+'n')).attr('class','st-hole');else if(r.night)g.append('path').attr('d',rt.stone(cx,NH/2,5,5,id+'n')).style('fill','var(--warm)').style('opacity',.7);
   const wd=CW*(.25+.17*(r.re==null?.5:r.re));for(let j=0;j<3;j++){const yy=NH+TH*(j+.5),d=rt.stone(cx,yy,wd,TH*.44,id+j);
@@ -425,28 +425,55 @@ dash.draw('strip',el=>{const G=dash.data('inner'),all=G.status==='ok'&&G.data?G.
  const box=mk('div','st');box.append(lab,svg.node());el.replaceChildren(bar,box);
  /* a row label opens that third (or the width of the middle 80%) over time */
  if(rt._third!=null){const j=rt._third,o={name:L[j+1][0],up:j===3?-1:run?1:-1,dp:run&&j<3?2:run?0:1,unit:j===3&&run?' W':'',k:5,words:j===3?['Steadier','More uneven']:null,pts:all.filter(r=>r.kind===kind).map(r=>({date:r.date,v:j===3?r.spread:r.a&&r.a[j]})).filter(p=>p.v!=null)},T=rt.trendRows();
-  if(T&&o.pts.length>2){rt.judge(o);const full=mk('div','tr-full'),pic=mk('div','chart'),z=rt.trendPic(o,Math.max(300,el.clientWidth),220,T.end,T.from);pic.append(z.svg.node());const t=rt.tip(pic);z.svg.selectAll('circle').on('mousemove',(ev,p)=>t.show(ev,rt.md(p.date)+': '+rt.tv(o,p.v))).on('mouseleave',t.hide);
-   full.append(mk('b','',o.name+(j===3?', width of the range':'')+': '+o.say.toLowerCase()),mk('span','note','  '+rt.tv(o,o.A)+(o.B==null?'':', was '+rt.tv(o,o.B))),pic);el.append(full)}}});
+  if(T&&o.pts.length>2){rt.judge(o);const full=mk('div','tr-full'),pic=mk('div','chart'),z=rt.trendPic(o,Math.max(300,el.clientWidth),rt.phone()?280:360,T.end,T.from);pic.append(z.svg.node());const t=rt.tip(pic);z.svg.selectAll('circle').on('mousemove',(ev,p)=>t.show(ev,rt.md(p.date)+': '+rt.tv(o,p.v))).on('mouseleave',t.hide);
+   full.append(mk('b','',o.name+(j===3?', width of the range':'')+': '+o.say.toLowerCase()),mk('span','note','  '+rt.tv(o,o.A)+(o.B==null?'':', was '+rt.tv(o,o.B))),pic);el.append(full)}}};
 
-/* the one session detail, the same wherever it is opened from */
-rt.sessionDetail=(r,c)=>{const p=mk('div','se-det'),G=dash.data('inner'),q=G.status==='ok'&&G.data?G.data.find(x=>x.kind===r.kind&&rt.same(x,r)):null,run=r.kind==='run',col=(h,...k)=>{const d=mk('div');if(h)d.append(mk('b','se-h',h));d.append(...k.filter(Boolean));p.append(d);return d};
- if(q){const s=d3.create('svg').attr('viewBox','0 0 270 62').attr('class','se-th').attr('role','img').attr('aria-label','Thirds');
-  if(q.a)q.a.forEach((v,j)=>{const x=45+90*j;s.append('path').attr('d',rt.stone(x,31,38,26,rt.sid(r)+j)).style('fill',q.ra?rt.rank(q.ra[j]):'#64748b');s.append('text').attr('x',x).attr('y',36).attr('text-anchor','middle').attr('class','se-t').text(v.toFixed(run?2:1))});
-  const u=run?' W':'',f=v=>Math.round(v),bar=d3.create('svg').attr('viewBox','0 0 270 18').attr('class','se-th');if(q.lo!=null&&q.hi!=null&&q.m1!=null){const x=d3.scaleLinear().domain([q.lo,q.hi]).range([5,265]);bar.append('line').attr('x1',5).attr('x2',265).attr('y1',9).attr('y2',9).attr('class','st-range');bar.append('line').attr('x1',x(q.m1)).attr('x2',x(q.m2)).attr('y1',9).attr('y2',9).attr('class','st-mid')}
-  col(q.a?'Thirds, '+(run?'watts per beat':'SWOLF'):'Thirds',q.a?s.node():mk('p','m','Left out: too little usable heart rate.'),q.m1!=null?mk('b','se-h','Middle 80%: '+Math.min(f(q.m1),f(q.m2))+' to '+Math.max(f(q.m1),f(q.m2))+u):null,q.m1!=null&&q.lo!=null?bar.node():null,q.lo!=null&&q.hi!=null?mk('p','m',(run?'Weakest minute ':'Weakest length ')+f(q.lo)+u+', best '+f(q.hi)+u):null)}
- else if(run||r.swolf!=null)col('Thirds',mk('p','m','No second-by-second or length file for this session, or it was too short.'));
- const det=c._det;if(det){const notes=det.querySelector('.det-notes'),btn=notes&&notes.querySelector('button');if(btn)btn.remove();
-  const air=[];if(run&&q){if(q.temp!=null)air.push(q.temp+' °C');if(q.hum!=null)air.push(q.hum+'% humidity'+(q.dew!=null?' (dew point '+q.dew+' °C)':''));if(q.aqhi!=null)air.push('AQHI '+q.aqhi);if(q.uv!=null)air.push('UV '+q.uv)}
-  col('Before and around it',notes,air.length?mk('p','m',air.join(', ')+'.'):null,btn);if(notes)notes.remove?0:0;col('The numbers behind it',...Array.from(det.childNodes).filter(n=>n!==notes))}
- return p};
-rt.sessionInto=(dlg,q,back)=>{const r=rt.findSession(q);if(!r)return;const c=rt.card(r),x=mk('button','mo-close',back?'Back to the day':'Close');x.type='button';x.autofocus=true;x.onclick=()=>{if(back)back();else dlg.close()};c.classList.add('open');dlg.replaceChildren(c,rt.sessionDetail(r,c),x);if(!dlg.open)dlg.showModal();dlg.scrollTop=0};
+/* one session, three layers down. First its gems: what this session held, each with the way that measure is moving.
+   A gem opens the same gem over time (the strip for thirds, the year for the rest), and a row there opens the dated graph. */
+rt.gems=r=>{const T=rt.trendRows(),run=r.kind==='run',G=dash.data('inner').data||[],q=G.find(x=>x.kind===r.kind&&rt.same(x,r)),row=n=>T&&T.rows.find(o=>o.name===n&&(!o.sport||o.sport===r.kind)),out={in:[],on:[]};
+ if(q){const J=[['First third',0],['Middle third',1],['Last third',2]].map(([n,j])=>{const o={name:n,up:run?1:-1,dp:run?2:1,unit:'',k:5,pts:G.filter(x=>x.kind===r.kind&&x.a).map(x=>({date:x.date,v:x.a[j]}))};if(rt.judge&&o.pts.length>2)rt.judge(o);return {name:n,go:'strip',mark:j,v:q.a?rt.tv(o,q.a[j]):'',r:q.a?(q.ra?q.ra[j]:undefined):null,o}});out.in=J;
+  if(q.m1!=null){const o={name:'Middle 80%',up:-1,dp:run?0:1,unit:run?' W':'',k:5,words:['Steadier','More uneven'],plain:1,pts:G.filter(x=>x.kind===r.kind&&x.spread!=null).map(x=>({date:x.date,v:x.spread}))};if(rt.judge&&o.pts.length>2)rt.judge(o);out.in.push({name:'Middle 80%',go:'strip',mark:3,bar:q,v:Math.min(Math.round(q.m1),Math.round(q.m2))+'–'+Math.max(Math.round(q.m1),Math.round(q.m2))+(run?' W':''),o})}}
+ const wk=d=>{const t=Date.parse(d+'T00:00:00Z');return new Date(t-((new Date(t).getUTCDay()+6)%7)*864e5).toISOString().slice(0,10)},pool=n=>{const o=row(n);return o?o.pts.map(p=>p.v):[]};
+ const add=(n,v,p,label)=>{const o=row(n);if(o&&v!=null)out.on.push({name:label||n,go:'year',mark:n,v:rt.tv(o,v),r:p,o})};
+ const near=(n,v)=>{const p=rt.pct(v,pool(n)),o=row(n);return p==null?undefined:o&&o.up<0?1-p:p};
+ if(run){const t=(dash.data('tapestry').data||[]).find(x=>rt.same(x,r));add('Power',r.power||null,t&&t.pPower!=null?t.pPower:undefined);add('Watts per beat',r.power&&r.hr?r.power/r.hr:null,t&&t.pEff!=null?t.pEff:undefined);if(q&&q.fin!=null)add('Run finish',q.fin,near('Run finish',q.fin),'Finish')}
+ else{const st=row('SWOLF'),sr=(dash.data('strokeRows').data||[]).find(x=>rt.same(x,r)&&(!st||x.stroke===st.stroke));if(sr){[['SWOLF','swolf'],['Seconds per length','time'],['Strokes per length','strokes']].forEach(([n,k])=>add(n,sr[k],near(n,sr[k])))}else if(r.swolf!=null)add('SWOLF',r.swolf,undefined);if(q&&q.fin!=null)add('Swim finish',q.fin,near('Swim finish',q.fin),'Finish')}
+ {const n=run?'Run distance':'Swim distance',o=row(n);if(o){const w=o.pts.concat(o.part||[]).find(p=>p.date===wk(r.date)),mx=Math.max(...pool(n),.1);if(w)out.on.push({name:'Distance that week',go:'year',mark:n,v:rt.tv(o,w.v),size:w.v/mx,o})}}
+ const N=(dash.data('nights').data||[]).find(n=>n.date===r.date);if(N){const h=+N.sleep_hr||null,v=+N.hrv||null;add('Sleep heart rate',h,near('Sleep heart rate',h));add('HRV',v,near('HRV',v))}
+ return out};
+rt.sessionDetail=(r,c)=>{const p=mk('div','se-det'),g=rt.gems(r),under=mk('div','se-under'),id=rt.sid(r),btns=[];
+ const show=()=>{const s=rt._gem;btns.forEach(([b,k])=>b.setAttribute('aria-expanded',!!s&&s.go===k.go&&s.mark===k.mark));under.replaceChildren();under.hidden=!s||(s.go==='strip'&&!g.in.length);if(under.hidden)return;
+  const run=r.kind==='run',box=mk('div');under.append(mk('p','note',s.go==='strip'?'This '+(run?'run':'swim')+' is lit. Tap a row’s name for its graph, or a column for that session.':'The year, week by week: navy is your weakest, green your best; for distance, bigger is more. Tap a name for its graph.'),box);
+  if(s.go==='strip')rt.strip(box,r.kind,id,s.mark);else{rt._wk=null;const t=Date.parse(r.date+'T00:00:00Z');rt._wk=new Date(t-((new Date(t).getUTCDay()+6)%7)*864e5).toISOString().slice(0,10);rt.yearMap(box,r.kind,s.mark)}};
+ const gem=k=>{const b=mk('button','gem'),s=d3.create('svg').attr('viewBox','0 0 92 58').attr('aria-hidden','true');b.type='button';
+  if(k.bar){const x=d3.scaleLinear().domain([k.bar.lo==null?k.bar.m1:k.bar.lo,k.bar.hi==null?k.bar.m2:k.bar.hi]).range([6,86]);s.append('line').attr('x1',6).attr('x2',86).attr('y1',29).attr('y2',29).attr('class','st-range');s.append('line').attr('x1',x(k.bar.m1)).attr('x2',x(k.bar.m2)).attr('y1',29).attr('y2',29).attr('class','st-mid')}
+  else if(k.size!=null)s.append('path').attr('d',rt.stone(46,29,10+30*Math.sqrt(k.size),7+18*Math.sqrt(k.size),id+k.name)).style('fill','var(--dist)');
+  else s.append('path').attr('d',rt.stone(46,29,40,25,id+k.name)).attr('class',k.r===null?'st-hole':'').style('fill',k.r===null?null:k.r===undefined?'#64748b':rt.rank(k.r));
+  if(k.r>=.8)s.append('path').attr('d','M28 52Q47 59 68 49').attr('class','st-peak');
+  if(!k.bar&&k.v)s.append('text').attr('x',46).attr('y',34).attr('text-anchor','middle').attr('class','se-t').text(k.v.replace(/ (bpm|km)$/,''));
+  const say=k.o&&k.o.say?k.o.say:'';b.append(s.node(),mk('b','',k.name),mk('span',say==='No change'||say==='Too few yet'?'':'mv',(k.bar?k.v+(say?', ':''):k.r===null?'no usable heart rate':'')+(k.r===null?'':say.toLowerCase())));
+  b.title=k.name+(k.v?' '+k.v:'')+(say?'. Last four weeks against the four before: '+say.toLowerCase():'');
+  b.onclick=()=>{const same=rt._gem&&rt._gem.go===k.go&&rt._gem.mark===k.mark;rt._gem=same?null:{go:k.go,mark:k.mark};rt._third=null;(rt._trOpen||new Set()).clear();show()};btns.push([b,k]);return b};
+ const set=(h,L)=>{if(!L.length)return;const d=mk('div','gems');d.append(mk('h4','se-h',h));const w=mk('div','gem-row');L.forEach(k=>w.append(gem(k)));d.append(w);p.append(d)};
+ set('Inside it',g.in);set('Beside your others',g.on);p.append(under);
+ const G=dash.data('inner').data||[],q=G.find(x=>x.kind===r.kind&&rt.same(x,r)),run=r.kind==='run',tx=mk('div','se-tx'),det=c._det;
+ if(det){const notes=det.querySelector('.det-notes'),btn=notes&&notes.querySelector('button');if(btn)btn.remove();const L=[];
+  if(q&&q.lo!=null&&q.hi!=null)L.push((run?'Weakest minute ':'Weakest length ')+Math.round(q.lo)+(run?' W':'')+', best '+Math.round(q.hi)+(run?' W':'')+'.');
+  const a=[];if(run&&q){if(q.temp!=null)a.push(String(q.temp).replace('-','−')+' °C');if(q.hum!=null)a.push(q.hum+'% humidity'+(q.dew!=null?' (dew point '+String(q.dew).replace('-','−')+' °C)':''));if(q.aqhi!=null)a.push('AQHI '+q.aqhi);if(q.uv!=null)a.push('UV '+q.uv)}
+  const one=mk('div'),two=mk('div');one.append(mk('h4','se-h','Before and around it'),...(notes?Array.from(notes.childNodes):[]),...(a.length?[mk('p','m',a.join(', ')+'.')]:[]),...(btn?[btn]:[]));two.append(mk('h4','se-h','The numbers behind it'),...L.map(t=>mk('p','m',t)),...Array.from(det.childNodes).filter(n=>n!==notes));tx.append(one,two)}
+ p.append(tx);p._show=show;return p};
+rt.sessionInto=(dlg,q,back)=>{const r=rt.findSession(q);if(!r)return;const c=rt.card(r),d=rt.sessionDetail(r,c),x=mk('button','mo-close',back?'Back to the day':'Close');x.type='button';x.autofocus=true;dlg._ses=true;dlg._back=back;x.onclick=()=>{dlg._ses=false;if(back)back();else dlg.close()};dlg.addEventListener('close',()=>{dlg._ses=false},{once:true});c.classList.add('open');dlg.replaceChildren(c,d,x);if(!dlg.open)dlg.showModal();dlg.scrollTop=0;d._show()};
+rt.exId=r=>'x|'+r.date+'|'+r.slug+'|'+r.min;
+rt.exDetail=r=>{const p=mk('div','se-det'),box=mk('div');p.append(mk('p','note','The year, week by week; bigger is more. Tap a name for its graph.'),box);p._show=()=>{rt._wk=null;rt.yearMap(box,r.slug,rt.exName(r.type))};return p};
+rt.exOpen=r=>{const id=rt.exId(r);if(!rt.phone()){rt._ses=rt._ses===id?'':id;rt.again('sessions');return}const d=mk('dialog','mo-dlg se-dlg'),x=mk('button','mo-close','Close'),t=rt.exDetail(r);x.type='button';x.autofocus=true;x.onclick=()=>d.close();d.addEventListener('close',()=>d.remove());d.append(rt.exCard(r),t,x);document.querySelector('.rt').append(d);d.showModal();t._show()};
 dash.draw('sessions',el=>{const g=dash.data('allSessions');if(g.status!=='ok'||!g.data||!g.data.length){el.textContent='';return}
- const ex=rt.exRows().filter(r=>rt.shows(r.slug)),six=g.data.filter(r=>rt.shows(r.kind)).slice(0,6).concat(ex).sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:0).slice(0,rt.phone()?3:6),n=Math.max(1,Math.min(3,Math.floor((el.clientWidth+20)/310))),id=r=>r.type?'':rt.sid(r);
- const build=r=>{const c=rt.card(r);if(r.type)return c;const on=!rt.phone()&&rt._ses===id(r);c.classList.toggle('open',on);c.tabIndex=0;c.setAttribute('role','button');c.setAttribute('aria-expanded',on);c.onclick=()=>rt.openSession(r);c.onkeydown=ev=>{if(ev.target===c&&(ev.key==='Enter'||ev.key===' ')){ev.preventDefault();rt.openSession(r)}};return c};
+ if(rt._ses==null&&!rt.phone()){const L=g.data.filter(r=>rt.shows(r.kind)).slice(0,6),I=dash.data('inner').data||[],f=L.find(r=>I.some(q=>q.kind===r.kind&&q.a&&rt.same(q,r)))||L[0];rt._ses=f?rt.sid(f):''}
+ const ex=rt.exRows().filter(r=>rt.shows(r.slug)),six=g.data.filter(r=>rt.shows(r.kind)).slice(0,6).concat(ex).sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:0).slice(0,rt.phone()?3:6),n=Math.max(1,Math.min(3,Math.floor((el.clientWidth+20)/310))),id=r=>r.type?rt.exId(r):rt.sid(r);
+ const build=r=>{const c=rt.card(r),go=()=>r.type?rt.exOpen(r):rt.openSession(r);const on=!rt.phone()&&rt._ses===id(r);c.classList.toggle('open',on);c.tabIndex=0;c.setAttribute('role','button');c.setAttribute('aria-expanded',on);c.onclick=go;c.onkeydown=ev=>{if(ev.target===c&&(ev.key==='Enter'||ev.key===' ')){ev.preventDefault();go()}};return c};
  el.replaceChildren();const picked=!rt.phone()&&rt._ses?g.data.find(r=>rt.sid(r)===rt._ses):null;
- const row=(list,one)=>{const w=mk('div','se-row'+(one?' one':''));w.style.setProperty('--n',n);let op=null;list.forEach(r=>{const c=build(r);if(c.classList.contains('open'))op=rt.sessionDetail(r,c);w.append(c)});if(op)w.append(op);return w};
- if(picked&&!six.some(r=>id(r)===rt._ses))el.append(mk('h3','se-t2','From the strip'),row([picked],n>1));
- el.append(mk('h3','se-t2','Latest'));for(let i=0;i<six.length;i+=n)el.append(row(six.slice(i,i+n)))});
+ const row=(list,one)=>{const w=mk('div','se-row'+(one?' one':''));w.style.setProperty('--n',n);let op=null;list.forEach(r=>{const c=build(r);if(c.classList.contains('open'))op=r.type?rt.exDetail(r):rt.sessionDetail(r,c);w.append(c)});if(op){w.append(op);later.push(op)}return w},later=[];
+ if(picked&&!six.some(r=>id(r)===rt._ses))el.append(mk('h3','se-t2','Picked'),row([picked],n>1),mk('h3','se-t2','Latest six'));
+ for(let i=0;i<six.length;i+=n)el.append(row(six.slice(i,i+n)));later.forEach(d=>d._show())});
 
 /* ---------- what might affect it: one sentence per influence, one measure (the finish), and nothing said below a clear gap ---------- */
 rt.effects=()=>{const G=dash.data('inner').data||[],F=rt.sport==='both'?['run','swim']:[rt.sport],out=[];
@@ -472,12 +499,12 @@ dash.draw('effects',el=>{const sec=el.closest('section'),hide=!['both','run','sw
   K.filter(e=>!e.few).concat(K.filter(e=>e.few)).forEach(e=>{const id=e.kind+e.name,on=rt._eff===id,b=mk('button','ef-r');b.type='button';b.setAttribute('aria-expanded',on);b.onclick=()=>{rt._eff=on?null:id;rt.again('effects')};
   if(e.few){if(!few){few=mk('p','ef-few','Too few to compare yet:  ');el.append(few)}b.className='';b.textContent=e.name;few.append(b)}else{b.append(mk('span','ef-n',e.name),mk('span','ef-s'+(e.clear?' clear':''),e.say),mk('span','ef-c',e.A.length+' and '+e.B.length));el.append(b)}
   if(!on)return;
-  const box=mk('div','ef-d'),W=Math.max(300,el.clientWidth),l=W<560?8:180,H=W<560?170:150;
-  if(e.P.length){const mx=Math.max(...e.P.map(p=>Math.abs(p.v)),1),x=d3.scaleLinear().domain(e.up>0?[-mx,mx]:[mx,-mx]).range([l+8,W-10]),svg=d3.create('svg').attr('viewBox','0 0 '+W+' '+H).attr('width',W).attr('height',H).attr('role','img').attr('aria-label',e.say),ys=W<560?[42,104]:[36,86];
+  const box=mk('div','ef-d'),W=Math.max(300,el.clientWidth),l=W<560?8:200,H=W<560?210:210;
+  if(e.P.length){const mx=Math.max(...e.P.map(p=>Math.abs(p.v)),1),x=d3.scaleLinear().domain(e.up>0?[-mx,mx]:[mx,-mx]).range([l+8,W-10]),svg=d3.create('svg').attr('viewBox','0 0 '+W+' '+H).attr('width',W).attr('height',H).attr('role','img').attr('aria-label',e.say),ys=W<560?[48,126]:[50,122];
    svg.append('line').attr('x1',x(0)).attr('x2',x(0)).attr('y1',12).attr('y2',H-34).style('stroke','var(--color-fg-muted)').style('stroke-dasharray','2 5');
-   [[1,ys[0],'#d9b65a',e.A,e.la],[0,ys[1],'#7f8fb0',e.B,e.lb]].forEach(([g,y,c,a,t])=>{svg.append('text').attr('x',W<560?l:0).attr('y',W<560?y-20:y+5).attr('class','tr-md').text(t+' ('+a.length+')');svg.selectAll('.g'+g).data(e.P.filter(p=>!!p.g===!!g)).join('circle').attr('class','g'+g).attr('cx',p=>x(p.v)).attr('cy',y).attr('r',7).style('fill',c).style('fill-opacity',.85);if(a.length)svg.append('line').attr('x1',x(rt.med(a))).attr('x2',x(rt.med(a))).attr('y1',y-14).attr('y2',y+14).style('stroke','var(--color-fg)').style('stroke-width',2.5)});
+   [[1,ys[0],'#d9b65a',e.A,e.la],[0,ys[1],'#7f8fb0',e.B,e.lb]].forEach(([g,y,c,a,t])=>{svg.append('text').attr('x',W<560?l:0).attr('y',W<560?y-20:y+5).attr('class','tr-md').text(t+' ('+a.length+')');svg.selectAll('.g'+g).data(e.P.filter(p=>!!p.g===!!g)).join('circle').attr('class','g'+g).attr('cx',p=>x(p.v)).attr('cy',y).attr('r',9).style('fill',c).style('fill-opacity',.85);if(a.length)svg.append('line').attr('x1',x(rt.med(a))).attr('x2',x(rt.med(a))).attr('y1',y-14).attr('y2',y+14).style('stroke','var(--color-fg)').style('stroke-width',2.5)});
    [['start',l+8,'weaker finish'],['middle',x(0),W<560?'usual':'same as the five before'],['end',W-10,'stronger finish']].forEach(([a,q,t])=>svg.append('text').attr('x',q).attr('y',H-10).attr('text-anchor',a).attr('class','tr-ax').text(t));
-   const pic=mk('div','chart');pic.append(svg.node());const t=rt.tip(pic);svg.selectAll('circle').on('mousemove',(ev,p)=>t.show(ev,rt.md(p.r.date)+': '+(p.v>0?'+':'')+p.v.toFixed(1)+(e.kind==='run'?' points':' SWOLF')+' against the five before')).on('mouseleave',t.hide);box.append(pic)}
+   const pic=mk('div','chart');pic.append(svg.node());const t=rt.tip(pic);svg.selectAll('circle').style('cursor','pointer').on('click',(ev,p)=>rt.openSession(p.r,true)).on('mousemove',(ev,p)=>t.show(ev,rt.md(p.r.date)+': '+(p.v>0?'+':'')+p.v.toFixed(1)+(e.kind==='run'?' points':' SWOLF')+' against the five before. Tap to open it.')).on('mouseleave',t.hide);box.append(pic)}
   if(e.o.hint)box.append(mk('p','note',e.o.hint));
   if(!e.few){const m=e.more();box.append(mk('p','note','Middle values '+Math.abs(e.d).toFixed(1)+(e.kind==='run'?' points':' SWOLF')+' apart.'+(m.length?' Exploring only, not judged: '+m.join(', ')+'.':'')))}
   if(e.name==='Night before'){const A=(dash.data('agree').data||[]).filter(r=>r.kind===e.kind&&r.tag),W2=rt.W(A);if(W2.length)box.append(mk('p','note','When a night and a session both stood out, they agreed '+W2.filter(r=>r.tag==='agreed').length+' times of '+W2.length+'.'))}

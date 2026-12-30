@@ -376,3 +376,22 @@ dialog.importer .imp-behind button.save.done{background:transparent;color:var(--
 .ef-few{margin:8px 0 0;font-size:14.5px;color:var(--color-fg-muted)}.rt .ef-few button{font:inherit;padding:6px 0;margin:0 14px 0 0;border:0;background:none;color:var(--color-fg);cursor:pointer}.rt .ef-few button:hover,.rt .ef-few button[aria-expanded=true]{text-decoration:underline;text-underline-offset:3px}
 .mo-dlg button.mo-close{font:inherit;font-size:14px;padding:4px 14px;border:1px solid var(--color-border-line);border-radius:17px;background:var(--color-panel);color:var(--color-fg);cursor:pointer}
 .rt .sess:not(:has(.chips)){min-height:0;grid-template-columns:minmax(0,1fr)}.rt .sess:not(:has(.chips))::before,.rt .sess:not(:has(.chips)) .wx{right:0}.rt .sess:not(:has(.chips)) .top{min-height:0}
+
+/* ---------- 0.9.45: three panels; card, gems, gems over time, graph ---------- */
+.se-det{display:block;padding:14px 0 36px 14px;font-size:15px}
+.se-row.one .se-det{grid-column:1/-1}
+.gems{margin:0 0 24px}.gems .se-h{margin:0 0 8px}
+.gem-row{display:flex;flex-wrap:wrap;gap:14px 12px}
+.rt .gem{flex:0 0 134px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:10px 6px 12px;font:inherit;font-size:14.5px;line-height:1.3;text-align:center;color:var(--color-fg-muted);background:none;border:0;border-radius:12px;cursor:pointer}
+.gem svg{display:block;width:118px;height:74px}.gem b{font-weight:600;color:var(--color-fg)}.gem .mv{color:var(--color-fg)}
+.rt .gem:hover b{text-decoration:underline;text-underline-offset:3px}.rt .gem[aria-expanded=true]{background:var(--ground)}.rt .gem:focus-visible{outline:2px solid var(--gapc);outline-offset:1px}
+.se-under{padding:18px 0 30px}.se-under[hidden]{display:none}
+.yr-n.mark,.st-lab button.mark{color:var(--gapc);font-weight:700}
+.se-tx{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:20px 48px;border-top:1px solid var(--color-border-line);padding-top:20px}
+.se-tx h4,.gems h4{font-size:16px}.se-tx .m,.rt .se-under .note{font-size:15px;line-height:1.6}
+.yr-row{grid-template-columns:172px minmax(0,1fr) 250px}.yr-n,.yr-v b{font-size:15.5px}.yr-v small{font-size:13.5px}.yr-read{font-size:15.5px;line-height:1.6;margin-top:18px}
+.tr-full{padding:16px 0 28px}.tr-bar{font-size:15px;margin-top:8px}.tr-ax{font-size:13.5px}.tr-md{font-size:15px}
+.st-lab>*{font-size:15px}.st-mid{stroke-width:12}
+.rt .ef-r{padding:12px 0;font-size:15.5px}.ef-d{padding:10px 0 26px}.rt .ef-d .note{font-size:15px;line-height:1.6}
+.rt section{margin-top:56px}.se-row{gap:20px}
+@media (max-width:620px){.se-det{padding-left:0}.gem-row{gap:6px 0}.rt .gem{flex:0 0 33.33%;padding:8px 2px 10px;font-size:14px}.gem svg{width:100px;height:63px}.yr-row{grid-template-columns:minmax(0,1fr) auto}.st-lab>*{font-size:13.5px}.tr-ax{font-size:13px}.gem-row{row-gap:10px}}

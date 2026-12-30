@@ -30,27 +30,19 @@
 <div class='rt'>
 <header class='hdr'><h1>Compound</h1><div class='winbar' data-draw='winbar'></div><span class='tb-btns'><button type='button' id='open-import'>Import</button><button type='button' id='open-notes' hidden>Notes</button><button type='button' id='open-settings'>Settings</button></span></header>
 
-<section id='sec-trends'><h2 id='trends'>Trends</h2>
-<p class='note'>Each stone is a week: navy is your weakest, green your best. For distance, bigger is more.</p>
-<div class='yr' data-draw='trends'></div>
-<details class='how'><summary>How to read this</summary>
-<p>Colour ranks a week against your other weeks. Runs are first ranked against runs of a similar distance, so a week of long runs is not marked down for being long. Swims leave shared and busy lanes out when there are enough clear ones. Grey has too little to rank, and a small dot means nothing usable was logged.</p>
-<p>The words compare the middle value of the last four weeks with the four before. “No change” means the gap is smaller than your usual scatter, and “Probably” means it is only a little larger. More distance is not better in itself.</p>
-<p>Tap a week for its numbers, or a name for the dated chart and ways to split it. On that chart each dot is a session, the two bars are the four-week middle values, the dotted line is the straight-line trend, and better is always higher. The grey line under the months is the time window picked at the top; the warm one is an injury block. A dotted line across a sleep row marks a change of sleep app: each side is ranked by itself.</p></details></section>
-
-<section id='sec-inner'><h2 id='inner'>Inside each session</h2>
-<div data-draw='strip'></div>
+<section id='sec-latest'><h2 id='latest'>Latest</h2>
 <div class='sessions' data-draw='sessions'></div>
 <details class='how'><summary>How to read this</summary>
-<p>One column is one session, oldest on the left. Colour ranks each third against the same third of your other sessions: navy is weakest, green best, a yellow edge the top fifth. A wide stone was an uneven session, a narrow one a steady one. Dashed stones had too little usable heart rate. Above, a warm glow is a good night, a small one a usual night, a dashed hole a poor one.</p>
-<p>Under the stones, the bar is the range you held for the middle 80% of the session, and the thin line runs from the weakest minute (or length) to the best. Tap a row’s name to see that third over time, or a column to open the session.</p>
-<p>On a card, the left edge is the shoe, or the lane for a swim (red clear, blue shared, deep blue busy, grey not recorded). The top edge is the air temperature, dashed when none was recorded. The tiles rank the session against others of the same kind and distance.</p></details></section>
+<p><b>The card.</b> The left edge is the shoe, or the lane for a swim (red clear, blue shared, deep blue busy, grey not recorded). The top edge is the air temperature, dashed when none was recorded. The tiles rank the session against others of the same kind and distance.</p>
+<p><b>Its gems.</b> Colour is rank: navy weakest, green best, a yellow edge the top fifth, dashed when there was too little usable heart rate. For distance, bigger is more. The bar is the range you held for the middle 80% of the session, inside a line from the weakest minute (or length) to the best. The words under each gem compare your last four weeks with the four before: “no change” means the gap is smaller than your usual scatter, “probably” only a little larger.</p>
+<p><b>A gem over time.</b> For thirds, one column is one session, and each third is ranked against the same third of your others; a wide stone was uneven. For the rest, one stone is one week, up to a year. Runs are first ranked against runs of a similar distance, so a week of long runs is not marked down for being long. A small dot means nothing usable was logged. The grey line under the months is the time window picked at the top; the warm one is an injury block. A dotted line across a sleep row marks a change of sleep app: each side is ranked by itself.</p>
+<p><b>Its graph.</b> Each dot is a session, the two bars are the four-week middle values, the dotted line is the straight-line trend, and better is always higher. More distance is not better in itself.</p></details></section>
 
 <section id='sec-tapestry'><h2 id='tapestry'>Mosaic</h2>
 <div class='chart' data-draw='tapestry'></div></section>
 
-<section id='sec-effects'><h2 id='effects'>Sleep, weather, day before</h2>
-<p class='note'>Whether each one shows up in how a session finishes. The counts are sessions on each side.</p>
+<section id='sec-effects'><h2 id='effects'>Surroundings</h2>
+<p class='note'>Whether sleep, weather or the day before shows up in how a session finishes. The counts are sessions on each side.</p>
 <div data-draw='effects'></div>
 <details class='how'><summary>How to read this</summary>
 <p>The finish is the last third against the first: watts per beat for a run, SWOLF for a swim. Each session is compared with the five before it, so getting fitter does not pass for an effect.</p>

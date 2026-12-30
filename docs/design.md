@@ -9,7 +9,8 @@ These are the decisions behind the views, so the reasoning survives the code.
 - **Audience:** people who train most days. The native Fitness or Workout app is plenty for a weekend runner. This is for the person who wants more than "graph goes up, good".
 
 ## Quiet first
-- **One question per section**, and the general view answers it without a click. A click opens the detail behind it, in place. Two levels, never three, and one thing open at a time.
+- **Three panels:** the latest sessions, the mosaic, the surroundings. What just happened comes first, then the whole, then what might have shaped it.
+- **Three layers under a session:** its gems, a gem over time, its graph. Each layer gets a full panel's width and full-size type. An earlier version stopped at two layers and had to print the detail small to fit it. One session, one gem and one graph are open at a time.
 - **One visual language**, taken from the mosaic: colour is rank (navy, blue, green), a yellow edge is the top fifth, size is amount, warm is recovery, a dashed shape is something missing or poor, and higher is better.
 - **Trends over the latest value.** The direction and its certainty come first. Trend lines stay faint, so no chart says "line go up".
 - **Say nothing until it is clear.** "No change" and "too few yet" are shown, never hidden.

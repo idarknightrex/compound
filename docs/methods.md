@@ -191,6 +191,8 @@ In the mosaic, a swim earns the yellow edge when its SWOLF or total time beats a
 ## 5. Trends
 
 ### 5.1 The year as a heat map
+Reached from a session's gems. A gem's own colour is that session's rank: run power and watts per beat within the distance class, each third against the same third of your other sessions, and everything else against every session or night of its kind. The words under it are the four-week comparison in 5.2, which describes the measure, not that session.
+
 One row per measure, one column per Monday-to-Sunday week, up to 53 weeks (26 on a phone). It always shows the whole log, whatever window is picked; the window is marked under the months.
 
 - **Runs (power, watts per beat).** Each run is ranked within its distance class over the whole log. The week takes the median of those ranks, and the weeks are then ranked against each other. Ranking within the class first keeps a week of long, slow runs from reading as a poor week.
@@ -308,7 +310,7 @@ The two levels answer different questions: overall can hold steady while running
 ## 7. Recovery
 
 ### 7.1 Sleep signals
-Sleep heart rate and HRV, as rows in Trends (5.1). HRV and resting heart rate measured in sleep are standard markers of how training is being absorbed. Trends over days mean more than any single night (Plews et al., 2013; Buchheit, 2014).
+Sleep heart rate and HRV, as gems and as rows in the year (5.1). HRV and resting heart rate measured in sleep are standard markers of how training is being absorbed. Trends over days mean more than any single night (Plews et al., 2013; Buchheit, 2014).
 
 ### 7.2 Did the night call it?
 For each run and swim, the night before and the session are each read as good, typical or poor.

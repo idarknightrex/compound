@@ -40,12 +40,14 @@ Pre-1.0 and in daily use. It imports your own files, keeps them in the browser, 
 
 ## What the page shows
 
-Four sections, each quiet until you open something. One detail is open at a time.
+Three panels, and three layers beneath the first.
 
-1. **Trends.** Up to a year as a heat map: one row per measure, one column per week. Colour is the week's rank among your own weeks, size is distance, and the words compare the last four weeks with the four before. A name opens the dated chart, with splits by distance, effort or stroke.
-2. **Inside each session.** The first, middle and last third of every session as stones, with the middle 80% beneath, then the latest session cards. A card is the way into a session, from the strip or the mosaic too.
-3. **Mosaic.** Every day, every session, and the night before.
-4. **Sleep, weather, day before.** Whether each one shows up in how a session finishes. It says so only when the gap is clear.
+1. **Latest.** The six latest session cards. Open one and you go down a layer at a time:
+   - **its gems:** the thirds, the middle 80%, and each main measure, coloured by rank, with the way that measure is moving over your last four weeks;
+   - **a gem over time:** every session by thirds, or the year week by week;
+   - **its graph:** each session on a dated chart, with splits by distance, effort or stroke.
+2. **Mosaic.** Every day, every session, and the night before. A day opens, and a session in it opens the same way as a card.
+3. **Surroundings.** Whether sleep, weather or the day before shows up in how a session finishes. It says so only when the gap is clear. A dot opens its session.
 
 ## Inputs
 
@@ -59,7 +61,7 @@ Read today:
 - zip files containing any of the above
 - your own `compound-notes.csv` and `compound-settings.json`, read on every import and merged item by item; the latest edit of each shoe, block, setting or note field wins
 
-Runs and swims are the main activities. In **Settings → Main activities** you can tick any other activity found in your data (walking, hiking, cycling, rowing…) to give it its own row of weekly totals in Trends, a place in the Sport menu, and cards among the latest sessions.
+Runs and swims are the main activities. In **Settings → Main activities** you can tick any other activity found in your data (walking, hiking, cycling, rowing…) to give it its own row of weekly totals, a place in the Sport menu, and cards among the latest sessions.
 
 The same session found in several files (or recorded by two apps) is counted once. Planned next: Apple Health's own export (export.zip), AutoSleep's CSV, and a lowest-data mode (time, elevation and temperature, no heart rate) so the app is still useful without a watch.
 
