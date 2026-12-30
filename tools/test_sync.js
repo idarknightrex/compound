@@ -35,4 +35,9 @@ const od={timeZone:'UTC',shoeInfo:{G:{before:577}},edits:{'shoe:G':Date.parse('2
 ok(S.shoeAsOf(od,'G'),'2026-12-26T14:46');ok(S.shoeAsOf({shoeInfo:{G:{before:5,asOf:'2026-01-02T23:59'}}},'G'),'2026-01-02T23:59');ok(S.shoeAsOf({shoeInfo:{G:{}}},'G'),undefined);
 const nw={timeZone:'UTC',shoeInfo:{G:{before:588,asOf:'2026-12-27T16:00'}},edits:{'shoe:G':Date.parse('2026-12-27T16:00:00Z')},savedAt:'2026-12-27T16:00:00Z'};
 ok(S.mergeSettings(od,cl(nw),0).shoeInfo.G,{before:588,asOf:'2026-12-27T16:00'});ok(S.mergeSettings(nw,cl(od),9e15).shoeInfo.G,{before:588,asOf:'2026-12-27T16:00'});
+// blocks: old type names are the new ones, and purpose and archive travel with the block
+const o1={blocks:[{name:'B',type:'building',from:'2026-01-01'}]},n1={blocks:[{name:'B',type:'build',from:'2026-01-01'}]};ok(S.sameItems(o1,n1),true,'old type name is not a change');
+ok(['injured','maintaining','nonsense',undefined,'returning'].map(S.blockType),['injury','maintain','build','build','returning']);
+const b1=S.stampSettings(null,{},o1,T),b2=edit(b1,s=>{s.blocks[0].why='steady';s.blocks[0].arch={at:'2026-02-01',v:'x',note:'went well',sum:{days:9}}},T+60);
+ok(S.mergeSettings(b1,cl(b2),T).blocks[0].arch.note,'went well');ok(S.mergeSettings(b2,cl(b1),T+9e9).blocks[0].arch.sum.days,9,'an older copy does not remove an archive');
 console.log(n+' sync checks passed');

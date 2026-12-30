@@ -169,7 +169,7 @@ base:(el,h,label)=>{const W=Math.max(300,el.clientWidth||600);const svg=d3.creat
  W:(rows,key)=>{const r=rt.range();if(!r)return rows;const k=key||'date',day=864e5;return rows.filter(x=>{const d=x[k];if(!d)return true;const e=k==='week'?new Date(Date.parse(d+'T00:00:00Z')+6*day).toISOString().slice(0,10):d;return e>=r.from&&d<=r.to})},
  fit:(rows,k)=>{const n=rows.length;if(n<3)return null;const mx=d3.mean(rows,r=>r.temp),my=d3.mean(rows,r=>r[k]);let sxy=0,sxx=0,syy=0;rows.forEach(r=>{sxy+=(r.temp-mx)*(r[k]-my);sxx+=(r.temp-mx)**2;syy+=(r[k]-my)**2});if(!sxx||!syy)return null;const b=sxy/sxx;return {a:my-b*mx,b:b,r:sxy/Math.sqrt(sxx*syy)}}
 };
-(()=>{try{const od=dash.draw,ids=new Set(['winbar','sessions','tapestry','effects']);
+(()=>{try{const od=dash.draw,ids=new Set(['winbar','here','sessions','tapestry','effects']);
  dash.draw=function(id,fn){return ids.has(id)?od.call(dash,id,el=>{rt._re[id]=()=>fn(el);fn(el)}):od.call(dash,id,fn)}}catch(e){}})();
 /* main activities beyond runs and swims (Settings, Main activities) */
 /* the same session in two tables: date, and start time whenever both have one (two swims in a day are two sessions) */
@@ -303,8 +303,8 @@ rt.again=(...ids)=>(ids.length?ids:Object.keys(rt._re)).forEach(k=>{try{if(rt._r
 dash.draw('winbar',el=>{const s=rt.sum();if(!s){el.textContent='';return}rt.sport=rt.sport||'both';
  const has=k=>{const g=dash.data(k);return g.status==='ok'&&g.data&&g.data.length>0},run=has('runs'),swim=has('swims'),ex=rt.exTypes();
  if((rt.sport==='run'&&!run)||(rt.sport==='swim'&&!swim))rt.sport='both';
- el.replaceChildren(rt.menu('Time window',rt.wins,rt.win,v=>{rt.win=v;rt.again()}),
-  rt.menu('Sport',[['both','All sports']].concat(run?[['run','Runs']]:[],swim?[['swim','Swims']]:[],ex.map(t=>[rt.exSlug(t),rt.exName(t)])),rt.sport,v=>{rt.sport=v;rt._ses=null;rt.again('sessions','tapestry','effects')}))});
+ el.replaceChildren(rt.menu('Time window',rt.wins.concat([['archive','Archive…']]),rt.win,v=>{if(v==='archive'){rt.again('winbar');rt.archive();return}rt.go(v)}),
+  rt.menu('Sport',[['both','All sports']].concat(run?[['run','Runs']]:[],swim?[['swim','Swims']]:[],ex.map(t=>[rt.exSlug(t),rt.exName(t)])),rt.sport,v=>{rt.sport=v;rt._ses=null;rt.again('here','sessions','tapestry','effects')}))});
 rt.shows=k=>!rt.sport||rt.sport==='both'||!k||k===rt.sport;
 
 /* ---------- drawing helpers shared by the year, the strip and the cards ---------- */
@@ -316,14 +316,18 @@ rt.pct=(v,all)=>{if(v==null||all.length<5)return null;const b=all.filter(x=>x<v)
 /* dots are sessions, the two bars are the middle value of the last four weeks and the four before, the straight-line trend stays faint. Better is up. */
 rt.trendPic=(o,W,H,end,from)=>{const DAY=864e5,D=s=>Date.parse(s+'T00:00:00Z'),t1=D(end),t0=from?Math.min(D(from),t1-56*DAY):D(o.pts[0].date),P=o.pts.filter(p=>D(p.date)>=t0&&D(p.date)<=t1),m={l:52,r:14,t:16,b:26};
  const svg=d3.create('svg').attr('viewBox','0 0 '+W+' '+H).attr('width',W).attr('height',H).attr('role','img').attr('aria-label',o.name+': '+o.say+', '+rt.tv(o,o.A)+' over four weeks, '+rt.tv(o,o.B)+' the four before');if(!P.length)return {svg,P};
- const lo=d3.min(P,p=>p.v),hi=d3.max(P,p=>p.v),pad=(hi-lo)*.08||1,x=d3.scaleLinear().domain([t0,t1]).range([m.l,W-m.r]),y=d3.scaleLinear().domain(o.up>0?[lo-pad,hi+pad]:[hi+pad,lo-pad]).range([H-m.b,m.t]),f=o.fmt||(v=>v.toFixed(hi-lo<4&&o.dp?o.dp:0));
+ /* last time, faint: the earlier block's sessions moved onto this one's days, or its middle value as a line */
+ const V=rt.vs(),VP=V?o.pts.filter(p=>rt.inR(p.date,{from:V.prev.from,to:rt.bend(V.prev)})):[],GH=V&&V.mode!=='level'?VP.map(p=>({date:rt.day(p.date,V.shift),v:p.v})).filter(p=>D(p.date)>=t0&&D(p.date)<=t1):[],GL=V&&V.mode==='level'&&VP.length>=3?rt.med(VP.map(p=>p.v)):null;
+ const Y=P.concat(GH,GL==null?[]:[{v:GL}]),lo=d3.min(Y,p=>p.v),hi=d3.max(Y,p=>p.v),pad=(hi-lo)*.08||1,x=d3.scaleLinear().domain([t0,t1]).range([m.l,W-m.r]),y=d3.scaleLinear().domain(o.up>0?[lo-pad,hi+pad]:[hi+pad,lo-pad]).range([H-m.b,m.t]),f=o.fmt||(v=>v.toFixed(hi-lo<4&&o.dp?o.dp:0));
  y.ticks(4).forEach(v=>svg.append('text').attr('x',m.l-8).attr('y',y(v)+4).attr('text-anchor','end').attr('class','tr-ax').text(f(v)));
  const n=Math.max(2,Math.min(7,Math.floor((W-m.l)/110)));d3.range(n).forEach(i=>{const t=t0+(t1-t0)*i/(n-1);svg.append('line').attr('x1',x(t)).attr('x2',x(t)).attr('y1',m.t).attr('y2',H-m.b).style('stroke','var(--cds-chart-grid)');svg.append('text').attr('x',x(t)).attr('y',H-7).attr('text-anchor',i===0?'start':i===n-1?'end':'middle').attr('class','tr-ax').text(d3.utcFormat(t1-t0>300*DAY?'%b %Y':'%b %-d')(new Date(t)))});
  if(P.length>=6){const mx=d3.mean(P,p=>D(p.date)),my=d3.mean(P,p=>p.v),k=d3.sum(P,p=>(D(p.date)-mx)*(p.v-my))/d3.sum(P,p=>(D(p.date)-mx)**2),a=D(P[0].date),b=D(P[P.length-1].date);svg.append('path').attr('d','M'+x(a)+' '+y(my+k*(a-mx))+'L'+x(b)+' '+y(my+k*(b-mx))).style('stroke','var(--color-fg-muted)').style('stroke-dasharray','2 6').style('opacity',.7)}
  [[o.B,55,28,'var(--dot0)'],[o.A,27,0,'var(--dot1)']].forEach(([v,a,b])=>{if(v==null)return;const xa=x(Math.max(t0,t1-a*DAY)),xb=x(t1-b*DAY);svg.append('line').attr('x1',xa).attr('x2',xb).attr('y1',y(v)).attr('y2',y(v)).style('stroke','var(--color-fg)').style('stroke-width',2).style('opacity',.8)});
+ GH.forEach(p=>svg.append('path').attr('d',d3.symbol(d3.symbolCircle,o.night?40:110)()).attr('transform','translate('+x(D(p.date))+','+y(p.v)+')').attr('class','vs-then'));
+ if(GL!=null){svg.append('line').attr('x1',m.l).attr('x2',W-m.r).attr('y1',y(GL)).attr('y2',y(GL)).attr('class','vs-line');svg.append('text').attr('x',m.l+4).attr('y',y(GL)-7).attr('class','tr-ax').text(V.prev.name+' '+rt.tv(o,GL))}
  svg.selectAll('circle').data(P).join('circle').attr('cx',p=>x(D(p.date))).attr('cy',p=>y(p.v)).attr('r',o.night?3.5:6.5).style('fill',p=>t1-D(p.date)<28*DAY?'var(--dot1)':'var(--dot0)');
  [[o.B,55],[o.A,27]].forEach(([v,a])=>{if(v!=null)svg.append('text').attr('x',x(Math.max(t0,t1-a*DAY))).attr('y',y(v)-7).attr('class','tr-md').text(rt.tv(o,v))});
- return {svg,P}};
+ return {svg,P,then:GH.length?' Rings are '+V.prev.name+', lined up by day.':''}};
 /* what a run or swim row can be split by, once it is open */
 rt.splits={};
 rt.splitRow=(o,T)=>{const sel=rt.splits[o.id]=rt.splits[o.id]||{},five=dash.data('five').data||[],out=Object.assign({},o),menus=[],again=()=>rt.again('trends');
@@ -345,7 +349,7 @@ rt.splitRow=(o,T)=>{const sel=rt.splits[o.id]=rt.splits[o.id]||{},five=dash.data
 
 /* the year as a heat map: one row per measure, one column per week. Colour is rank among your own weeks, size is distance. */
 rt.yearRows=()=>{const T=rt.trendRows(),S=rt.sum();if(!T||!S)return null;const DAY=864e5,D=s=>Date.parse(s+'T00:00:00Z'),iso=t=>new Date(t).toISOString().slice(0,10),mon=t=>t-((new Date(t).getUTCDay()+6)%7)*DAY,wk=d=>iso(mon(D(d)));
- const end=mon(D(S.asof)),first=mon(D([].concat(...T.rows.map(o=>o.pts[0].date)).sort()[0])),weeks=[];for(let t=Math.max(first,end-52*7*DAY);t<=end;t+=7*DAY)weeks.push(iso(t));
+ const rg0=rt.range(),end=mon(D(rg0&&D(S.asof)-D(rg0.to)>50*7*DAY?rg0.to:S.asof)),first=mon(D([].concat(...T.rows.map(o=>o.pts[0].date)).sort()[0])),weeks=[];for(let t=Math.max(first,end-52*7*DAY);t<=end;t+=7*DAY)weeks.push(iso(t));
  const rk={Power:'rp','Watts per beat':'re'},src={},runs=(dash.data('runs').data||[]).map(r=>({date:r.date,cls:CFG.classOf(+r.distance_km),p:+r.avg_power_w||null,e:+r.avg_power_w&&+r.avg_hr_bpm?r.avg_power_w/r.avg_hr_bpm:null}));
  {const C={};runs.forEach(r=>(C[r.cls]=C[r.cls]||[]).push(r));Object.values(C).forEach(g=>[['p','rp'],['e','re']].forEach(([k,to])=>{const all=g.map(r=>r[k]).filter(x=>x!=null);g.forEach(r=>{r[to]=r[k]==null?null:rt.pct(r[k],all)})}))}
  (dash.data('nights').data||[]).forEach(n=>{src[n.date]=/autosleep/i.test(n.source||'')?'a':n.source?'w':''});
@@ -370,7 +374,7 @@ rt.yearMap=(el,sport,mark)=>{rt._re.trends=()=>{if(el.isConnected)rt.yearMap(el,
  {const r=line(),s=svgFor(24),rg=rt.range();let last=-99;WK.forEach((w,i)=>{const d=new Date(D(w)+6*DAY);if((i===0||d.getUTCDate()<=7)&&i*CW-last>=34&&i<N-1){last=i*CW;s.append('text').attr('x',i*CW).attr('y',12).attr('class','tr-ax').text(d3.utcFormat('%b')(d))}});
   const span=(a,b,c,t)=>{const x0=Math.max(0,(D(a)-D(WK[0]))/DAY/7*CW),x1=Math.min(N*CW,(D(b)-D(WK[0]))/DAY/7*CW+CW/7);if(x1>x0)s.append('line').attr('x1',x0).attr('x2',x1).attr('y1',19).attr('y2',19).style('stroke',c).style('stroke-width',2).append('title').text(t)};
   if(rg&&rt.win!=='all')span(rg.from,rg.to,'var(--color-fg-muted)','The time window picked above');
-  CFG.blocks.filter(b=>b.type==='injured').forEach(b=>span(b.from,b.to||rt.sum().asof,'var(--rest)',b.name));
+  CFG.blocks.filter(b=>b.type==='injury').forEach(b=>span(b.from,b.to||rt.sum().asof,'var(--rest)',b.name));
   r.append(mk('span'),s.node(),mk('span'));el.append(r)}
  let grp='';rows.forEach(o=>{o.id=o.grp+o.name;const r=line();if(grp&&grp!==o.grp)r.classList.add('gap');grp=o.grp;
   const nm=mk('button','yr-n'+(o.name===mark?' mark':''),o.name),vd=mk('button','yr-v'),s=svgFor(H);[nm,vd].forEach(b=>{b.type='button'});vd.tabIndex=-1;
@@ -386,7 +390,7 @@ rt.yearMap=(el,sport,mark)=>{rt._re.trends=()=>{if(el.isConnected)rt.yearMap(el,
    const {o:q,menus}=rt.splitRow(o,T),pic=mk('div','chart');let txt;
    if(q.pts.length<2){pic.append(mk('p','note','Fewer than two sessions fit that choice.'));txt=''}else{const z=rt.trendPic(q,Math.max(300,el.clientWidth),rt.phone()?280:360,T.end,T.from);if(z.P.length)pic.append(z.svg.node());else pic.append(mk('p','note','Nothing in this window.'));
     const t=rt.tip(pic);z.svg.selectAll('circle').on('mousemove',(ev,p)=>t.show(ev,rt.md(p.date)+': '+rt.tv(q,p.v))).on('mouseleave',t.hide);
-    txt=q.say+(q.late?' ('+q.late+')':'')+'. Latest '+rt.tv(q,q.last.v)+'. '+q.nA+' against '+q.nB+(o.night?' nights':o.size?' weeks':' sessions')+(q.note?', '+q.note:'')+'.'+(o.load?' '+o.load:'')}
+    txt=q.say+(q.late?' ('+q.late+')':'')+'. Latest '+rt.tv(q,q.last.v)+'. '+q.nA+' against '+q.nB+(o.night?' nights':o.size?' weeks':' sessions')+(q.note?', '+q.note:'')+'.'+(o.load?' '+o.load:'')+(z.then||'')}
    const bar=mk('div','tr-bar');menus.forEach(m=>bar.append(m));bar.append(mk('span','',txt));full.replaceChildren(pic,bar)};
   nm.onclick=vd.onclick=()=>{const on=full.hidden;open.clear();if(on)open.add(o.id);rt.again('trends')};
   r.append(nm,s.node(),vd);el.append(r,full);set(open.has(o.id))});
@@ -426,7 +430,7 @@ rt.strip=(el,kind,here,mark)=>{rt._re.strip=()=>{if(el.isConnected)rt.strip(el,k
  /* a row label opens that third (or the width of the middle 80%) over time */
  if(rt._third!=null){const j=rt._third,o={name:L[j+1][0],up:j===3?-1:run?1:-1,dp:run&&j<3?2:run?0:1,unit:j===3&&run?' W':'',k:5,words:j===3?['Steadier','More uneven']:null,pts:all.filter(r=>r.kind===kind).map(r=>({date:r.date,v:j===3?r.spread:r.a&&r.a[j]})).filter(p=>p.v!=null)},T=rt.trendRows();
   if(T&&o.pts.length>2){rt.judge(o);const full=mk('div','tr-full'),pic=mk('div','chart'),z=rt.trendPic(o,Math.max(300,el.clientWidth),rt.phone()?280:360,T.end,T.from);pic.append(z.svg.node());const t=rt.tip(pic);z.svg.selectAll('circle').on('mousemove',(ev,p)=>t.show(ev,rt.md(p.date)+': '+rt.tv(o,p.v))).on('mouseleave',t.hide);
-   full.append(mk('b','',o.name+(j===3?', width of the range':'')+': '+o.say.toLowerCase()),mk('span','note','  '+rt.tv(o,o.A)+(o.B==null?'':', was '+rt.tv(o,o.B))),pic);el.append(full)}}};
+   full.append(mk('b','',o.name+(j===3?', width of the range':'')+': '+o.say.toLowerCase()),mk('span','note','  '+rt.tv(o,o.A)+(o.B==null?'':', was '+rt.tv(o,o.B))+'.'+(z.then||'')),pic);el.append(full)}}};
 
 /* one session, three layers down. First its gems: what this session held, each with the way that measure is moving.
    A gem opens the same gem over time (the strip for thirds, the year for the rest), and a row there opens the dated graph. */
@@ -441,7 +445,7 @@ rt.gems=r=>{const T=rt.trendRows(),run=r.kind==='run',G=dash.data('inner').data|
  {const n=run?'Run distance':'Swim distance',o=row(n);if(o){const w=o.pts.concat(o.part||[]).find(p=>p.date===wk(r.date)),mx=Math.max(...pool(n),.1);if(w)out.on.push({name:'Distance that week',go:'year',mark:n,v:rt.tv(o,w.v),size:w.v/mx,o})}}
  const N=(dash.data('nights').data||[]).find(n=>n.date===r.date);if(N){const h=+N.sleep_hr||null,v=+N.hrv||null;add('Sleep heart rate',h,near('Sleep heart rate',h));add('HRV',v,near('HRV',v))}
  return out};
-rt.sessionDetail=(r,c)=>{const p=mk('div','se-det'),g=rt.gems(r),under=mk('div','se-under'),id=rt.sid(r),btns=[];
+rt.sessionDetail=(r,c)=>{const p=mk('div','se-det'),g=rt.gems(r),under=mk('div','se-under'),id=rt.sid(r),btns=[];{const V=rt.vs();rt._gv=V&&r.date>=V.cur.from&&r.date<=rt.bend(V.cur)?V:null}
  const show=()=>{const s=rt._gem;btns.forEach(([b,k])=>b.setAttribute('aria-expanded',!!s&&s.go===k.go&&s.mark===k.mark));under.replaceChildren();under.hidden=!s||(s.go==='strip'&&!g.in.length);if(under.hidden)return;
   const run=r.kind==='run',box=mk('div');under.append(mk('p','note',s.go==='strip'?'This '+(run?'run':'swim')+' is lit. Tap a row’s name for its graph, or a column for that session.':'The year, week by week: navy is your weakest, green your best; for distance, bigger is more. Tap a name for its graph.'),box);
   if(s.go==='strip')rt.strip(box,r.kind,id,s.mark);else{rt._wk=null;const t=Date.parse(r.date+'T00:00:00Z');rt._wk=new Date(t-((new Date(t).getUTCDay()+6)%7)*864e5).toISOString().slice(0,10);rt.yearMap(box,r.kind,s.mark)}};
@@ -451,7 +455,8 @@ rt.sessionDetail=(r,c)=>{const p=mk('div','se-det'),g=rt.gems(r),under=mk('div',
   else s.append('path').attr('d',rt.stone(46,29,40,25,id+k.name)).attr('class',k.r===null?'st-hole':'').style('fill',k.r===null?null:k.r===undefined?'#64748b':rt.rank(k.r));
   if(k.r>=.8)s.append('path').attr('d','M28 52Q47 59 68 49').attr('class','st-peak');
   if(!k.bar&&k.v)s.append('text').attr('x',46).attr('y',34).attr('text-anchor','middle').attr('class','se-t').text(k.v.replace(/ (bpm|km)$/,''));
-  const say=k.o&&k.o.say?k.o.say:'';b.append(s.node(),mk('b','',k.name),mk('span',say==='No change'||say==='Too few yet'?'':'mv',(k.bar?k.v+(say?', ':''):k.r===null?'no usable heart rate':'')+(k.r===null?'':say.toLowerCase())));
+  const say=k.o&&k.o.say?k.o.say:'',V=rt._gv,lt=V&&k.o&&k.name!=='Distance that week'?rt.vsRow(k.o,V,r.kind==='run'&&r.km?CFG.classOf(r.km):undefined):null;b.append(s.node(),mk('b','',k.name),mk('span',say==='No change'||say==='Too few yet'?'':'mv',(k.bar?k.v+(say?', ':''):k.r===null?'no usable heart rate':'')+(k.r===null?'':say.toLowerCase())));
+  if(lt&&lt.b!=null&&lt.nb>=3)b.append(mk('span','lt','last time '+rt.tv(k.o,lt.b)));
   b.title=k.name+(k.v?' '+k.v:'')+(say?'. Last four weeks against the four before: '+say.toLowerCase():'');
   b.onclick=()=>{const same=rt._gem&&rt._gem.go===k.go&&rt._gem.mark===k.mark;rt._gem=same?null:{go:k.go,mark:k.mark};rt._third=null;(rt._trOpen||new Set()).clear();show()};btns.push([b,k]);return b};
  const set=(h,L)=>{if(!L.length)return;const d=mk('div','gems');d.append(mk('h4','se-h',h));const w=mk('div','gem-row');L.forEach(k=>w.append(gem(k)));d.append(w);p.append(d)};
@@ -466,13 +471,125 @@ rt.sessionInto=(dlg,q,back)=>{const r=rt.findSession(q);if(!r)return;const c=rt.
 rt.exId=r=>'x|'+r.date+'|'+r.slug+'|'+r.min;
 rt.exDetail=r=>{const p=mk('div','se-det'),box=mk('div');p.append(mk('p','note','The year, week by week; bigger is more. Tap a name for its graph.'),box);p._show=()=>{rt._wk=null;rt.yearMap(box,r.slug,rt.exName(r.type))};return p};
 rt.exOpen=r=>{const id=rt.exId(r);if(!rt.phone()){rt._ses=rt._ses===id?'':id;rt.again('sessions');return}const d=mk('dialog','mo-dlg se-dlg'),x=mk('button','mo-close','Close'),t=rt.exDetail(r);x.type='button';x.autofocus=true;x.onclick=()=>d.close();d.addEventListener('close',()=>d.remove());d.append(rt.exCard(r),t,x);document.querySelector('.rt').append(d);d.showModal();t._show()};
-dash.draw('sessions',el=>{const g=dash.data('allSessions');if(g.status!=='ok'||!g.data||!g.data.length){el.textContent='';return}
+/* ---------- training blocks: where you are, against last time, and the archive ---------- */
+rt.TYPES={build:'Build',maintain:'Maintain',recovery:'Recovery',injury:'Injury or illness',returning:'Returning',unstructured:'Unstructured'};
+/* what each kind of block is read by, first things first */
+rt.LEAD={build:['Run distance','Power','Watts per beat','Run finish','Swim distance','SWOLF'],maintain:['Run evenness','Week to week','Power','Watts per beat','Run distance','Swim distance','SWOLF'],recovery:['Sleep heart rate','HRV','Run distance','Swim distance'],injury:['Sleep heart rate','HRV','Swim distance','Run distance'],returning:['Run distance','Power','Watts per beat','Run finish','Swim distance','SWOLF']};
+rt.day=(d,n)=>new Date(Date.parse(d+'T00:00:00Z')+n*864e5).toISOString().slice(0,10);
+rt.span=(a,b)=>Math.round((Date.parse(b)-Date.parse(a))/864e5)+1;
+rt.dates=(a,b)=>{const y=a.slice(0,4)!==b.slice(0,4)||b.slice(0,4)!==CFG.asof.slice(0,4);return rt.md(a)+(a.slice(0,4)!==b.slice(0,4)?' '+a.slice(0,4):'')+' to '+rt.md(b)+(y?' '+b.slice(0,4):'')};
+rt.bend=b=>b.to&&b.to<rt.sum().asof?b.to:rt.sum().asof;
+rt.ended=b=>!!b.to&&b.to<rt.sum().asof;
+/* the block on screen: the one picked in the time menu, else the one you are in now */
+rt.block=()=>{const p=CFG.blocks.find(b=>b.id===rt.win);if(p)return p;const a=rt.sum().asof;return CFG.blocks.filter(b=>b.from<=a&&!rt.ended(b)).pop()||null};
+/* last time: the latest earlier block of the same kind. A return looks at the level before the injury first. */
+rt.lastOf=b=>{const E=CFG.blocks.filter(x=>x.from<b.from),same=E.filter(x=>x.type===b.type).pop()||null;if(b.type==='unstructured')return null;
+ if(b.type==='returning'){const inj=E.filter(x=>x.type==='injury').pop(),lv=E.filter(x=>(!inj||x.from<inj.from)&&['build','maintain'].includes(x.type)).pop();return lv||same}return same};
+rt.vsRead=()=>{try{return JSON.parse(localStorage.getItem('compound-vs')||'{}')||{}}catch(e){return {}}};
+rt.vsPick=(b,k,m)=>{const o=rt.vsRead();o[b.key]=Object.assign({},o[b.key],k!==undefined?{k}:{},m!==undefined?{m}:{});try{localStorage.setItem('compound-vs',JSON.stringify(o))}catch(e){}};
+rt.vs=()=>{const cur=rt.block();if(!cur)return null;const s=rt.vsRead()[cur.key]||{},prev=s.k==='none'?null:(s.k&&CFG.blocks.find(b=>b.key===s.k&&b!==cur))||rt.lastOf(cur);if(!prev)return null;
+ const ce=rt.bend(cur),pe=rt.bend(prev),cn=rt.span(cur.from,ce),pn=rt.span(prev.from,pe),mode=s.m||(cur.type==='returning'&&prev.type!=='returning'?'level':rt.ended(cur)?'whole':'day'),n=Math.min(cn,pn);
+ const A=mode==='level'?{from:cn>28?rt.day(ce,-27):cur.from,to:ce}:mode==='whole'?{from:cur.from,to:ce}:{from:cur.from,to:rt.day(cur.from,n-1)},B=mode==='day'?{from:prev.from,to:rt.day(prev.from,n-1)}:{from:prev.from,to:pe};
+ return {cur,prev,mode,n,A,B,shift:Math.round((Date.parse(cur.from)-Date.parse(prev.from))/864e5)}};
+rt.inR=(d,R)=>d>=R.from&&d<=R.to;
+rt.distRows=o=>o.name==='Run distance'?dash.data('runs').data.map(r=>[r.date,+r.distance_km||0]):o.name==='Swim distance'?dash.data('swims').data.map(r=>[r.date,(+r.distance_m||0)/1000]):rt.exRows().filter(r=>r.slug===o.sport).map(r=>[r.date,/km/.test(o.unit)?r.km||0:r.min||0]);
+/* one measure over two stretches. Runs are matched by distance; distance itself is given per week and never judged. */
+rt.vsRow=(o,V,cls)=>{const A=V.A,B=V.B,out={o,unit:o.unit};
+ if(o.size){const rows=rt.distRows(o);
+  const f=R=>{const X=rows.filter(r=>rt.inR(r[0],R));return [d3.sum(X,r=>r[1])/(rt.span(R.from,R.to)/7),X.length]};const [a,na]=f(A),[b,nb]=f(B);if(!na&&!nb)return null;Object.assign(out,{a,b,na,nb,per:' a week',judge:false,say:b>0?(Math.abs(a/b-1)<.1?'About the same':a>b?'More':'Less'):'More'});return out}
+ let pts=o.pts,pa,pb;
+ if(o.runs){const F=dash.data('five').data||[],val=r=>o.name==='Power'?r.power||null:r.power&&r.hr?r.power/r.hr:null,C={};F.forEach(r=>{const v=val(r);if(v==null)return;const c=C[r.cls]=C[r.cls]||[[],[]];if(rt.inR(r.date,A))c[0].push(v);if(rt.inR(r.date,B))c[1].push(v)});
+  const best=cls?(C[cls]?cls:null):Object.keys(C).sort((x,y)=>Math.min(C[y][0].length,C[y][1].length)-Math.min(C[x][0].length,C[x][1].length)||C[y][0].length-C[x][0].length)[0];if(!best)return null;[pa,pb]=C[best];out.note=best}
+ else{pa=pts.filter(p=>rt.inR(p.date,A)).map(p=>p.v);pb=pts.filter(p=>rt.inR(p.date,B)).map(p=>p.v)}
+ if(!pa.length&&!pb.length)return null;
+ Object.assign(out,{a:rt.med(pa),b:rt.med(pb),na:pa.length,nb:pb.length,few:pa.length<3||pb.length<3});
+ if(out.few)out.say='Too few yet';else{const z=rt.shift(pa,pb),w=o.words||['Better','Worse'],good=z&&z.d*o.up>0;out.z=z?z.z:0;out.judge=!!z&&z.z>=1;out.say=!z||z.z<1?'About the same':(z.z<2?'Probably ':'')+(z.z<2?w[good?0:1].toLowerCase():w[good?0:1])}
+ return out};
+rt.vsMeasures=()=>{const T=rt.trendRows();if(!T)return [];const G=dash.data('inner').data||[],ev=G.filter(r=>r.kind==='run'&&r.spread!=null).map(r=>({date:r.date,v:r.spread})),L=T.rows.slice();
+ if(ev.length>2)L.push({sport:'run',grp:'Running',name:'Run evenness',pts:ev,up:-1,dp:0,unit:' W',words:['Steadier','More uneven'],hint:'width of the middle 80%'});return L};
+rt.vsRows=V=>{const lead=rt.LEAD[V.cur.type]||rt.LEAD.build,L=rt.vsMeasures().filter(o=>rt.shows(o.sport)||!o.sport).map(o=>rt.vsRow(o,V)).filter(Boolean);
+ /* how alike the weeks were: the middle half of weekly distance, as a share of the middle week */
+ if(V.cur.type==='maintain'&&rt.shows('run')){const wk=R=>{const n=Math.floor(rt.span(R.from,R.to)/7),w=d3.range(n).map(i=>{const a=rt.day(R.from,i*7),b=rt.day(a,6);return d3.sum(dash.data('runs').data.filter(r=>r.date>=a&&r.date<=b),r=>+r.distance_km||0)}),m=rt.med(w);return n>=4&&m?[rt.iqr(w)/m*100,n]:[null,n]},[a,na]=wk(V.A),[b,nb]=wk(V.B);
+  if(a!=null||b!=null)L.push({o:{name:'Week to week',dp:0,unit:'%',sport:'run',hint:'spread of weekly distance'},a,b,na,nb,few:a==null||b==null,say:a==null||b==null?'Too few yet':Math.abs(a-b)<8?'About the same':a<b?'Evener':'More varied',noGraph:true,weeks:true})}
+ const at=n=>{const i=lead.indexOf(n);return i<0?99:i};return L.map((r,i)=>[r,i]).sort((x,y)=>at(x[0].o.name)-at(y[0].o.name)||x[1]-y[1]).map(x=>x[0])};
+rt.vv=(r,v)=>v==null?'–':rt.tv(r.o,v)+(r.per||'');
+/* both blocks on one axis, counted in days from their own start */
+rt.vsPic=(r,V,W,H)=>{const o=r.o,D=d=>Date.parse(d+'T00:00:00Z')/864e5,five=dash.data('five').data||[],pts=o.runs?five.filter(x=>x.cls===r.note&&x.power&&(o.name==='Power'||x.hr)).map(x=>({date:x.date,v:o.name==='Power'?x.power:x.power/x.hr})):o.pts.concat(o.part||[]),ce=rt.bend(V.cur),pe=rt.bend(V.prev);
+ const wks=(b,e,now)=>{const R=rt.distRows(o),n=rt.span(b.from,e);return d3.range(Math.ceil(n/7)).map(i=>{const a=rt.day(b.from,i*7),z=rt.day(a,6);return {d:i*7+4,v:d3.sum(R.filter(q=>q[0]>=a&&q[0]<=z&&q[0]<=e),q=>q[1]),date:a,now,wk:i+1,part:z>e}})},P=[[V.prev,pe,0],[V.cur,ce,1]].map(([b,e,now])=>o.size?wks(b,e,now):pts.filter(p=>p.date>=b.from&&p.date<=e).map(p=>({d:Math.max(1,D(p.date)-D(b.from)+1),v:p.v,date:p.date,now}))),all=P[0].concat(P[1]),m={l:52,r:14,t:16,b:30};
+ const svg=d3.create('svg').attr('viewBox','0 0 '+W+' '+H).attr('width',W).attr('height',H).attr('role','img').attr('aria-label',o.name+' by day of the block, '+V.cur.name+' and '+V.prev.name);if(!all.length)return svg;
+ const lo=d3.min(all,p=>p.v),hi=d3.max(all,p=>p.v),pad=(hi-lo)*.08||1,x=d3.scaleLinear().domain([1,Math.max(8,d3.max(all,p=>p.d))]).range([m.l+8,W-m.r-6]),y=d3.scaleLinear().domain(o.up>0||o.size?[lo-pad,hi+pad]:[hi+pad,lo-pad]).range([H-m.b,m.t]);
+ y.ticks(4).forEach(v=>svg.append('text').attr('x',m.l-8).attr('y',y(v)+4).attr('text-anchor','end').attr('class','tr-ax').text(v.toFixed(hi-lo<4&&o.dp?o.dp:0)));
+ x.ticks(Math.min(8,Math.floor(W/110))).filter(v=>v>=1&&Number.isInteger(v)).forEach(v=>{svg.append('line').attr('x1',x(v)).attr('x2',x(v)).attr('y1',m.t).attr('y2',H-m.b).style('stroke','var(--cds-chart-grid)');svg.append('text').attr('x',x(v)).attr('y',H-8).attr('text-anchor','middle').attr('class','tr-ax').text('day '+v)});
+ svg.selectAll('circle').data(all).join('circle').attr('cx',p=>x(p.d)).attr('cy',p=>y(p.v)).attr('r',p=>o.night?(p.now?4:3.5):(p.now?7:6)).attr('class',p=>p.now?'vs-now':'vs-then').style('opacity',p=>p.part?.45:null);
+ return svg};
+rt.vsPanel=(box,V)=>{rt._re.vs=()=>{const N=rt.vs();if(box.isConnected&&N)rt.vsPanel(box,N)};const R=rt.vsRows(V),ret=V.mode==='level',per=X=>rt.dates(X.from,X.to),bar=mk('div','tr-bar');
+ bar.append(rt.menu('Compare',[['day','Day for day, first '+V.n+' days'],['level','Last 4 weeks against all of it'],['whole','Whole block against whole block']],V.mode,v=>{rt.vsPick(V.cur,undefined,v);rt.again('here','sessions')}));
+ const t=mk('div','vs-t'),hd=mk('div','vs-r hd');hd.append(mk('span'),mk('span','',V.cur.name),mk('span','',V.prev.name),mk('span'));hd.children[1].append(mk('small','',per(V.A)));hd.children[2].append(mk('small','',per(V.B)));t.append(hd);
+ const lead=rt.LEAD[V.cur.type]||rt.LEAD.build,many=R.length>lead.length+1,seen=many&&!rt._vsAll?R.filter(r=>lead.includes(r.o.name)||r.o.name==='Week to week'||rt._vsOpen===r.o.name):R;
+ seen.forEach(r=>{const on=rt._vsOpen===r.o.name,row=mk('div','vs-r'),nm=mk(r.noGraph?'span':'button','vs-n',r.o.name),cnt=n=>r.weeks?n+' weeks':r.o.night?n+' nights':n+(n===1?' session':' sessions'),val=(v,n)=>{const s=mk('span','vs-v',rt.vv(r,v));s.append(mk('small','',cnt(n)));return s};
+  if(r.note||r.o.hint)nm.append(mk('small','',r.note?(/km/.test(r.note)?r.note:r.note+' km')+' runs':r.o.hint));
+  const say=ret&&!r.few&&r.b>0&&(r.o.size||r.o.runs)?Math.round(r.a/r.b*100)+'% of it':r.say;row.append(nm,val(r.a,r.na),val(r.b,r.nb),mk('span','vs-s'+(r.few||r.say==='About the same'?' same':''),say+(ret&&!r.few&&r.o.runs&&r.say!=='About the same'?', '+r.say.toLowerCase():'')));t.append(row);
+  if(!r.noGraph){nm.type='button';nm.setAttribute('aria-expanded',on);nm.onclick=()=>{rt._vsOpen=on?null:r.o.name;rt.again('vs')}}
+  if(on){const f=mk('div','tr-full'),pic=mk('div','chart'),svg=rt.vsPic(r,V,Math.max(300,box.clientWidth),rt.phone()?280:340),tip=rt.tip(pic);pic.prepend(svg.node());svg.selectAll('circle').on('mousemove',(ev,p)=>tip.show(ev,(p.now?V.cur.name:V.prev.name)+(p.wk?', week '+p.wk+(p.part?' so far':'')+' (from ':', day '+p.d+' (')+rt.md(p.date)+'): '+rt.tv(r.o,p.v))).on('mouseleave',tip.hide);
+   const k=mk('p','vs-k');const s1=mk('span'),s2=mk('span');s1.append(mk('i','now'),V.cur.name);s2.append(mk('i','then'),V.prev.name);k.append(s1,s2,mk('span','','Each from its own day 1.'+(r.o.size?' One dot is seven days, paler if not over.':'')+(r.o.up<0&&!r.o.size?' Better is higher.':'')));f.append(pic,k);t.append(f)}});
+ const more=mk('button','lnk',rt._vsAll?'Fewer':'Show all '+R.length);more.type='button';more.hidden=!many;more.onclick=()=>{rt._vsAll=!rt._vsAll;rt.again('vs')};
+ box.replaceChildren(bar,t,more,mk('p','note',(V.cur.type==='recovery'||V.cur.type==='injury'||V.cur.type==='returning'?'More distance sooner is not better in itself. ':'')+'Runs are compared at one distance, the one both stretches have most of. Tap a name to see both, day by day.'))};
+dash.draw('here',el=>{const s=rt.sum();el.replaceChildren();const h2=document.getElementById('latest');if(h2)h2.textContent='Latest';if(!s||!CFG.blocks.length)return;const b=rt.block(),past=!!b&&rt.win===b.id&&rt.ended(b);if(!b&&!CFG.blocks.length)return;
+ const top=mk('div','here-t');
+ if(b){const n=rt.span(b.from,rt.bend(b)),t=mk('p','here-n'),V=rt.vs();if(past&&h2)h2.textContent='Last sessions of '+b.name;
+  t.append(mk('b','',b.name),'. '+rt.TYPES[b.type]+(past?', '+rt.dates(b.from,b.to)+', '+n+' days':', day '+n)+(b.goal&&!past&&b.goal>=s.asof?', goal '+rt.md(b.goal)+' in '+(rt.span(s.asof,b.goal)-1)+' days':'')+(b.why?'. '+b.why.replace(/[.\s]+$/,''):'')+'.');top.append(t);
+  const act=mk('div','here-a'),others=CFG.blocks.filter(x=>x!==b).reverse();
+  if(past){const back=mk('button','lnk','Back to now');back.type='button';back.onclick=()=>rt.go('w12');act.append(back)}
+  if(others.length){act.append(rt.menu('Against',[['none','Against nothing']].concat(others.map(x=>[x.key,'Against '+x.name])),V?V.prev.key:'none',v=>{rt.vsPick(b,v,null);rt.again('here','sessions')}));
+   if(V){const o=mk('button','lnk',rt._vs?'Hide comparison':'How it compares');o.type='button';o.setAttribute('aria-expanded',!!rt._vs);o.onclick=()=>{rt._vs=!rt._vs;rt.again('here')};act.append(o)}}
+  top.append(act);el.append(top);if(!V&&others.length&&!(rt.vsRead()[b.key]||{}).k)el.append(mk('p','note','No earlier '+rt.TYPES[b.type].toLowerCase()+' block to compare with yet. Pick another above, or add one in Settings.'));
+  if(V&&rt._vs){const box=mk('div','vs');el.append(box);rt.vsPanel(box,V)}}
+ /* one nudge, once: the last block that ended without being archived */
+ if(!past){const e=CFG.blocks.filter(x=>rt.ended(x)).pop();let no='';try{no=localStorage.getItem('compound-arch-no')||''}catch(x){}
+  if(e&&!e.arch&&no!==e.key&&rt.span(e.to,s.asof)<=60){const p=mk('p','here-q',e.name+' ended '+rt.md(e.to)+' and isn’t archived yet. '),y=mk('button','lnk','Archive it'),n=mk('button','lnk','Not now');y.type=n.type='button';y.onclick=()=>rt.archive(e.key);n.onclick=()=>{try{localStorage.setItem('compound-arch-no',e.key)}catch(x){}rt.again('here')};p.append(y,n);el.append(p)}}});
+rt.go=w=>{rt.win=w;rt._ses=null;rt._gem=null;rt.again()};
+
+/* the archive: every block, its saved summary, and the way back into it */
+rt.blockSum=b=>{const R={from:b.from,to:rt.bend(b)},days=rt.span(R.from,R.to),runs=dash.data('runs').data.filter(r=>rt.inR(r.date,R)),sw=dash.data('swims').data.filter(r=>rt.inR(r.date,R)),km=d3.sum(runs,r=>+r.distance_km||0),m=d3.sum(sw,r=>+r.distance_m||0),r1=v=>Math.round(v*10)/10;
+ const e=days>=42?14:Math.max(4,Math.floor(days/3)),V={A:{from:rt.day(R.to,1-e),to:R.to},B:{from:R.from,to:rt.day(R.from,e-1)}},sp=rt.sport;rt.sport='both';const rows=days>=12?rt.vsMeasures().map(o=>rt.vsRow(o,V)).filter(r=>r&&!r.few&&r.a!=null&&r.b!=null&&(!r.o.size||r.a||r.b)).map(r=>({n:r.o.name,s:rt.vv(r,r.b),e:rt.vv(r,r.a),c:r.note||''})):[];rt.sport=sp;
+ const best=[],long=runs.slice().sort((x,y)=>+y.distance_km-+x.distance_km)[0];if(long)best.push('Longest run '+long.distance_km+' km, '+rt.md(long.date));
+ const T=(dash.data('tapestry').data||[]).filter(r=>rt.inR(r.date,R)&&r.pEff!=null).sort((x,y)=>y.pEff-x.pEff)[0];if(T)best.push('Best watts per beat '+(T.power/T.hr).toFixed(2)+' over '+T.km+' km, '+rt.md(T.date));
+ const S=sw.filter(r=>+r.avg_swolf>0&&+r.distance_m>=900).sort((x,y)=>+x.avg_swolf-+y.avg_swolf)[0];if(S)best.push('Best SWOLF '+S.avg_swolf+', '+rt.md(S.date));
+ return {days,runs:runs.length,km:r1(km),swims:sw.length,skm:r1(m/1000),e,rows,best}};
+rt.blockPic=b=>{const DAY=864e5,D=d=>Date.parse(d+'T00:00:00Z'),dow=t=>(new Date(t).getUTCDay()+6)%7,a=D(b.from),e=D(rt.bend(b)),t0=a-dow(a)*DAY,N=Math.ceil((e-t0)/DAY/7+.01),C=Math.max(9,Math.min(22,300/N)),by={},put=(k,L)=>L.forEach(r=>{(by[r.date]=by[r.date]||{})[k]=(by[r.date][k]||[]).concat(r)});put('r',dash.data('runs').data);put('s',dash.data('swims').data);put('n',dash.data('nights').data);
+ const T=dash.data('tapestry').data||[],svg=d3.create('svg').attr('viewBox','0 0 '+N*C+' '+7*C).attr('class','ar-pic').style('max-width',N*C+'px').attr('role','img').attr('aria-label','The days of '+b.name);
+ for(let t=a;t<=e;t+=DAY){const d=new Date(t).toISOString().slice(0,10),q=by[d]||{},x=(Math.floor((t-t0)/DAY/7)+.5)*C,y=(dow(t)+.5)*C;svg.append('path').attr('d',rt.stone(x,y,C*.52,C*.52,d+'g')).style('fill',!q.r&&!q.s&&q.n?'var(--rest)':'var(--ground)').style('opacity',!q.r&&!q.s&&q.n?.55:.8);
+  (q.s||[]).forEach((r,i)=>svg.append('path').attr('d',rt.stone(x+C*.12,y-C*.1,C*.22,C*.22,d+'s'+i)).style('fill','#64748b'));
+  (q.r||[]).forEach((r,i)=>{const k=T.find(z=>rt.same(z,r)),v=k?[k.pPower,k.pEff,k.pCad].filter(z=>z!=null):[],s=C*Math.min(.5,.18+.025*(+r.distance_km||0));svg.append('path').attr('d',rt.stone(x-(q.s?C*.1:0),y+(q.s?C*.1:0),s,s,d+i)).style('fill',v.length?rt.rank(d3.mean(v)):'#7f8fb0')})}
+ return svg.node()};
+rt.arrow=(a,b)=>{const u=(b.match(/[a-zµ%][a-z %]*$/)||[''])[0];return (u&&a.endsWith(u)?a.slice(0,-u.length).trim():a)+' → '+b};
+rt.gaps=()=>{const s=rt.sum().asof,all=[].concat(dash.data('runs').data,dash.data('swims').data).map(r=>r.date).sort()[0],out=[];let at=all;CFG.blocks.forEach(b=>{if(at&&rt.span(at,b.from)-1>=14)out.push({gap:true,from:at,to:rt.day(b.from,-1)});at=b.to?rt.day(b.to,1):rt.day(s,1)});if(at&&at<=s&&rt.span(at,s)>=14)out.push({gap:true,from:at,to:s});return out};
+rt.saveBlock=(b,patch)=>{Object.assign(b,patch);if(!window.COMPOUND_MINE)return true;const now=CompoundSettings.read()||Compound.settings||{},c=x=>JSON.parse(JSON.stringify(x)),after=c(now),t=(after.blocks||[]).find(x=>CompoundSync.blockId(x)===b.key);if(!t)return false;Object.assign(t,patch);const o=CompoundSync.stampSettings(now,c(now),after,Date.now());if(!CompoundSettings.write(o))return false;Compound.settings=o;if(o.copyOnSave)CompoundSettings.fileOut(o);return true};
+rt.archive=key=>{const old=document.querySelector('dialog.ar');if(old)old.remove();const d=mk('dialog','mo-dlg ar'),list=mk('div','ar-l'),x=mk('button','mo-close','Close');x.type='button';x.onclick=()=>d.close();d.addEventListener('close',()=>d.remove());
+ d.append(mk('h3','','Training blocks'),mk('p','note','Every session keeps counting in your ranks, whichever block it was in. Archiving saves a summary and your own words; it never closes anything.'),list,x);document.querySelector('.rt').append(d);let target=null;
+ const sumBox=(z,live)=>{const p=mk('div','ar-s');p.append(mk('p','',z.days+' days. '+[z.runs?z.runs+(z.runs===1?' run, ':' runs, ')+z.km+' km ('+Math.round(z.km/z.days*7)+' a week)':'No runs',z.swims?z.swims+(z.swims===1?' swim, ':' swims, ')+z.skm+' km':''].filter(Boolean).join('; ')+'.'));
+  if(z.rows.length){const g=mk('div','ar-g');z.rows.forEach(r=>{g.append(mk('span','',r.n),mk('b','',rt.arrow(r.s,r.e)))});p.append(mk('p','note','First '+z.e+' days to last '+z.e+':'),g)}
+  if(z.best.length)p.append(mk('p','',z.best.join('. ')+'.'));return p};
+ const all=CFG.blocks.concat(rt.gaps()).sort((a,b)=>a.from<b.from?1:-1);
+ all.forEach(b=>{const c=mk('div','ar-c'),h=mk('div','ar-h'),end=b.gap?b.to:rt.bend(b);c.append(h);
+  if(b.gap){h.append(mk('h4','','No block'),mk('p','note','Unstructured, '+rt.dates(b.from,b.to)+', '+rt.span(b.from,b.to)+' days'));if(window.COMPOUND_MINE){const m=mk('button','lnk','Make it a block');m.type='button';m.onclick=()=>{d.close();Compound.openSettings({add:{from:b.from,to:b.to,type:'unstructured'}})};c.append(m)}list.append(c);return}
+  h.append(mk('h4','',b.name),mk('p','note',rt.TYPES[b.type]+', '+(rt.ended(b)?rt.dates(b.from,end):'since '+rt.md(b.from))+(b.arch?', archived':'')));if(b.why)c.append(mk('p','','For: '+b.why.replace(/[.\s]+$/,'')+'.'));c.append(rt.blockPic(b));
+  const live=rt.blockSum(b),z=b.arch&&b.arch.sum?b.arch.sum:live;if(b.arch&&b.arch.note)c.append(mk('p','ar-q',b.arch.note));c.append(sumBox(z));
+  if(b.arch&&b.arch.sum){const df=[];if(z.runs!==live.runs||z.km!==live.km)df.push('runs '+z.runs+' and '+z.km+' km, now '+live.runs+' and '+live.km+' km');live.rows.forEach(r=>{const o=z.rows.find(q=>q.n===r.n);if(o&&(o.s!==r.s||o.e!==r.e))df.push(r.n.toLowerCase().replace('hrv','HRV').replace('swolf','SWOLF')+' now '+rt.arrow(r.s,r.e))});
+   c.append(mk('p','note','Saved '+rt.md(b.arch.at)+' with version '+b.arch.v+'.'+(df.length?' Worked out today it differs: '+df.join('; ')+'.':' Worked out today it reads the same.')))}
+  const act=mk('div','here-a'),go=mk('button','lnk',rt.ended(b)?'Open this block':'Go to it');go.type='button';go.onclick=()=>{d.close();rt.go(b.id);scrollTo(0,0)};act.append(go);
+  if(rt.ended(b)){const ar=mk('button','lnk',b.arch?'Edit your words':'Archive it');ar.type='button';act.append(ar);const form=mk('div','ar-f'),ta=mk('textarea'),ok=mk('button','lnk','Save'),st=mk('span','note');form.hidden=true;ta.rows=3;ta.value=b.arch?b.arch.note||'':'';ta.placeholder='How did it go? In your own words.';ta.setAttribute('aria-label','How '+b.name+' went');ok.type='button';
+   ok.onclick=()=>{const V=window.COMPOUND_VERSION||{},a=b.arch?Object.assign({},b.arch,{note:ta.value.trim()}):{at:rt.sum().asof>new Date().toISOString().slice(0,10)?rt.sum().asof:new Date().toISOString().slice(0,10),v:V.version||'',note:ta.value.trim(),sum:live};if(!rt.saveBlock(b,{arch:a})){st.textContent=' This browser would not save it.';return}rt.again('here');rt.archive(b.key)};
+   ar.onclick=()=>{form.hidden=!form.hidden;if(!form.hidden)ta.focus()};form.append(ta,ok,st);c.append(act,form);if(key===b.key&&!b.arch){form.hidden=false;target=c}else if(key===b.key)target=c}
+  else c.append(act);list.append(c)});
+ if(!CFG.blocks.length)list.prepend(mk('p','note','No blocks yet. Add one in Settings, under Training blocks.'));d.showModal();d.scrollTop=0;if(target){target.scrollIntoView({block:'nearest'});const t=target.querySelector('textarea');if(t&&!t.closest('[hidden]'))t.focus({preventScroll:true})}};
+dash.draw('sessions',el=>{const g0=dash.data('allSessions'),inB=CFG.blocks.some(b=>b.id===rt.win),g={status:g0.status,data:g0.data},all=g0.data;if(g.status!=='ok'||!g.data||!g.data.length){el.textContent='';return}if(inB)g.data=rt.W(g.data);if(!g.data.length){el.replaceChildren(mk('p','note','No runs or swims in this block.'));return}
  if(rt._ses==null&&!rt.phone()){const L=g.data.filter(r=>rt.shows(r.kind)).slice(0,6),I=dash.data('inner').data||[],f=L.find(r=>I.some(q=>q.kind===r.kind&&q.a&&rt.same(q,r)))||L[0];rt._ses=f?rt.sid(f):''}
- const ex=rt.exRows().filter(r=>rt.shows(r.slug)),six=g.data.filter(r=>rt.shows(r.kind)).slice(0,6).concat(ex).sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:0).slice(0,rt.phone()?3:6),n=Math.max(1,Math.min(3,Math.floor((el.clientWidth+20)/310))),id=r=>r.type?rt.exId(r):rt.sid(r);
+ const ex=(inB?rt.W(rt.exRows()):rt.exRows()).filter(r=>rt.shows(r.slug)),six=g.data.filter(r=>rt.shows(r.kind)).slice(0,6).concat(ex).sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:0).slice(0,rt.phone()?3:6),n=Math.max(1,Math.min(3,Math.floor((el.clientWidth+20)/310))),id=r=>r.type?rt.exId(r):rt.sid(r);
  const build=r=>{const c=rt.card(r),go=()=>r.type?rt.exOpen(r):rt.openSession(r);const on=!rt.phone()&&rt._ses===id(r);c.classList.toggle('open',on);c.tabIndex=0;c.setAttribute('role','button');c.setAttribute('aria-expanded',on);c.onclick=go;c.onkeydown=ev=>{if(ev.target===c&&(ev.key==='Enter'||ev.key===' ')){ev.preventDefault();go()}};return c};
- el.replaceChildren();const picked=!rt.phone()&&rt._ses?g.data.find(r=>rt.sid(r)===rt._ses):null;
+ el.replaceChildren();const picked=!rt.phone()&&rt._ses?all.find(r=>rt.sid(r)===rt._ses):null;
  const row=(list,one)=>{const w=mk('div','se-row'+(one?' one':''));w.style.setProperty('--n',n);let op=null;list.forEach(r=>{const c=build(r);if(c.classList.contains('open'))op=r.type?rt.exDetail(r):rt.sessionDetail(r,c);w.append(c)});if(op){w.append(op);later.push(op)}return w},later=[];
- if(picked&&!six.some(r=>id(r)===rt._ses))el.append(mk('h3','se-t2','Picked'),row([picked],n>1),mk('h3','se-t2','Latest six'));
+ if(picked&&!six.some(r=>id(r)===rt._ses))el.append(mk('h3','se-t2','Picked'),row([picked],n>1),mk('h3','se-t2',inB?'Last six of the block':'Latest six'));
  for(let i=0;i<six.length;i+=n)el.append(row(six.slice(i,i+n)));later.forEach(d=>d._show())});
 
 /* ---------- what might affect it: one sentence per influence, one measure (the finish), and nothing said below a clear gap ---------- */

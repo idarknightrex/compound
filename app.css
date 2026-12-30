@@ -395,3 +395,26 @@ dialog.importer .imp-behind button.save.done{background:transparent;color:var(--
 .rt .ef-r{padding:12px 0;font-size:15.5px}.ef-d{padding:10px 0 26px}.rt .ef-d .note{font-size:15px;line-height:1.6}
 .rt section{margin-top:56px}.se-row{gap:20px}
 @media (max-width:620px){.se-det{padding-left:0}.gem-row{gap:6px 0}.rt .gem{flex:0 0 33.33%;padding:8px 2px 10px;font-size:14px}.gem svg{width:100px;height:63px}.yr-row{grid-template-columns:minmax(0,1fr) auto}.st-lab>*{font-size:13.5px}.tr-ax{font-size:13px}.gem-row{row-gap:10px}}
+
+/* ---------- 0.9.46: blocks, last time, the archive ---------- */
+.here{margin:26px 0 -18px;font-size:15.5px}.here:empty{display:none}
+.here-t{display:flex;flex-wrap:wrap;gap:4px 28px;align-items:center;justify-content:space-between}
+.here p{margin:0;line-height:1.6}.here-n{flex:1 1 320px;color:var(--color-fg-muted)}.here-n b{color:var(--color-fg);font-weight:600}
+.here-a{display:flex;flex-wrap:wrap;gap:2px 20px;align-items:center}.here-q{color:var(--color-fg-muted)}
+.rt .lnk{font:inherit;font-size:15px;min-height:40px;padding:0;margin:0 16px 0 0;border:0;border-radius:0;background:none;color:var(--gapc);cursor:pointer}.here-a .lnk{margin:0}.rt .lnk:hover{text-decoration:underline;text-underline-offset:3px}
+.vs{padding:14px 0 26px}.vs .tr-bar{margin:0 0 8px}
+.vs-r{display:grid;grid-template-columns:minmax(150px,1.3fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1.1fr);gap:0 20px;align-items:center;padding:10px 0}
+.vs-r small{display:block;font-size:13px;font-weight:400;color:var(--color-fg-muted)}.vs-r.hd{font-weight:600}
+.rt .vs-n{font:inherit;font-weight:600;text-align:left;color:inherit;background:none;border:0;padding:0}.rt button.vs-n{cursor:pointer}.rt button.vs-n:hover,.rt button.vs-n[aria-expanded=true]{text-decoration:underline;text-underline-offset:3px}
+.vs-v{font-variant-numeric:tabular-nums;font-size:17px}.vs-s{font-weight:600}.vs-s.same{font-weight:400;color:var(--color-fg-muted)}
+.vs-now{fill:var(--dot1)}.vs-then{fill:none;stroke:#c8973a;stroke-width:2}.vs-line{stroke:#c8973a;stroke-width:2;stroke-dasharray:7 5}
+.vs-k{display:flex;flex-wrap:wrap;gap:4px 20px;color:var(--color-fg-muted)}.vs-k i{display:inline-block;margin-right:8px;width:12px;height:12px;border-radius:50%;background:var(--dot1)}.vs-k i.then{background:none;box-sizing:border-box;border:2px solid #c8973a}
+.gem .lt{font-size:13px}
+.mo-dlg.ar{width:min(1000px,96vw);max-width:none;max-height:92vh;overflow:auto;box-sizing:border-box;padding:26px 30px}
+.ar h3{font-size:24px;margin:0 0 6px}.ar-l{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:38px 44px;margin:24px 0}
+.ar-c h4{font-size:18px;margin:0}.ar-c p{margin:4px 0;line-height:1.6;font-size:15px}.ar-c .note{font-size:14px;color:var(--color-fg-muted)}
+.ar-pic{display:block;width:100%;height:auto;margin:12px 0}.ar-q{font-size:16px!important}
+.ar-g{display:grid;grid-template-columns:auto 1fr;gap:3px 18px;font-size:15px}.ar-g span{color:var(--color-fg-muted)}.ar-g b{font-weight:600;font-variant-numeric:tabular-nums}
+.ar-f{margin-top:6px}.ar-f textarea{display:block;width:100%;box-sizing:border-box;font:inherit;font-size:16px;line-height:1.5;padding:10px 12px;border:1px solid var(--color-border-line);border-radius:10px;background:var(--color-bg);color:var(--color-fg)}
+dialog.settings .set-row.block{grid-template-columns:1.2fr 1fr auto;padding:12px 0;border-top:1px solid var(--color-border-line)}dialog.settings .set-row.block>.set-x{grid-column:3;grid-row:1}dialog.settings .set-row.block .set-chk[hidden]{display:none}
+@media (max-width:620px){.vs-r{grid-template-columns:1fr 1fr;gap:2px 14px;padding:12px 0}.vs-r>.vs-n,.vs-r>.vs-s{grid-column:auto}.vs-r>.vs-s{grid-row:1;grid-column:2;text-align:right}.vs-r.hd>:first-child,.vs-r.hd>:last-child{display:none}.mo-dlg.ar{padding:20px 18px}dialog.settings .set-row.block{grid-template-columns:minmax(0,1fr) auto}dialog.settings .set-row.block>*{grid-column:1/-1}dialog.settings .set-row.block>input[type=text]:first-child{grid-column:1}dialog.settings .set-row.block>.set-x{grid-column:2}.set-row.block .set-chk input{flex:1}}

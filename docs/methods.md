@@ -7,7 +7,7 @@ Conventions used below:
 - **HRmax, HRrest** are settings (defaults 185 and 60 bpm). **HRR** is heart-rate reserve: `(HR − HRrest) / (HRmax − HRrest)` (Karvonen et al., 1957).
 - **Percentile rank** of a value within a group of *n* sessions: the share of the *other* sessions it beats, `count(others worse) / (n − 1)`. No rank is given when *n* < 5.
 - **Median** is the middle value; **10th and 90th percentiles** use linear interpolation between ordered values.
-- **Window**: the period picked in the window bar (last 6, 12 or 24 weeks, all data, or a training block). Charts, averages and the mosaic follow the window. Ranks and class medians use the whole log.
+- **Window**: the period picked in the window bar (last 6, 12 or 24 weeks, all data, or a training block; picking a block also takes the session cards back to its last sessions). Charts, averages and the mosaic follow the window. Ranks and class medians use the whole log.
 - **Straight-line fit**: ordinary least squares, with Pearson's *r* reported. Wording: |r| < 0.2 is "no real link" or "no clear change", |r| < 0.4 is "weak".
 
 Where a rule is a judgement call rather than something taken from a study, it says so.
@@ -241,6 +241,27 @@ dew point = 243.12 g / (17.62 − g)
 Heat and moisture together slow endurance running more than temperature alone does (Mantzios et al., 2022; see also Ely et al., 2007; El Helou et al., 2012). 10 °C is a judgement call: running calculators commonly treat dew points below it as negligible. No export carries AQHI, so it is entered in Notes; 4 is where Canada's index moves from low to moderate risk. UV can be noted and is shown on the session, but it is not tested: strong sun nearly always arrives with heat and a later start, so its share could not be told apart. A lookup by location was turned down, because it would send a place and a date to an outside service.
 
 ---
+
+### 5.6 Against last time
+The current block is compared with an earlier one.
+
+**Which one.** Build, maintain, recovery and injury use the latest earlier block of the same type. Returning uses the latest build or maintain block before the injury, then the last return. Unstructured uses none. Any other block can be picked, and the choice is remembered in this browser only.
+
+**Which days.** Three ways, chosen in a menu:
+- *day for day*: the first N days of each, where N is the length of the shorter one so far (the default);
+- *last 4 weeks against all of it*: the default for a return against the level before the injury, shown as a share of that level for distance, power and watts per beat;
+- *whole block against whole block*: the default once a block has ended.
+
+**Which sessions.** Power and watts per beat use one distance class, the one both stretches have most runs in (the fuller of the two decides ties). Under a session's gem, "last time" uses that session's own class. Everything else uses all its sessions or nights in the stretch. The figure is the middle value.
+
+**What is said.** The same rule as four weeks against four (5.2), and nothing is judged with fewer than three on either side. Distance is given per week and called more, less or about the same (within 10%), never better or worse.
+
+**Maintain blocks** add two rows. *Run evenness* is the width of the middle 80% of power within a run (2.2). *Week to week* is the middle half of weekly distance as a share of the middle week, over whole weeks from the block's first day, with at least four weeks. A gap under 8 points is called about the same; that threshold is a judgement call.
+
+**Graphs.** The earlier block's sessions are drawn as rings, moved so that both blocks start on the same day. Weekly distance is counted in sevens from each block's own first day, and an unfinished week is paler.
+
+### 5.7 The archive
+Archiving saves the block's totals, the middle value of each measure over its first and last stretch (14 days each for blocks of six weeks or more, otherwise a third of the block, at least 4 days; blocks under 12 days get totals only), its longest run, its best watts per beat rank and its best SWOLF over at least 900 m. The app version is saved with it. The archive works the same figures out again each time it is opened and says where they differ, which happens when the rules change or older files are added.
 
 ## 6. Load
 

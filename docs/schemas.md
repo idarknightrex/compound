@@ -56,8 +56,8 @@ Kept beside the data, never in code. Every field is optional.
   "hrMax": 182, "hrRest": 52,
   "timeZone": "America/Toronto",
   "start": "2025-03-03",
-  "blocks": [ {"name": "Base", "type": "building", "from": "2025-03-03"},
-              {"name": "Niggle", "type": "injured", "from": "2025-05-05", "to": "2025-05-18"} ],
+  "blocks": [ {"name": "Base", "type": "build", "from": "2025-03-03", "why": "Steady distance"},
+              {"name": "Niggle", "type": "injury", "from": "2025-05-05", "to": "2025-05-18"} ],
   "shoes": {"Road trainer A": "#8b5cf6", "Trail shoe B": "#84cc16"},
   "shoeInfo": {"Road trainer A": {"rot": true, "before": 120, "retireKm": 700},
                "Trail shoe B": {"cold": true, "retireKm": 800}},
@@ -67,7 +67,7 @@ Kept beside the data, never in code. Every field is optional.
 ```
 
 - `hrMax`, `hrRest`: used for heart-rate-weighted load. Defaults 185 and 60.
-- `blocks`: `type` is one of `recovery`, `building`, `maintaining`, `injured`. A block without `to` runs until the next one starts. The latest block is the "current block" the page compares against; injured blocks are shaded on the peak charts. With no blocks, the current block is the last 8 weeks.
+- `blocks`: training blocks. `type` is one of `build`, `maintain`, `recovery`, `injury`, `returning`, `unstructured`; files from before 0.9.46 say `building`, `maintaining` or `injured` and are read as the new names. A block without `to` runs until the next one starts. Days in no block are unstructured. Optional: `why` (what it is for) and `goal` (a date, on a build). An archived block also has `arch`: `at` (the day it was archived), `v` (the app version), `note` (your words) and `sum`, the saved summary: days, runs, km, swims, swim km, how long the first and last stretches were (`e`, in days), each measure at the start and end (`rows`), and standout sessions (`best`).
 - `shoes`: colours by shoe name. Shoes without one get a colour automatically.
 - `shoeInfo`: per shoe, `rot` (in the everyday rotation), `cold` (the cold-weather shoe), `before` (km before your log starts), `retireKm`, `retired`. `coldBelow` is the temperature (°C) below which a run gets the cold shoe; default 0.
 - `savedAt`: when the settings were last saved.

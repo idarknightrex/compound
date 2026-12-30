@@ -49,6 +49,8 @@ Three panels, and three layers beneath the first.
 2. **Mosaic.** Every day, every session, and the night before. A day opens, and a session in it opens the same way as a card.
 3. **Surroundings.** Whether sleep, weather or the day before shows up in how a session finishes. It says so only when the gap is clear. A dot opens its session.
 
+**Training blocks.** Name a stretch of training in Settings, with a type (build, maintain, recovery, injury or illness, returning, unstructured) and what it was for. The line above the cards says where you are in it and compares it with the last block of its kind, or any other you pick. **Archive** in the time menu lists every block: open one to take the page back to it, or archive it with your own words and a saved summary. Ranks always count every session, whichever block it was in.
+
 ## Inputs
 
 Use **Import** and pick (or drop) the folder your exports land in. On an iPhone or iPad, use **Choose files** and select the files instead. Only files not seen before are read, so importing again after new workouts is quick.

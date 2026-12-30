@@ -61,8 +61,10 @@
       .map(b => Object.assign({}, b))
       .sort((a, b) => a.from < b.from ? -1 : 1);
     blocks.forEach((b, i) => {
+      b.key = CompoundSync.blockId(b);   // the name it keeps in settings
       b.id = 'blk' + i;
-      b.name = b.name || (b.type ? b.type[0].toUpperCase() + b.type.slice(1) : 'Block ' + (i + 1));
+      b.type = CompoundSync.blockType(b.type);
+      b.name = b.name || b.type[0].toUpperCase() + b.type.slice(1);
       if (!b.to && blocks[i + 1]) b.to = shift(blocks[i + 1].from, -1);
     });
     const current = blocks.filter(b => b.from <= asof).pop();

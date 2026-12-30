@@ -48,7 +48,11 @@ For each run: the best minute, the best five minutes, and the weakest running mi
 - No blue text on grey.
 
 ## Blocks and goals
-Athletes define training blocks (recovery, building, maintaining, injured). A block re-baselines comparisons, and the app can prompt for a new block when a trend starts. One slot holds a goal: a metric by a date, or "maintain", with planned exceptions declared so a goal can drift instead of failing. Any estimate shown, such as a chance of hitting a goal, is back-tested as new data arrives.
+A block says what a stretch of training was for. There are six types: build, maintain, recovery, injury or illness, returning, unstructured. A race is a goal date on a build and travel is a note, so neither needs a type. Base and peak phases are left out.
+- **Nothing is closed off.** Every session keeps counting in every rank. A block changes what you look at and what you compare with, never the ranks.
+- **Against last time.** The current block is read beside the last one of its kind, day for day; a return is read against the level before the injury. The other block can always be changed by hand.
+- **The type decides what leads.** A maintain block leads with evenness. Recovery and injury lead with sleep heart rate and HRV. More distance sooner is never marked better.
+- **The archive holds two things:** the athlete's own words, and a summary as it was worked out that day. When today's calculations differ, the page says so and shows both. Blocks get no score or grade.
 
 ## Settings
 Maximum and resting heart rate, shoes, blocks, distance classes, time zone, units. Defaults are sensible; nothing personal is baked in.

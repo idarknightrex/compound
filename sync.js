@@ -6,6 +6,9 @@
 (function(root){
   'use strict';
   const J = JSON.stringify, SINGLE = ['name', 'hrMax', 'hrRest', 'timeZone', 'classEdges', 'start', 'swimHrDrop', 'coldBelow', 'copyOnSave'];
+  /* the six kinds of block, and the names they had before 0.9.46 */
+  const OLD = {building: 'build', maintaining: 'maintain', injured: 'injury'}, KINDS = ['build', 'maintain', 'recovery', 'injury', 'returning', 'unstructured'];
+  const blockType = t => { const k = OLD[t] || t; return KINDS.includes(k) ? k : 'build'; };
   const blockId = b => b.id || 'b:' + (b.from || '') + ':' + String(b.name || '').trim().toLowerCase();
 
   /* ---------- settings ---------- */
@@ -27,7 +30,7 @@
     SINGLE.forEach(k => { if (s[k] != null && s[k] !== '') m.set(k, s[k]); });
     (Array.isArray(s.main) ? s.main : []).forEach(t => m.set('main:' + t, true));
     (Array.isArray(s.blocks) ? s.blocks : []).forEach(b => {
-      const v = {id: blockId(b), name: b.name || '', type: b.type || 'building', from: b.from}; if (b.to) v.to = b.to; m.set('block:' + v.id, v);
+      const v = {id: blockId(b), name: b.name || '', type: blockType(b.type), from: b.from}; ['to', 'why', 'goal', 'arch'].forEach(k => { if (b[k]) v[k] = b[k]; }); m.set('block:' + v.id, v);
     });
     const info = s.shoeInfo || {}, cols = s.shoes || {};
     Object.keys(info).concat(Object.keys(cols)).forEach(n => {
@@ -126,6 +129,6 @@
   const line = n => [n.date, kd(n), hm(n)].concat(FIELDS.map(k => str(n[k]))).join('\u0001');
   const sameNotes = (a, b) => { const x = (a || []).map(line).sort(), y = (b || []).map(line).sort(); return J(x) === J(y); };
 
-  const api = {localStamp, shoeAsOf, mergeSettings, stampSettings, sameItems, mergeNotes, upsertNotes, sameNotes, blockId, isBlank: n => FIELDS.every(k => !str(n[k]))};
+  const api = {localStamp, shoeAsOf, mergeSettings, stampSettings, sameItems, mergeNotes, upsertNotes, sameNotes, blockId, blockType, KINDS, isBlank: n => FIELDS.every(k => !str(n[k]))};
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.CompoundSync = api;
 })(this);

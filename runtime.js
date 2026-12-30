@@ -68,12 +68,15 @@
     }
     const note = document.getElementById('src-note');
     if (note) note.textContent = loaded.label || '';
-    const btn = document.getElementById('open-settings');
-    if (btn) btn.addEventListener('click', () => {
+    Compound.settings = loaded.settings;
+    Compound.openSettings = extra => {
       const shoes = Array.from(new Set((loaded.tables.runs || []).map(r => r.shoe).filter(Boolean)));
       const types = Array.from(new Set((loaded.tables.other || []).map(r => r.type).filter(Boolean))).sort();
-      CompoundSettings.open(loaded.settings, shoes, types);
-    });
+      // what is saved now, which may be newer than what the page loaded with (a block archived a minute ago)
+      CompoundSettings.open(CompoundSettings.read() || Compound.settings, shoes, types, extra);
+    };
+    const btn = document.getElementById('open-settings');
+    if (btn) btn.addEventListener('click', () => Compound.openSettings());
     const imp = document.getElementById('open-import');
     if (imp) {
       imp.addEventListener('click', () => CompoundImport.open());

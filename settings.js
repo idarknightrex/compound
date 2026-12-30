@@ -4,7 +4,7 @@
 (function(){
   'use strict';
   const KEY = 'compound-settings-v1';
-  const TYPES = ['building', 'maintaining', 'recovery', 'injured'];
+  const TYPES = {build: 'Build', maintain: 'Maintain', recovery: 'Recovery', injury: 'Injury or illness', returning: 'Returning', unstructured: 'Unstructured'};
   const DEFAULT_EDGES = [4.9, 5.7, 7.6, 10];
 
   function read(){
@@ -38,7 +38,7 @@
   };
   const field = (label, input, hint) => el('label', {class: 'set-f'}, el('span', {class: 'set-l'}, label), input, hint ? el('span', {class: 'set-h'}, hint) : '');
 
-  function open(current, shoesInData, typesInData){
+  function open(current, shoesInData, typesInData, extra){
     const s = JSON.parse(JSON.stringify(current || {}));
     s.blocks = Array.isArray(s.blocks) ? s.blocks : [];
     s.shoes = s.shoes || {};
@@ -53,14 +53,17 @@
     const blockRows = el('div', {class: 'set-rows'});
     const addBlock = b => {
       const name = el('input', {type: 'text', value: b.name || '', placeholder: 'Name', 'aria-label': 'Block name'});
-      const type = el('select', {'aria-label': 'Block type'}, TYPES.map(t => { const o = el('option', {value: t}, t); if (t === (b.type || 'building')) o.selected = true; return o; }));
+      const type = el('select', {'aria-label': 'Block type'}, Object.keys(TYPES).map(t => { const o = el('option', {value: t}, TYPES[t]); if (t === CompoundSync.blockType(b.type)) o.selected = true; return o; }));
       const from = el('input', {type: 'date', value: b.from || '', 'aria-label': 'Starts'});
       const to = el('input', {type: 'date', value: b.to || '', 'aria-label': 'Ends (optional)'});
-      const row = el('div', {class: 'set-row'}, name, type, from, to,
+      const why = el('input', {type: 'text', value: b.why || '', placeholder: 'What it is for (optional)', maxlength: 140, 'aria-label': 'What this block is for'});
+      const goal = el('input', {type: 'date', value: b.goal || '', 'aria-label': 'Goal date (optional)'}), goalBox = el('label', {class: 'set-chk'}, 'goal ', goal);
+      const kind = () => { goalBox.hidden = type.value !== 'build'; }; type.addEventListener('change', kind); kind();
+      const row = el('div', {class: 'set-row block'}, name, type, el('label', {class: 'set-chk'}, 'from ', from), el('label', {class: 'set-chk'}, 'to ', to), why, goalBox,
         el('button', {type: 'button', class: 'set-x', 'aria-label': 'Remove block', onclick: () => row.remove()}, '×'));
       const id = b.from ? CompoundSync.blockId(b) : 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-      row._get = () => ({id, name: name.value.trim(), type: type.value, from: from.value, to: to.value || undefined});
-      blockRows.append(row);
+      row._get = () => ({id, name: name.value.trim(), type: type.value, from: from.value, to: to.value || undefined, why: why.value.trim() || undefined, goal: type.value === 'build' && goal.value || undefined, arch: b.arch});
+      blockRows.append(row); return row;
     };
     s.blocks.forEach(addBlock);
 
@@ -134,10 +137,6 @@
     /* what the panel showed when it opened: only what you change from here gets a new edit time */
     const opened = collect();
     const stamped = o => CompoundSync.stampSettings(read(), opened, o, Date.now());
-    const fileOut = o => {
-      const a = el('a', {href: URL.createObjectURL(new Blob([JSON.stringify(o, null, 2)], {type: 'application/json'})), download: 'compound-settings.json'});
-      document.body.append(a); a.click(); a.remove();
-    };
     const save = () => {
       const raw = collect(), bad = check(raw), o = stamped(raw);
       if (bad) { msg.textContent = bad; return; }
@@ -174,7 +173,7 @@
           el('p', {class: 'set-h'}, 'Runs and swims are always main. Tick any other activity to give it its own row of weekly totals in Trends, a place in the Sport menu, and cards among the latest sessions.'),
           types.length ? el('div', {class: 'set-chks'}, mainBoxes) : el('p', {class: 'set-h'}, 'Other activities appear here once they are imported.')),
         el('fieldset', {}, el('legend', {}, 'Training blocks'),
-          el('p', {class: 'set-h'}, 'The latest block is the one the page compares against. Injured blocks are shaded on the peak charts. Leave the end empty and a block runs until the next one starts.'),
+          el('p', {class: 'set-h'}, 'The type decides what the page leads with and which earlier block counts as last time: builds with builds, a return with the level before the injury. Travel or a race is part of a block, not a type. Leave the end empty and a block runs until the next one starts. Days in no block are unstructured.'),
           blockRows,
           el('button', {type: 'button', class: 'set-add', onclick: () => addBlock({})}, 'Add a block')),
         el('fieldset', {}, el('legend', {}, 'Shoes'),
@@ -196,8 +195,13 @@
     dlg.addEventListener('close', () => dlg.remove());
     document.body.append(dlg);
     dlg.showModal();
+    if (extra && extra.add) { const r = addBlock(extra.add); r.scrollIntoView({block: 'center'}); r.querySelector('input').focus(); }
     if (window.rt && rt.drawShoes) try { rt.drawShoes(shoeKm.lastChild); } catch (e) { shoeKm.hidden = true; }
   }
 
-  window.CompoundSettings = {KEY, read, write, classOf, open, DEFAULT_EDGES};
+  const fileOut = o => {
+    const a = el('a', {href: URL.createObjectURL(new Blob([JSON.stringify(o, null, 2)], {type: 'application/json'})), download: 'compound-settings.json'});
+    document.body.append(a); a.click(); a.remove();
+  };
+  window.CompoundSettings = {KEY, read, write, fileOut, TYPES, classOf, open, DEFAULT_EDGES};
 })();
