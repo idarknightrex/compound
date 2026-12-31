@@ -9,6 +9,8 @@
      - compound-settings.json (a saved copy of your settings)
    Everything here is computed in memory; nothing leaves the browser. */
 'use strict';
+importScripts('sports.js');   // what each kind of activity measures
+const {of: sportOf, byKind, kindOf} = self.CompoundSports;
 
 /* ---------- small helpers ---------- */
 const num = v => { if (v === '' || v == null) return NaN; const x = +v; return Number.isFinite(x) ? x : NaN; };
@@ -56,14 +58,6 @@ function wallToUTC(wall, tz){
 }
 const validTZ = tz => { if (!tz) return null; try { Intl.DateTimeFormat('en', {timeZone: tz}); return tz; } catch (e) { return null; } };
 
-/* activity type -> kind used by the views */
-function kindOf(type){
-  const t = String(type || '').toLowerCase();
-  if (/run/.test(t)) return 'run';
-  if (/swim/.test(t)) return 'swim';
-  if (/walk|hik/.test(t)) return 'walk';
-  return 'mob';
-}
 function prettyType(type){
   const t = String(type || '').replace(/_/g, ' ').replace(/^(Outdoor|Indoor|Pool|Open Water) /, '').trim();
   if (/^workout$/i.test(t) || /^other$/i.test(t)) return 'Session';
@@ -76,7 +70,8 @@ function prettyType(type){
 /* ---------- per-workout CSV ---------- */
 const NAME_RE = /^(\d{4})-(\d\d)-(\d\d)-(\d\d)(\d\d)(\d\d)-(.+?)(?:-[^-]+)?\.csv$/i;
 
-function perSecond(rows){
+function perSecond(rows, sport){
+  const perFoot = !sport || sport.steps ? 2 : 1;   // cadence is counted per foot on foot, as it is elsewhere
   const h = rows[0], idx = n => h.indexOf(n);
   const iT = idx('Since start (second)'), iHR = idx('Heart Rate (bpm)'), iP = idx('Power (watt)'),
         iC = idx('Cadence (count/min)'), iS = idx('Speed (m/s)'), iD = idx('Distance (meter)');
@@ -90,7 +85,7 @@ function perSecond(rows){
     if (!(t >= 0 && t < N)) continue;
     if (iHR >= 0){ const v = num(row[iHR]); if (v > 30) HR[t] = v; }
     if (iP >= 0){ const v = num(row[iP]); if (v >= 0) P[t] = v; }
-    if (iC >= 0){ const v = num(row[iC]); if (v > 0) C[t] = v * 2; }      // per foot -> steps per minute
+    if (iC >= 0){ const v = num(row[iC]); if (v > 0) C[t] = v * perFoot; }
     if (iS >= 0){ const v = num(row[iS]); if (v >= 0) S[t] = v; }
     if (iD >= 0){ const v = num(row[iD]); if (v > dist) dist = v; }
   }
@@ -166,7 +161,7 @@ const swimThirds = L => {
     swolf10: P('swolf', .1), swolf90: P('swolf', .9), time10: P('time', .1), time90: P('time', .9)};
 };
 
-function runFromCSV(rows, meta){ return runFromGrid(perSecond(rows), meta); }
+function runFromCSV(rows, meta){ return runFromGrid(perSecond(rows, byKind('run')), meta); }
 
 /* samples [{t (s since start), hr, p, c (steps/min), s (m/s)}] -> the same 1-second grid as the CSVs */
 function gridFromSamples(samples, dist){
@@ -181,29 +176,27 @@ function gridFromSamples(samples, dist){
   return {N, HR, P, C, S, dist, dur: maxT};
 }
 
-function runFromGrid(g, meta){
-  const moving = t => g.S[t] > 0.8;
+/* Reads any second-by-second session. The sport says what its output is, when it counts as moving, what a steady
+   minute looks like and whether heart rate can lock onto a step rate (see sports.js). Running is one such description. */
+function readGrid(g, sport){
+  const moving = sport.moving == null ? () => true : t => g.S[t] > sport.moving;
   // glitch filter for power: more than 1.5x what the speed supports
   let sp = 0, ss = 0; for (let t = 0; t < g.N; t++) if (moving(t) && Number.isFinite(g.P[t]) && Number.isFinite(g.S[t])){ sp += g.P[t]; ss += g.S[t]; }
   const k = ss ? sp / ss : NaN;
-  const Pc = g.P.slice(); if (Number.isFinite(k)) for (let t = 0; t < g.N; t++) if (Pc[t] > 1.5 * k * g.S[t] + 30) Pc[t] = NaN;
-  const locks = lockStretches(g), inLock = t => locks.some(([a, b]) => t >= a && t < b);
-  const hrOK = t => t >= 60 && Number.isFinite(g.HR[t]) && !cadenceLocked(g.HR[t], g.C[t]) && !inLock(t);
+  const Pc = g.P.slice(); if (sport.steps && Number.isFinite(k)) for (let t = 0; t < g.N; t++) if (Pc[t] > 1.5 * k * g.S[t] + 30) Pc[t] = NaN;   // on foot only: a rider climbs slowly at high power
+  const locks = sport.lock ? lockStretches(g) : [], inLock = t => locks.some(([a, b]) => t >= a && t < b), locked = t => sport.lock === 'near' && cadenceLocked(g.HR[t], g.C[t]);
+  const hrOK = t => t >= 60 && Number.isFinite(g.HR[t]) && !locked(t) && !inLock(t);
 
-  const hrs = [], pw = [], cad = [];
-  for (let t = 0; t < g.N; t++){ if (hrOK(t)) hrs.push(g.HR[t]); if (moving(t)){ pw.push(Pc[t]); cad.push(g.C[t]); } }
-  const km = g.dist / 1000;
-  const run = {
-    date: meta.date, start: meta.start, t: meta.t, kind: 'run', type: meta.type, src: meta.src || 'csv',
-    distance_km: km > 0 ? Math.round(km * 100) / 100 : '',
-    pace_s_per_km: km > 0.2 ? r0(g.dur / km) : '',
-    avg_hr_bpm: r0(mean(hrs)), avg_power_w: r0(mean(pw)), cadence_spm: r0(mean(cad)),
-    shoe: '', temp_c: '', minutes: r1(g.dur / 60)
-  };
+  const hrs = [], pw = [], cad = [], spd = [];
+  for (let t = 0; t < g.N; t++){ if (hrOK(t)) hrs.push(g.HR[t]); if (moving(t)){ pw.push(Pc[t]); cad.push(g.C[t]); spd.push(g.S[t]); } }
+  const out = {hr: mean(hrs), power: mean(pw), speed: mean(spd), cadence: mean(cad), locks, inside: null};
 
-  // peaks need power at least every few seconds
-  let haveP = 0; for (let t = 0; t < g.N; t++) if (Number.isFinite(g.P[t])) haveP++;
-  if (haveP / Math.max(1, g.dur) < 0.5 || g.dur < 360) return {run, peak: null};
+  // which output this session really has: a reading at least every other second
+  const share = A => { let n = 0; for (let t = 0; t < g.N; t++) if (Number.isFinite(A[t])) n++; return n / Math.max(1, g.dur); };
+  const has = {power: share(g.P) >= 0.5, speed: share(g.S) >= 0.5};
+  out.output = sport.output.find(o => has[o]) || '';
+  if (g.dur < 360) return out;
+  const A = out.output === 'power' ? Pc : out.output === 'speed' ? g.S : null;
 
   const win = (A, w, minN) => { // best (max) sliding mean, NaN-tolerant
     let best = -Infinity, s = 0, n = 0;
@@ -214,65 +207,91 @@ function runFromGrid(g, meta){
     }
     return Number.isFinite(best) ? best : NaN;
   };
-  const p60 = win(Pc, 60, 45), p300 = win(Pc, 300, 240);
-  const s60 = win(g.S, 60, 45), s300 = win(g.S, 300, 240);
-
-  // weakest running minute: after the first minute, mean speed >= 1.8 m/s, no second under 1.0 m/s
-  let low = Infinity, lowPace = NaN;
-  for (let i = 60; i + 60 <= g.N; i++){
-    let ssum = 0, sn = 0, smin = Infinity, psum = 0, pn = 0;
-    for (let t = i; t < i + 60; t++){
-      const s = g.S[t]; if (Number.isFinite(s)){ ssum += s; sn++; if (s < smin) smin = s; }
-      const p = Pc[t]; if (Number.isFinite(p)){ psum += p; pn++; }
+  const I = out.inside = {best60: NaN, best300: NaN, fast60: win(g.S, 60, 45), fast300: win(g.S, 300, 240), low60: NaN, slow60: NaN, mid: null, hold: NaN, drift: NaN, lock: NaN, thirds: null};
+  if (A){
+    I.best60 = win(A, 60, 45); I.best300 = win(A, 300, 240);
+    const [meanMin, eachMin] = sport.steady, minute = i => {
+      let ssum = 0, sn = 0, smin = Infinity, psum = 0, pn = 0;
+      for (let t = i; t < i + 60; t++){
+        const s = g.S[t]; if (Number.isFinite(s)){ ssum += s; sn++; if (s < smin) smin = s; }
+        const p = A[t]; if (Number.isFinite(p)){ psum += p; pn++; }
+      }
+      return {sn, speed: ssum / sn, smin, pn, p: psum / pn};
+    };
+    // weakest minute: after the first minute, moving steadily, with no second near a stop
+    let low = Infinity;
+    for (let i = 60; i + 60 <= g.N; i++){
+      const m = minute(i); if (!m.sn || m.speed < meanMin || m.smin < eachMin || 60 - m.pn > 6) continue;
+      if (m.p < low){ low = m.p; I.slow60 = m.speed; }
     }
-    if (!sn || ssum / sn < 1.8 || smin < 1.0 || 60 - pn > 6) continue;
-    const m = psum / pn;
-    if (m < low){ low = m; lowPace = 1000 / (ssum / sn); }
+    if (Number.isFinite(low)) I.low60 = low;
+    // the middle 80% of steady minutes: whole minutes after the first with no stop;
+    // the 10th and 90th percentile of their output and speed, so one stop or one surge does not set the range
+    const mins = [];
+    for (let i = 60; i + 60 <= g.N; i += 60){ const m = minute(i); if (m.sn >= 45 && m.speed >= meanMin && m.smin >= eachMin && m.pn >= 54) mins.push({p: m.p, pace: 1000 / m.speed}); }
+    const pct = (v, q) => { const s = v.slice().sort((x, y) => x - y), k = (s.length - 1) * q, lo = Math.floor(k), hi = Math.ceil(k); return s[lo] + (s[hi] - s[lo]) * (k - lo); };
+    if (mins.length >= 8) I.mid = {p10: pct(mins.map(m => m.p), .1), p90: pct(mins.map(m => m.p), .9), pace10: pct(mins.map(m => m.pace), .1), pace90: pct(mins.map(m => m.pace), .9)};
   }
-
-  // the middle 80% of running minutes: whole minutes after the first, run at 1.8 m/s or faster with no stop;
-  // the 10th and 90th percentile of their power and pace, so one stop or one surge does not set the range
-  const mins = [];
-  for (let i = 60; i + 60 <= g.N; i += 60){
-    let ssum = 0, sn = 0, smin = Infinity, psum = 0, pn = 0;
-    for (let t = i; t < i + 60; t++){ const s = g.S[t]; if (Number.isFinite(s)){ ssum += s; sn++; if (s < smin) smin = s; } const p = Pc[t]; if (Number.isFinite(p)){ psum += p; pn++; } }
-    if (sn >= 45 && ssum / sn >= 1.8 && smin >= 1.0 && pn >= 54) mins.push({p: psum / pn, pace: 1000 / (ssum / sn)});   // same rule as the weakest minute
-  }
-  const pct = (v, q) => { const s = v.slice().sort((x, y) => x - y), k = (s.length - 1) * q, lo = Math.floor(k), hi = Math.ceil(k); return s[lo] + (s[hi] - s[lo]) * (k - lo); };
-  const mid = mins.length >= 8 ? {p10: r1(pct(mins.map(m => m.p), .1)), p90: r1(pct(mins.map(m => m.p), .9)), pace10: r0(pct(mins.map(m => m.pace), .1)), pace90: r0(pct(mins.map(m => m.pace), .9))} : {p10: '', p90: '', pace10: '', pace90: ''};
-
   // hold and drift: middle 80% of moving time, first half vs second half
   const mv = []; for (let t = 0; t < g.N; t++) if (moving(t)) mv.push(t);
-  let hold = '', drift = '';
   if (mv.length > 300){
     const a = Math.floor(mv.length * 0.1), b = Math.floor(mv.length * 0.9), mid = Math.floor((a + b) / 2);
-    const half = (from, to) => { const p = [], h = []; for (let i = from; i < to; i++){ const t = mv[i]; if (hrOK(t) && Number.isFinite(Pc[t])){ p.push(Pc[t]); h.push(g.HR[t]); } } return {p: mean(p), h: mean(h)}; };
-    const A = half(a, mid), B = half(mid, b);
-    if (A.h > 0 && B.h > 0){ const e1 = A.p / A.h, e2 = B.p / B.h; hold = r1((e2 - e1) / e1 * 100); drift = r1(B.h - A.h); }
-  }
-  const peak = {
-    date: meta.date, km: run.distance_km, avg_power_w: run.avg_power_w, avg_pace_s_per_km: run.pace_s_per_km,
-    p60_w: r1(p60), p300_w: r1(p300),
-    pace60_s_per_km: s60 > 0 ? r0(1000 / s60) : '', pace300_s_per_km: s300 > 0 ? r0(1000 / s300) : '',
-    low60_w: Number.isFinite(low) ? r1(low) : '', lowpace60_s_per_km: Number.isFinite(lowPace) ? r0(lowPace) : '',
-    hold_pct: hold, hr_drift_bpm: drift,
-    p10_w: mid.p10, p90_w: mid.p90, pace10_s_per_km: mid.pace10, pace90_s_per_km: mid.pace90,
-    hr_excl: locks.map(([a, b]) => Math.floor(a / 60) + '-' + Math.ceil(b / 60)).join(' '),
-    // share of moving seconds (with a heart-rate reading, after the first minute) whose heart rate was set aside as locked onto cadence
-    lock_pct: (() => { let n = 0, k = 0; mv.forEach(t => { if (t >= 60 && Number.isFinite(g.HR[t])){ n++; if (cadenceLocked(g.HR[t], g.C[t]) || inLock(t)) k++; } }); return n ? r1(k / n * 100) : ''; })()
-  };
-  // thirds of moving time: power, heart rate and watts per beat in each
-  if (mv.length > 300){
+    const half = (from, to) => { const p = [], h = []; for (let i = from; i < to; i++){ const t = mv[i]; if (hrOK(t) && (!A || Number.isFinite(A[t]))){ if (A) p.push(A[t]); h.push(g.HR[t]); } } return {p: mean(p), h: mean(h)}; };
+    const X = half(a, mid), Y = half(mid, b);
+    if (X.h > 0 && Y.h > 0){ if (A){ const e1 = X.p / X.h, e2 = Y.p / Y.h; I.hold = (e2 - e1) / e1 * 100; } I.drift = Y.h - X.h; }
+    // thirds of moving time: output and heart rate in each
     const n = mv.length;
-    [0, 1, 2].forEach(i => {
+    I.thirds = [0, 1, 2].map(i => {
       const p = [], h = [];
-      for (let j = Math.floor(n * i / 3); j < Math.floor(n * (i + 1) / 3); j++){ const t = mv[j]; if (Number.isFinite(Pc[t])) p.push(Pc[t]); if (hrOK(t)) h.push(g.HR[t]); }
-      const pm = mean(p), hm = mean(h);
-      peak['pw' + (i + 1)] = Number.isFinite(pm) ? r0(pm) : '';
-      peak['hr' + (i + 1)] = Number.isFinite(hm) && h.length > 30 ? r0(hm) : '';
+      for (let j = Math.floor(n * i / 3); j < Math.floor(n * (i + 1) / 3); j++){ const t = mv[j]; if (A && Number.isFinite(A[t])) p.push(A[t]); if (hrOK(t)) h.push(g.HR[t]); }
+      return {o: mean(p), h: h.length > 30 ? mean(h) : NaN};
     });
   }
-  return {run, peak};
+  // share of moving seconds (with a heart-rate reading, after the first minute) whose heart rate was set aside as locked onto cadence
+  if (sport.lock){ let n = 0, k = 0; mv.forEach(t => { if (t >= 60 && Number.isFinite(g.HR[t])){ n++; if (locked(t) || inLock(t)) k++; } }); if (n) I.lock = k / n * 100; }
+  return out;
+}
+const lockText = L => L.map(([a, b]) => Math.floor(a / 60) + '-' + Math.ceil(b / 60)).join(' ');
+
+/* a run, in the columns its own tables use */
+function runFromGrid(g, meta){
+  const R = readGrid(g, byKind('run')), I = R.inside, km = g.dist / 1000, pace = v => v > 0 ? r0(1000 / v) : '';
+  const run = {
+    date: meta.date, start: meta.start, t: meta.t, kind: 'run', type: meta.type, src: meta.src || 'csv',
+    distance_km: km > 0 ? Math.round(km * 100) / 100 : '',
+    pace_s_per_km: km > 0.2 ? r0(g.dur / km) : '',
+    avg_hr_bpm: r0(R.hr), avg_power_w: r0(R.power), cadence_spm: r0(R.cadence),
+    shoe: '', temp_c: '', minutes: r1(g.dur / 60)
+  };
+  if (R.output !== 'power' || !I) return {run, peak: null, R};   // the run peaks are peaks of power
+  const M = I.mid;
+  const peak = {
+    date: meta.date, km: run.distance_km, avg_power_w: run.avg_power_w, avg_pace_s_per_km: run.pace_s_per_km,
+    p60_w: r1(I.best60), p300_w: r1(I.best300), pace60_s_per_km: pace(I.fast60), pace300_s_per_km: pace(I.fast300),
+    low60_w: r1(I.low60), lowpace60_s_per_km: pace(I.slow60), hold_pct: r1(I.hold), hr_drift_bpm: r1(I.drift),
+    p10_w: M ? r1(M.p10) : '', p90_w: M ? r1(M.p90) : '', pace10_s_per_km: M ? r0(M.pace10) : '', pace90_s_per_km: M ? r0(M.pace90) : '',
+    hr_excl: lockText(R.locks), lock_pct: r1(I.lock)
+  };
+  if (I.thirds) I.thirds.forEach((q, i) => { peak['pw' + (i + 1)] = r0(q.o); peak['hr' + (i + 1)] = r0(q.h); });
+  return {run, peak, R};
+}
+
+/* everything else read second by second: the session's row, and what was inside it. Speed is kept in km/h. */
+const r2 = x => Number.isFinite(x) ? Math.round(x * 100) / 100 : '';
+function detailOf(R, meta, minutes){
+  const I = R.inside; if (!I || !(I.thirds || I.mid)) return null;
+  const f = R.output === 'speed' ? v => r2(v * 3.6) : r1, M = I.mid, d = {date: meta.date, type: meta.type, output: R.output, minutes, avg_out: R.output ? f(R[R.output]) : '', avg_hr: r0(R.hr),
+    best60: f(I.best60), best300: f(I.best300), low60: f(I.low60), p10: M ? f(M.p10) : '', p90: M ? f(M.p90) : '',
+    hold_pct: r1(I.hold), hr_drift_bpm: r1(I.drift), hr_excl: lockText(R.locks), lock_pct: r1(I.lock)};
+  [0, 1, 2].forEach(i => { const q = I.thirds && I.thirds[i]; d['o' + (i + 1)] = q ? f(q.o) : ''; d['h' + (i + 1)] = q ? r1(q.h) : ''; });
+  return d;
+}
+function otherFromGrid(g, meta){
+  const hrs = []; for (let t = 0; t < g.N; t++) if (Number.isFinite(g.HR[t])) hrs.push(g.HR[t]);
+  const rec = {date: meta.date, start: meta.start, t: meta.t, kind: kindOf(meta.type), type: meta.type, src: meta.src || 'csv', minutes: r1(g.dur / 60), avg_hr_bpm: r0(mean(hrs)), max_hr_bpm: hrs.length ? hrs.reduce((m, v) => v > m ? v : m, 0) : '',
+    distance_km: g.dist > 0 ? Math.round(g.dist / 10) / 100 : ''};
+  const d = detailOf(readGrid(g, sportOf(meta.type)), meta, rec.minutes); if (d) rec.detail = d;
+  return rec;
 }
 
 function swimFromCSV(rows, meta){
@@ -332,10 +351,7 @@ function fromWorkoutCSV(name, text){
   const meta = {date, start, type, t};
   if (kind === 'run'){ const {run, peak} = runFromCSV(rows, meta); if (peak) run.peak = peak; return {records: [run]}; }
   if (kind === 'swim'){ const {swim, strokes, swimPeak} = swimFromCSV(rows, meta); swim.strokes = strokes; if (swimPeak) swim.swimPeak = swimPeak; return {records: [swim]}; }
-  // other sessions: minutes and average heart rate
-  const g = perSecond(rows), hrs = []; for (let t = 0; t < g.N; t++) if (Number.isFinite(g.HR[t])) hrs.push(g.HR[t]);
-  return {records: [{date, start, t, kind, type, src: 'csv', minutes: r1(g.dur / 60), avg_hr_bpm: r0(mean(hrs)), max_hr_bpm: hrs.length ? hrs.reduce((m, v) => v > m ? v : m, 0) : '',
-    distance_km: g.dist > 0 ? Math.round(g.dist / 10) / 100 : ''}]};
+  return {records: [otherFromGrid(perSecond(rows, sportOf(typeRaw)), Object.assign({}, meta, {kind}))]};
 }
 
 /* Minimal FIT decoder: reads record (20), session (18), lap (19) and length (101) messages.
@@ -438,9 +454,7 @@ function fromPoints(points, kind, type, src, tz){
   const g = gridFromSamples(points.map(x => ({t: (x.ms - t0) / 1000, hr: x.hr, p: x.p, c: x.c, s: x.s})), dist);
   const start = utcToWall(t0, tz), meta = {date: start.slice(0, 10), start, t: t0, type, src};
   if (kind === 'run'){ const {run, peak} = runFromGrid(g, meta); if (peak) run.peak = peak; return run; }
-  const hrs = []; for (let i = 0; i < g.N; i++) if (Number.isFinite(g.HR[i])) hrs.push(g.HR[i]);
-  return {date: meta.date, start, t: t0, kind, type, src, minutes: r1(g.dur / 60), avg_hr_bpm: r0(mean(hrs)), max_hr_bpm: hrs.length ? hrs.reduce((m, v) => v > m ? v : m, 0) : '',
-    distance_km: dist > 0 ? Math.round(dist / 10) / 100 : ''};
+  return otherFromGrid(g, meta);
 }
 const tag = (blk, re) => { const m = blk.match(re); return m ? m[1] : null; };
 function fromGPX(text, tz){
@@ -466,14 +480,13 @@ function fromTCX(text, tz){
       c: num(tag(b, /<(?:\w+:)?RunCadence>([^<]+)</) || tag(b, /<Cadence>([^<]+)</))});
     return '';
   });
-  const kind = sport === 'running' ? 'run' : sport === 'biking' ? 'mob' : kindOf(sport);
+  const kind = kindOf(sport);
   pts.forEach(x => { if (kind === 'run' && x.c > 0 && x.c < 120) x.c *= 2; });
   return fromPoints(pts, kind, sport === 'other' ? 'Session' : prettyType(sport), 'tcx', tz);
 }
 function fromFIT(buf, tz){
   const o = decodeFIT(buf), ses = o.session[0] || {};
-  const sp = ses[5], kind = sp === 1 ? 'run' : sp === 5 ? 'swim' : sp === 11 ? 'walk' : 'mob';
-  const type = {1: 'Running', 2: 'Cycling', 5: 'Swim', 11: 'Walking', 4: 'Strength', 10: 'Training'}[sp] || 'Session';
+    const type = {1: 'Running', 2: 'Cycling', 5: 'Swim', 11: 'Walking', 17: 'Hiking', 15: 'Rowing', 4: 'Strength', 10: 'Training'}[ses[5]] || 'Session', kind = kindOf(type);
   const T = x => FIT_EPOCH + x * 1000;
   if (kind === 'swim' && o.length.length){
     const t0 = T(ses[2] || o.length[0][2]), start = utcToWall(t0, tz), date = start.slice(0, 10);

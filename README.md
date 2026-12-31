@@ -45,7 +45,7 @@ Three panels, and three layers beneath the first.
 1. **Latest.** The six latest session cards. Open one and you go down a layer at a time:
    - **its gems:** the thirds, the middle 80%, and each main measure, coloured by rank, with how many of the others it beats and how many of your last four weeks were better;
    - **a gem over time:** every session by thirds, with its range and the night before, or the year week by week. Tap a session there and it opens over the page;
-   - **its graph:** each session on a dated chart, with splits by distance, effort or stroke. Range shows the best and weakest of every session together.
+   - **its graph:** each session on a dated chart, with splits by distance, effort or stroke. Sliding across the year draws an arrow from that week to your current block. Range shows the best and weakest of every session together.
 2. **Mosaic.** Every day, every session, and the night before. A day opens, and a session in it opens the same way as a card.
 3. **Surroundings.** Whether sleep, weather or the day before shows up in how a session finishes. It says so only when the gap is clear. A dot opens its session.
 
@@ -63,7 +63,7 @@ Read today:
 - zip files containing any of the above
 - your own `compound-notes.csv` and `compound-settings.json`, read on every import and merged item by item; the latest edit of each shoe, block, setting or note field wins
 
-Runs and swims are the main activities. In **Settings → Main activities** you can tick any other activity found in your data (walking, hiking, cycling, rowing…) to give it its own row of weekly totals, a place in the Sport menu, and cards among the latest sessions.
+Runs and swims get the full treatment today; every other sport is read in the same detail and will follow (see [Any sport](docs/design.md#any-sport)). In **Settings → Main activities** you can tick any other activity found in your data (walking, hiking, cycling, rowing…) to give it its own row of weekly totals, a place in the Sport menu, and cards among the latest sessions.
 
 The same session found in several files (or recorded by two apps) is counted once. Planned next: Apple Health's own export (export.zip), AutoSleep's CSV, and a lowest-data mode (time, elevation and temperature, no heart rate) so the app is still useful without a watch.
 

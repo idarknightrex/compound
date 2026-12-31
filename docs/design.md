@@ -54,6 +54,12 @@ A block says what a stretch of training was for. There are six types: build, mai
 - **The type decides what leads.** A maintain block leads with evenness. Recovery and injury lead with sleep heart rate and HRV. More distance sooner is never marked better.
 - **The archive holds two things:** the athlete's own words, and a summary as it was worked out that day. When today's calculations differ, the page says so and shows both. Blocks get no score or grade.
 
+## Any sport
+Compound is for whatever someone trains, not for running and swimming. The code asks `sports.js` what a session is: what its output is (power, speed, SWOLF, or heart rate alone), whether more is better, what makes two sessions comparable, and which extras it has.
+- A sport is added by describing it, not by writing code for it.
+- Heart rate alone is never better or worse. A hard hockey game is not an improvement on an easy one.
+- `node tools/test_sports.js` counts where the page still names runs or swims. That number may only go down.
+
 ## Words
 Every claim names how many, of which group, and over what stretch of time. The stretch should be one a person can feel: the last ten nights, the last four weeks, this block. The count comes first and the judgement, if any, after it.
 

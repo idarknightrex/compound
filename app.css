@@ -450,3 +450,9 @@ dialog.settings .set-row.block{grid-template-columns:1.2fr 1fr auto;padding:12px
 .rt .rg-open{display:block;width:min(250px,100%);padding:0;margin:8px 0;border:0;background:none;cursor:pointer}.rt .rg-open:focus-visible{outline:2px solid var(--gapc);outline-offset:3px;border-radius:50%}
 .rg-box.rg-full{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(200px,1fr);gap:20px 34px;align-items:center;margin:12px 0}.ar-c:has(.rg-box.rg-full){grid-column:1/-1}.rg-side .rg-s1{display:block;text-align:left;min-height:34px;margin:0}.rg-side .lnk{margin-top:4px}
 @media (max-width:620px){.rg-box.rg-full{grid-template-columns:minmax(0,1fr)}.gem svg.spk{width:100%;max-width:108px}.vs-s svg.spk{margin-left:auto}}
+
+/* ---------- 0.9.50: from a chosen week to now ---------- */
+/* the rows say this now; kept for screen readers */
+.yr-read{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.yr-v small{white-space:nowrap}
+.yr-ar,.yr-ah{fill:none;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}.yr-ar{stroke:var(--color-fg);stroke-width:2.4}.yr-ah{stroke:var(--color-bg);stroke-width:7;opacity:.75}

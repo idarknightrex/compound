@@ -68,7 +68,7 @@
     // the same session can arrive as a per-workout file, in a JSON export, in a Markdown export,
     // and from a second app (e.g. Garmin Connect). Same kind, starts within 10 minutes and overlapping in time: one session.
     // One that starts after the other has ended is a new activity, however soon and whatever its type.
-    const groupKey = r => r.kind === 'run' || r.kind === 'swim' ? r.kind : 'other';   // a walk saved as a generic session elsewhere is still one session
+    const groupKey = r => CompoundSports.own(r.kind) ? r.kind : 'other';   // a walk saved as a generic session elsewhere is still one session
     const mins = r => +r.duration_min > 0 ? +r.duration_min : +r.minutes > 0 ? +r.minutes : +r.distance_km > 0 && +r.pace_s_per_km > 0 ? r.distance_km * r.pace_s_per_km / 60 : 0;
     const sameOne = (a, b) => { const gap = when(b) - when(a); return gap <= 10 * 60e3 && (gap <= 60e3 || !mins(a) || gap < mins(a) * 60e3); };   // a starts first
     const sorted = records.slice().sort((a, b) => when(a) - when(b)), out = [];
@@ -119,7 +119,7 @@
   function tables(records, nights, notes, dayRows){
     const A = noteFinder(notes);
     const recs = dedupe(records);
-    const runs = [], peaks = [], swims = [], strokes = [], swimPeaks = [], other = [];
+    const runs = [], peaks = [], swims = [], strokes = [], swimPeaks = [], other = [], details = [];
     recs.forEach(r => {
       const a = A(r), start = String(r.start || '').slice(11, 16);
       if (r.kind === 'run'){
@@ -136,11 +136,12 @@
       } else {
         other.push({date: r.date, start: String(r.start || '').slice(11, 16), kind: r.kind === 'walk' ? 'walk' : 'mob', minutes: r.minutes,
           type: a.type || sameName(r.type), named: a.type ? 'note' : '', avg_hr_bpm: r.avg_hr_bpm, max_hr_bpm: r.max_hr_bpm != null ? r.max_hr_bpm : '', distance_km: r.distance_km, effort: a.effort || '', note: a.note || ''});
+        if (r.detail) details.push(Object.assign({}, r.detail, {start, type: other[other.length - 1].type}));
       }
     });
     const N = pickNights(nights);
     return {
-      runs, peaks, swims, strokes, swimPeaks, other,
+      runs, peaks, swims, strokes, swimPeaks, other, details,
       nights: N.map(n => ({date: n.date, sleep_hr: n.sleep_hr, hrv: n.hrv, source: n.source || ''})),
       days: (() => { const m = {}; (dayRows || []).forEach(d => { if (!(m[d.date] >= d.steps)) m[d.date] = d.steps; }); return Object.keys(m).sort().map(d => ({date: d, steps: m[d]})); })(),
       sleep: N.map(n => ({date: n.date, sleep_hr_avg: n.sleep_hr, sleep_hr_floor: n.sleep_floor, hrv_ms: n.hrv}))
@@ -169,7 +170,7 @@
   async function sessions(){
     const find = noteFinder(readNotes());
     return dedupe(await all('records'))
-      .map(r => Object.assign({}, r, {type: r.kind === 'run' || r.kind === 'swim' ? r.type : sameName(r.type), note: find(r)})).reverse();
+      .map(r => Object.assign({}, r, {type: CompoundSports.own(r.kind) ? r.type : sameName(r.type), note: find(r)})).reverse();
   }
 
   window.CompoundStore = {add, clear, counts, load, sessions, notes: {read: readNotes, upsert: upsertNotes, csv: notesCSV}, keys: () => keys('files'),

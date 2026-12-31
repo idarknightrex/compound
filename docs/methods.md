@@ -33,6 +33,8 @@ Per-workout files are resampled to one row per second. Speed and cadence are rep
 ### 1.3 Moving
 A second is **moving** when speed > 0.8 m/s. A **running minute** is a whole minute after the first, with at least 45 speed readings, mean speed ≥ 1.8 m/s, no second under 1.0 m/s, and at least 54 power readings. That rule leaves out stops, walk breaks and the start.
 
+Those are the figures for running. Every other sport uses the same method with its own thresholds from `sports.js`: walking counts as moving above 0.5 m/s with steady minutes from 0.8, cycling above 1.5 with steady minutes from 2.5. Output is power where the file has it, otherwise speed, and the efficiency figure is watts per beat or metres per beat. Without either, only heart rate is read. On walks, a heart rate close to the step rate is normal, so it is set aside only when it ends in a sudden break away.
+
 *Judgement call.* 1.8 m/s is a 9:16 /km pace, slower than almost any run and faster than almost any walk.
 
 ### 1.4 Power glitches
@@ -271,6 +273,8 @@ The current block is compared with an earlier one.
 **Heart rate at one pace.** Heart rate is fitted against pace with one slope shared by both stretches, using runs faster than 8:00 /km with usable heart rate, at least 5 on each side. Both are read at the median pace, rounded to 15 seconds, and only if both stretches include runs on either side of it. The gap over its standard error is worded as in 5.2. The cost of 30 seconds a kilometre is given only when the slope is at least twice its standard error. Temperature is shown beside it and not corrected for, and hills and fatigue are not considered.
 
 **Rings.** One ring is one week, Monday first and clockwise. A week adds a thin base all round plus its running distance, spread around the weekday it was run on. Colour is the mean watts-per-beat rank of the week's runs. On the card, a trunk's width follows the square root of its size, down to a minimum.
+
+**From a chosen week to now.** Sliding across the year compares that week's middle value with the middle of the current block, or of the time window when the block holds fewer than three readings of that measure (for distance, a block shorter than a week). The arrow's rise is the gap divided by twice the usual spread (interquartile range / 1.35 of the last 60 readings, or 26 weeks for distance). Under a quarter of full height it is drawn flat and called about the same.
 
 ### 5.7 The archive
 Archiving saves the block's totals, the middle value of each measure over its first and last stretch (14 days each for blocks of six weeks or more, otherwise a third of the block, at least 4 days; blocks under 12 days get totals only), its longest run, its best watts per beat rank and its best SWOLF over at least 900 m. The app version is saved with it. The archive works the same figures out again each time it is opened and says where they differ, which happens when the rules change or older files are added.
