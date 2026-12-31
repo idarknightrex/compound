@@ -7,7 +7,7 @@
   'use strict';
   const TABLES = {
     runs: 'runs.csv', swims: 'swims.csv', sleep: 'sleep.csv', nights: 'nights.csv',
-    peaks: 'peaks.csv', strokes: 'strokes.csv', swimPeaks: 'swimpeaks.csv', other: 'other.csv', days: 'days.csv'
+    peaks: 'peaks.csv', strokes: 'strokes.csv', swimPeaks: 'swimpeaks.csv', other: 'other.csv', days: 'days.csv', details: 'details.csv'
   };
   const SHOE_PALETTE = ['#8b5cf6', '#10b981', '#ec4899', '#84cc16', '#f59e0b', '#06b6d4', '#ef4444', '#64748b'];
   const DAY = 864e5;
@@ -48,11 +48,18 @@
     return {tables, settings, label: 'Showing the synthetic sample data. None of it is a real person’s.'};
   }
 
+  /* no runs or swims and nothing ticked yet: start with the activity you do most, so the page is never empty */
+  const often = t => {
+    if ((t.runs || []).length || (t.swims || []).length) return [];
+    const n = {}; (t.other || []).forEach(r => { if (r.type) n[r.type] = (n[r.type] || 0) + 1; });
+    return Object.keys(n).sort((a, b) => n[b] - n[a]).slice(0, 1);
+  };
+
   /* Turn saved settings plus the data into the constants the views use. */
   function config(t, s){
     s = s || {};
     const dates = k => (t[k] || []).map(r => r.date).filter(Boolean).sort();
-    const all = dates('runs').concat(dates('swims')).sort();
+    const all = dates('runs').concat(dates('swims'), dates('other')).sort();
     const asof = all.length ? all[all.length - 1] : iso(Date.now());
     const start = s.start || dates('runs')[0] || all[0] || asof;
 
@@ -85,8 +92,9 @@
       start, asof, cut, blocks, shoeColors,
       // shoe roles from Settings: rotation, cold, km so far and when that was true, retire at, retired
       shoeInfo: Object.fromEntries(Object.entries(s.shoeInfo || {}).map(([n, i]) => [n, Object.assign({}, i, {asOf: CompoundSync.shoeAsOf(s, n)})])), coldBelow: s.coldBelow != null && s.coldBelow !== '' ? +s.coldBelow : 0,
-      // activities you have promoted next to runs and swims (Settings, Main activities)
-      main: (Array.isArray(s.main) ? s.main : []).map(String).filter(Boolean),
+      // your main activities besides runs and swims (Settings, Main activities)
+      main: (Array.isArray(s.main) && s.main.length ? s.main : often(t)).map(String).filter(Boolean),
+      mainOff: (Array.isArray(s.mainOff) ? s.mainOff : []).map(String),   // runs or swims you have unticked
       // heart rate runs lower in the water: swims are scored against a ceiling this many bpm below hrMax
       swimHrDrop: Number.isFinite(+s.swimHrDrop) && s.swimHrDrop !== '' && s.swimHrDrop != null ? +s.swimHrDrop : 10
     };
@@ -127,7 +135,7 @@
         likelyShoes(mine.runs, saved);
         const n = k => (mine[k] || []).length;
         return {tables: mine, settings: saved || {}, mine: true,
-          label: 'Your data: ' + n('runs') + ' runs, ' + n('swims') + ' swims, ' + n('nights') + ' nights. Kept only in this browser.'};
+          label: 'Your data: ' + n('runs') + ' runs, ' + n('swims') + ' swims, ' + n('other') + ' other sessions, ' + n('nights') + ' nights. Kept only in this browser.'};
       }
       const out = await loadSample('sample-data/');
       if (saved) out.settings = saved;

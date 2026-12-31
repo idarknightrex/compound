@@ -2,10 +2,40 @@
   "hrMax": 182,
   "hrRest": 52,
   "blocks": [
-    {"name": "Spring base", "type": "build", "from": "2025-03-03", "to": "2025-05-04", "why": "Steady distance before summer"},
-    {"name": "Niggle", "type": "injury", "from": "2025-05-05", "to": "2025-05-18"},
-    {"name": "Coming back", "type": "returning", "from": "2025-05-19", "to": "2025-06-15"},
-    {"name": "Autumn half", "type": "build", "from": "2025-06-16", "why": "First half marathon", "goal": "2025-10-05"}
+    {
+      "name": "Spring base",
+      "type": "build",
+      "from": "2025-03-03",
+      "to": "2025-05-04",
+      "why": "Steady distance before summer"
+    },
+    {
+      "name": "Niggle",
+      "type": "injury",
+      "from": "2025-05-05",
+      "to": "2025-05-18"
+    },
+    {
+      "name": "Coming back",
+      "type": "returning",
+      "from": "2025-05-19",
+      "to": "2025-06-15"
+    },
+    {
+      "name": "Autumn half",
+      "type": "build",
+      "from": "2025-06-16",
+      "why": "First half marathon",
+      "goal": "2025-10-05"
+    }
   ],
-  "shoes": {"Road trainer A": "#8b5cf6", "Road trainer B": "#10b981", "Trail shoe": "#84cc16"}
+  "shoes": {
+    "Road trainer A": "#8b5cf6",
+    "Road trainer B": "#10b981",
+    "Trail shoe": "#84cc16"
+  },
+  "main": [
+    "Walk",
+    "Ride"
+  ]
 }

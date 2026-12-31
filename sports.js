@@ -52,7 +52,9 @@
   function sessions(T, opt){
     const O = opt || {}, dist = O.classOf || (() => 'all'), out = [], idx = rows => { const m = {}; (rows || []).forEach(r => { m[at(r)] = r; if (!r.start) m[r.date + '|'] = r; }); return m; };
     const find = (m, r) => m[at(r)] || m[r.date + '|'] || null;
-    const P = idx(T.peaks), Q = idx(T.swimPeaks), D = idx(T.details);
+    const P = idx(T.peaks), Q = idx(T.swimPeaks), D = {};
+    // by activity too, so two that start in the same minute keep their own details
+    (T.details || []).forEach(r => { (D[r.type] = D[r.type] || []).push(r); }); Object.keys(D).forEach(k => { D[k] = idx(D[k]); });
     const push = (S, type, r, o) => out.push(Object.assign({sport: S.id, type, kind: S.kind, date: r.date, start: r.start || '', hr: num(r.avg_hr_bpm)}, o));
     (T.runs || []).forEach(r => {
       const S = byKind('run'), p = find(P, r), km = num(r.distance_km), w = num(r.avg_power_w), pace = num(r.pace_s_per_km), h = num(r.avg_hr_bpm);
@@ -66,9 +68,10 @@
         lo: p ? num(p.worst_swolf) : null, hi: p ? num(p.best_swolf) : null, m1: p ? num(p.swolf90) : null, m2: p ? num(p.swolf10) : null, like: (m < 900 ? m : m < 1100 ? 1000 : m < 1400 ? 1250 : 1500) + ' m'});
     });
     (T.other || []).forEach(r => {
-      const S = of(r.type), d = find(D, r), km = num(r.distance_km), min = num(r.minutes), on = d && d.output || '', a = d ? all3([1, 2, 3].map(i => perBeat(on, num(d['o' + i]), num(d['h' + i])))) : null;
-      const o = d ? num(d.avg_out) : S.output.includes('speed') && km > 0 && min > 0 ? r1(km / min * 60) : null, name = on || (o != null ? 'speed' : ''), h = d && num(d.avg_hr) || num(r.avg_hr_bpm);
-      push(S, r.type, r, {km, min, outName: name || 'heart', out: o, eff: name ? perBeat(name, o, h) : null, a, h: d ? all3([1, 2, 3].map(i => num(d['h' + i]))) : null, fin: finish(a, 1),
+      const S = of(r.type), d = find(D[r.type] || {}, r), km = num(r.distance_km), min = num(r.minutes), on = d && d.output || '', a = d ? all3([1, 2, 3].map(i => perBeat(on, num(d['o' + i]), num(d['h' + i])))) : null;
+      // speed is distance over the whole session, stops included, so sessions with and without a detailed file rank on one basis; mv is the file's own moving speed
+      const whole = S.output.includes('speed') && km > 0 && min > 0 ? r1(km / min * 60) : null, o = d && on !== 'speed' ? num(d.avg_out) : whole != null ? whole : d ? num(d.avg_out) : null, mv = d && on === 'speed' ? num(d.avg_out) : null, name = on || (o != null ? 'speed' : ''), h = d && num(d.avg_hr) || num(r.avg_hr_bpm);
+      push(S, r.type, r, {km, min, mv, outName: name || 'heart', out: o, eff: name ? perBeat(name, o, h) : null, a, h: d ? all3([1, 2, 3].map(i => num(d['h' + i]))) : null, fin: finish(a, 1),
         lo: d ? num(d.low60) : null, hi: d ? num(d.best60) : null, m1: d ? num(d.p10) : null, m2: d ? num(d.p90) : null,
         like: S.similar === 'distance' && km > 0 ? dist(km) : min == null ? 'all' : min < 20 ? 'under 20 min' : min < 45 ? '20 to 45 min' : min < 75 ? '45 to 75 min' : '75 min and over'});
     });

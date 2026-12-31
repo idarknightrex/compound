@@ -97,14 +97,17 @@
     const coldBelow = el('input', {type: 'number', step: 1, value: s.coldBelow != null ? s.coldBelow : '', placeholder: '0', inputmode: 'numeric'});
     const copyOn = el('input', {type: 'checkbox'}); copyOn.checked = !!s.copyOnSave;
 
-    /* main activities: runs and swims always; any other activity in your data can join them */
-    const mainSet = new Set(Array.isArray(s.main) ? s.main : []);
+    /* main activities: runs and swims start ticked; anything in your data can be ticked or unticked */
+    const mainSet = new Set(Array.isArray(s.main) && s.main.length ? s.main : typeof CFG === 'undefined' ? [] : CFG.main || []);
     const types = Array.from(new Set((typesInData || []).concat(Array.from(mainSet)))).filter(t => t && t !== 'Session');
     const mainBoxes = types.map(t => {
       const b = el('input', {type: 'checkbox', value: t});
       b.checked = mainSet.has(t);
       return el('label', {class: 'set-chk'}, b, ' ' + t);
     });
+
+    const off = new Set(Array.isArray(s.mainOff) ? s.mainOff : []);
+    const ownBoxes = CompoundSports.SPORTS.filter(q => q.table !== 'other').map(q => [q.kind, q.noun[1][0].toUpperCase() + q.noun[1].slice(1)]).map(([k, t]) => { const b = el('input', {type: 'checkbox', value: k}); b.checked = !off.has(k); return el('label', {class: 'set-chk'}, b, ' ' + t); });
 
     const msg = el('p', {class: 'set-msg', role: 'status'});
     const collect = () => {
@@ -125,6 +128,7 @@
       if (copyOn.checked) out.copyOnSave = true;
       out.savedAt = new Date().toISOString();
       out.main = mainBoxes.map(l => l.querySelector('input')).filter(b => b.checked).map(b => b.value);
+      const no = ownBoxes.map(l => l.querySelector('input')).filter(b => !b.checked).map(b => b.value); if (no.length) out.mainOff = no;
       return out;
     };
     const check = o => {
@@ -170,8 +174,8 @@
             field('Time zone', tz, 'Session times are read in this zone.'),
             field('Distance classes', edges, 'Edges in km. Runs are ranked against their class.'))),
         el('fieldset', {}, el('legend', {}, 'Main activities'),
-          el('p', {class: 'set-h'}, 'Runs and swims are always main. Tick any other activity to give it its own row of weekly totals in Trends, a place in the Sport menu, and cards among the latest sessions.'),
-          types.length ? el('div', {class: 'set-chks'}, mainBoxes) : el('p', {class: 'set-h'}, 'Other activities appear here once they are imported.')),
+          el('p', {class: 'set-h'}, 'Tick what you train. Each one gets cards, gems, trends, Surroundings, a place in the rings and its own colour in the mosaic. What it shows depends on its files: speed or power and heart rate where they exist, time and heart rate otherwise. Anything unticked still counts in your load and appears in the mosaic.'),
+          el('div', {class: 'set-chks'}, ownBoxes, mainBoxes), types.length ? '' : el('p', {class: 'set-h'}, 'Other activities appear here once they are imported.')),
         el('fieldset', {}, el('legend', {}, 'Training blocks'),
           el('p', {class: 'set-h'}, 'The type decides what the page leads with and which earlier block counts as last time: builds with builds, a return with the level before the injury. Travel or a race is part of a block, not a type. Leave the end empty and a block runs until the next one starts. Days in no block are unstructured.'),
           blockRows,

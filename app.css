@@ -456,3 +456,6 @@ dialog.settings .set-row.block{grid-template-columns:1.2fr 1fr auto;padding:12px
 .yr-read{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .yr-v small{white-space:nowrap}
 .yr-ar,.yr-ah{fill:none;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}.yr-ar{stroke:var(--color-fg);stroke-width:2.4}.yr-ah{stroke:var(--color-bg);stroke-width:7;opacity:.75}
+
+/* ---------- 0.9.51: any main activity ---------- */
+.rg-key{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px;color:var(--color-fg-muted)}.rg-key:empty{display:none}.rg-key i{display:inline-block;width:11px;height:11px;border-radius:50%;border:2px solid;box-sizing:border-box;margin-right:7px}

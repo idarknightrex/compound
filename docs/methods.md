@@ -190,6 +190,20 @@ In the mosaic, a swim earns the yellow edge when its SWOLF or total time beats a
 
 ---
 
+### 4.5 Every other main activity
+Read from the same descriptions as runs (`sports.js`):
+
+- **Output.** Power when most of that activity's sessions have it, otherwise speed. **Speed is distance over the whole session, stops included**, because many exports hold only that; ranking one file's moving speed against another's whole-session speed would flatter the first. When the two differ by more than 3%, the moving speed is given in the session's detail.
+- **Output per beat.** Watts per beat, or metres per beat (speed over heart rate). Thirds, range and finish use moving time from the second-by-second file, and are missing without one.
+- **Similar sessions.** By distance, in your distance classes, for activities that cover ground; by time (under 20, 45 and 75 minutes, or longer) for the rest. A rank needs at least 5 in the group.
+- **Good or poor after the night.** Output per beat against the middle of up to 15 earlier similar sessions (at least 5): good or poor from 3% either way.
+- **Heart rate at one speed.** As for runs at one pace, with speed rounded to 0.5 km/h.
+- **Heart rate only** (yoga, strength, rolling). Time, heart rate and its thirds. No finish, no rank, no colour, and the words are higher and lower.
+
+In the mosaic their size is time and their colour the average of the two ranks, grey when there is none. The yellow edge marks a rank in the top fifth. The archive's rings are as thick as the week's training time across all main activities.
+
+---
+
 ## 5. Trends
 
 ### 5.1 The year as a heat map

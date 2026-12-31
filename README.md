@@ -63,7 +63,7 @@ Read today:
 - zip files containing any of the above
 - your own `compound-notes.csv` and `compound-settings.json`, read on every import and merged item by item; the latest edit of each shoe, block, setting or note field wins
 
-Runs and swims get the full treatment today; every other sport is read in the same detail and will follow (see [Any sport](docs/design.md#any-sport)). In **Settings → Main activities** you can tick any other activity found in your data (walking, hiking, cycling, rowing…) to give it its own row of weekly totals, a place in the Sport menu, and cards among the latest sessions.
+Any activity in your data can be a main activity, runs and swims included: tick or untick them in **Settings → Main activities**. Each one gets the same cards, gems, trends, Surroundings, rings and mosaic colours, from whatever its files hold: power or speed with heart rate, or time and heart rate alone (see [Any sport](docs/design.md#any-sport)). With no runs or swims and nothing ticked, the page starts with the activity you do most.
 
 The same session found in several files (or recorded by two apps) is counted once. Planned next: Apple Health's own export (export.zip), AutoSleep's CSV, and a lowest-data mode (time, elevation and temperature, no heart rate) so the app is still useful without a watch.
 

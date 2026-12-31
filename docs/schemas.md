@@ -49,7 +49,7 @@ The day's step count, read from the Daily Summary in Health Export Kit files. Wh
 ### details (inside every session that is not a run or swim)
 `date, start, type, output, minutes, avg_out, avg_hr, best60, best300, low60, p10, p90, hold_pct, hr_drift_bpm, hr_excl, lock_pct, o1, o2, o3, h1, h2, h3`
 
-From second-by-second files of six minutes or more. `output` is `power` (W), `speed` (km/h) or empty when there is only heart rate. `best60` and `low60` are the best and weakest minute, `p10` and `p90` the ends of the middle 80% of steady minutes, `o1` to `o3` the output and `h1` to `h3` the heart rate by thirds of moving time. Runs and swims keep their own tables. `CompoundSports.sessions(tables)` returns all of them in one form.
+From second-by-second files of six minutes or more. `output` is `power` (W), `speed` (km/h) or empty when there is only heart rate. `best60` and `low60` are the best and weakest minute, `p10` and `p90` the ends of the middle 80% of steady minutes, `o1` to `o3` the output and `h1` to `h3` the heart rate by thirds of moving time. Runs and swims keep their own tables. `CompoundSports.sessions(tables)` returns all of them in one form. The sample data has its own `details.csv` with the same columns.
 
 `type` is whatever the export calls the activity (Hockey, Yoga, Cycling, Underwater Diving…), or the name you gave it in Notes. Nothing is hard-coded: Settings, the day panel and "what came before" list the types found in your data. A watch session saved without a type arrives as `Session` and shows as "Workout (unnamed)" until you name it. `kind` is `walk` for walking and hiking, `mob` for everything else.
 

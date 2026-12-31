@@ -116,5 +116,32 @@ write("swimpeaks.csv", "date,dist_m,best_swolf,worst_swolf,fastest_lap_s,slowest
 write("strokes.csv", "date,stroke,lengths,swolf,time_s,strokes,in_master".split(","), strokes)
 write("nights.csv", "date,sleep_hr,hrv".split(","), nights)
 write("sleep.csv", "date,sleep_hr_avg,sleep_hr_floor,hrv_ms".split(","), sleep)
-write("other.csv", "date,kind,minutes,type".split(","), other)
+
+# walks and a weekly ride with what a watch file gives (distance, heart rate, thirds): a fourth generator, for the same reason.
+# Yoga and rolling keep time and heart rate only, as they do in real exports.
+ornd = random.Random(19)
+details, full = [], []
+for i in range(3, a.days, 7):
+    other.append([(start + dt.timedelta(days=i)).isoformat(), "mob", round(ornd.gauss(62, 8), 1), "Ride"])
+for ds, kind, mins, typ in sorted(other):
+    form = (dt.date.fromisoformat(ds) - start).days / max(1, a.days)
+    if typ in ("Walk", "Ride"):
+        ride = typ == "Ride"
+        out = (ornd.gauss(118 + 14 * form, 5) if ride else ornd.gauss(5.3 + .3 * form, .2))      # watts, or km/h
+        hr = round(ornd.gauss(124 if ride else 98, 4), 1)
+        km = round(mins / 60 * (ornd.gauss(24, 1) if ride else out), 2)
+        at = "18:45" if ride else "17:30"
+        full.append([ds, kind, mins, typ, at, km, hr])
+        per = out / hr if ride else out * 1000 / 60 / hr
+        fade = ornd.gauss(3, 3)
+        hs = [round(hr - fade, 1), hr, round(hr + fade, 1)]
+        os3 = [round(out * (1 + ornd.gauss(0, .015)), 2) for _ in range(3)]
+        w = ornd.uniform(.05, .12)
+        details.append([ds, at, typ, "power" if ride else "speed", mins, round(out, 2), hr, round(out * 1.18, 2), round(out * 1.08, 2),
+                        round(out * .8, 2), round(out * (1 - w), 2), round(out * (1 + w), 2)] + os3 + hs)
+    else:
+        full.append([ds, kind, mins, typ, "20:00", "", round(ornd.gauss(78, 4), 1)])
+write("other.csv", "date,kind,minutes,type,start,distance_km,avg_hr_bpm".split(","), full)
+write("details.csv", "date,start,type,output,minutes,avg_out,avg_hr,best60,best300,low60,p10,p90,o1,o2,o3,h1,h2,h3".split(","), details)
+other = full
 print("wrote", a.out, {"runs": len(runs), "swims": len(swims), "nights": len(nights), "other": len(other)})

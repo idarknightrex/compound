@@ -29,6 +29,7 @@
     s = s || {}; const m = new Map();
     SINGLE.forEach(k => { if (s[k] != null && s[k] !== '') m.set(k, s[k]); });
     (Array.isArray(s.main) ? s.main : []).forEach(t => m.set('main:' + t, true));
+    (Array.isArray(s.mainOff) ? s.mainOff : []).forEach(t => m.set('off:' + t, true));
     (Array.isArray(s.blocks) ? s.blocks : []).forEach(b => {
       const v = {id: blockId(b), name: b.name || '', type: blockType(b.type), from: b.from}; ['to', 'why', 'goal', 'arch'].forEach(k => { if (b[k]) v[k] = b[k]; }); m.set('block:' + v.id, v);
     });
@@ -46,6 +47,7 @@
     // fixed order, so every device lists (and rotates) the shoes the same way
     Array.from(m).sort((x, y) => x[0] < y[0] ? -1 : 1).forEach(([k, v]) => {
       if (k.startsWith('main:')) out.main.push(k.slice(5));
+      else if (k.startsWith('off:')) (out.mainOff = out.mainOff || []).push(k.slice(4));
       else if (k.startsWith('block:')) blocks.push(v);
       else if (k.startsWith('shoe:')) { const i = Object.assign({}, v), n = k.slice(5); delete i.color; if (v.color) out.shoes[n] = v.color; if (Object.keys(i).length) out.shoeInfo[n] = i; }
       else out[k] = v;
@@ -53,7 +55,7 @@
     out.blocks = blocks.sort((a, b) => String(a.from) < String(b.from) ? -1 : 1);
     out.edits = edits; out.savedAt = new Date(savedAt || Date.now()).toISOString(); return out;
   }
-  const KNOWN = new Set(SINGLE.concat(['main', 'blocks', 'shoes', 'shoeInfo', 'edits', 'savedAt']));
+  const KNOWN = new Set(SINGLE.concat(['main', 'mainOff', 'blocks', 'shoes', 'shoeInfo', 'edits', 'savedAt']));
   const extras = s => Object.fromEntries(Object.entries(s || {}).filter(([k]) => !KNOWN.has(k)));
   const sameItems = (a, b) => { const x = items(a), y = items(b); return x.size === y.size && Array.from(x).every(([k, v]) => J(v) === J(y.get(k))); };
 

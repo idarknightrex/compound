@@ -57,6 +57,9 @@ A block says what a stretch of training was for. There are six types: build, mai
 ## Any sport
 Compound is for whatever someone trains, not for running and swimming. The code asks `sports.js` what a session is: what its output is (power, speed, SWOLF, or heart rate alone), whether more is better, what makes two sessions comparable, and which extras it has.
 - A sport is added by describing it, not by writing code for it.
+- Every main activity gets the same page. A part is left out only when the sport cannot answer it: no finish without an output, no rank without five sessions of similar length.
+- Runs and swims can be unticked like anything else. What is unticked still counts in load and stays on the mosaic, because the body did it.
+- What sports share is time, so views that hold several at once (the rings) measure time.
 - Heart rate alone is never better or worse. A hard hockey game is not an improvement on an easy one.
 - `node tools/test_sports.js` counts where the page still names runs or swims. That number may only go down.
 
