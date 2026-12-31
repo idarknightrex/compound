@@ -54,6 +54,11 @@ A block says what a stretch of training was for. There are six types: build, mai
 - **The type decides what leads.** A maintain block leads with evenness. Recovery and injury lead with sleep heart rate and HRV. More distance sooner is never marked better.
 - **The archive holds two things:** the athlete's own words, and a summary as it was worked out that day. When today's calculations differ, the page says so and shows both. Blocks get no score or grade.
 
+## Words
+Every claim names how many, of which group, and over what stretch of time. The stretch should be one a person can feel: the last ten nights, the last four weeks, this block. The count comes first and the judgement, if any, after it.
+
+What a tap opens has to be on the screen when the tap ends.
+
 ## Settings
 Maximum and resting heart rate, shoes, blocks, distance classes, time zone, units. Defaults are sensible; nothing personal is baked in.
 

@@ -209,7 +209,9 @@ d  = median(last 28 days) − median(the 28 days before)
 s  = pooled interquartile range / 1.35
 se = 1.25 × s × √(1/n₁ + 1/n₂)          (large-sample standard error of a median)
 ```
-`|d| / se` under 1 reads "No change", from 1 to 2 "Probably", and 2 or more is stated plainly. Each side needs 3 sessions. Runs here come from the distance class with the most runs in both spans. "Last n better" means the newest sessions all fall outside the middle half of the ones before them.
+`|d| / se` under 1 reads "no more than your runs differ anyway", from 1 to 2 "a little more", and 2 or more "clearly more". The archive and the block comparison keep the short forms. Each side needs 3 sessions. Runs here come from the distance class with the most runs in both spans. "Last n better" means the newest sessions all fall outside the middle half of the ones before them.
+
+**In words.** The page gives the count before any verdict: how many of the last four weeks' sessions were better than the middle value of the four weeks before. The rule above only decides how the gap is described (no more than, a little more than, or clearly more than sessions differ anyway). Fewer than three on either side is called too few. A count near half means nothing has moved. Ranks are counts too: "beats 9 of 21" is the share beaten times the number of others, rounded. Run ranks on cards count from the `start` date in `compound-settings.json`, and the page says "since" that date when your log is older.
 
 ### 5.3 The opened chart
 Each dot is a session, the two bars are the four-week medians, and the dotted line is a least-squares fit, drawn faint on purpose: the sessions are the content. Better is always higher, so SWOLF, sleep heart rate and pace are drawn upside down.
@@ -263,6 +265,12 @@ The current block is compared with an earlier one.
 **Maintain blocks** add two rows. *Run evenness* is the width of the middle 80% of power within a run (2.2). *Week to week* is the middle half of weekly distance as a share of the middle week, over whole weeks from the block's first day, with at least four weeks. A gap under 8 points is called about the same; that threshold is a judgement call.
 
 **Graphs.** The earlier block's sessions are drawn as rings, moved so that both blocks start on the same day. Weekly distance is counted in sevens from each block's own first day, and an unfinished week is paler.
+
+**Small shapes.** The solid line is the current block and the dashed line the one it is compared with, each from its own day 1; with nothing to compare, they are the last four weeks and the four before. Distance is the total of the last 7 days, nights are the median of 7, and sessions the median of 3 with the sessions as dots. Power and watts per beat use runs of the session's own distance class. Each shape has its own scale, so shapes show direction, not size. Under Finish, the solid line is the session's own three thirds and the dashed one the median thirds of the other stretch (at least 3 sessions).
+
+**Heart rate at one pace.** Heart rate is fitted against pace with one slope shared by both stretches, using runs faster than 8:00 /km with usable heart rate, at least 5 on each side. Both are read at the median pace, rounded to 15 seconds, and only if both stretches include runs on either side of it. The gap over its standard error is worded as in 5.2. The cost of 30 seconds a kilometre is given only when the slope is at least twice its standard error. Temperature is shown beside it and not corrected for, and hills and fatigue are not considered.
+
+**Rings.** One ring is one week, Monday first and clockwise. A week adds a thin base all round plus its running distance, spread around the weekday it was run on. Colour is the mean watts-per-beat rank of the week's runs. On the card, a trunk's width follows the square root of its size, down to a minimum.
 
 ### 5.7 The archive
 Archiving saves the block's totals, the middle value of each measure over its first and last stretch (14 days each for blocks of six weeks or more, otherwise a third of the block, at least 4 days; blocks under 12 days get totals only), its longest run, its best watts per beat rank and its best SWOLF over at least 900 m. The app version is saved with it. The archive works the same figures out again each time it is opened and says where they differ, which happens when the rules change or older files are added.
@@ -345,7 +353,7 @@ For each run and swim, the night before and the session are each read as good, t
 - Sleep HR ≤ median − 1.5 bpm: +1. Sleep HR ≥ median + 1.5 bpm: −1.
 - A total of +1 or more is good, −1 or less is poor, and anything else is typical. When HRV and sleep HR point opposite ways they cancel out: the night counts as typical and is described as mixed.
 
-This one reading is used on session cards, in the day panel and in the strip. Cards shorten the result to "Sleep: predictive" (agreed) or "not predictive" (split), and say nothing when it was not counted.
+This one reading is used on session cards, in the day panel and in the strip. It is written as counts: how many of the 28 nights before had a lower HRV or a higher sleep heart rate, and how many of the last 10 nights read the same way. The sleep gems under a session are coloured by that same count out of 28; the year ranks weeks. Cards shorten the result to, say, "Poor night, good run", and only when both stood out.
 
 **Run**, against the median watts per beat of up to 15 earlier runs in the same class (needs ≥ 5): +3% or more is good, −3% or less is poor.
 

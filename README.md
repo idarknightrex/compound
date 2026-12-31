@@ -43,13 +43,13 @@ Pre-1.0 and in daily use. It imports your own files, keeps them in the browser, 
 Three panels, and three layers beneath the first.
 
 1. **Latest.** The six latest session cards. Open one and you go down a layer at a time:
-   - **its gems:** the thirds, the middle 80%, and each main measure, coloured by rank, with the way that measure is moving over your last four weeks;
+   - **its gems:** the thirds, the middle 80%, and each main measure, coloured by rank, with how many of the others it beats and how many of your last four weeks were better;
    - **a gem over time:** every session by thirds, with its range and the night before, or the year week by week. Tap a session there and it opens over the page;
    - **its graph:** each session on a dated chart, with splits by distance, effort or stroke. Range shows the best and weakest of every session together.
 2. **Mosaic.** Every day, every session, and the night before. A day opens, and a session in it opens the same way as a card.
 3. **Surroundings.** Whether sleep, weather or the day before shows up in how a session finishes. It says so only when the gap is clear. A dot opens its session.
 
-**Training blocks.** Name a stretch of training in Settings, with a type (build, maintain, recovery, injury or illness, returning, unstructured) and what it was for. The line above the cards says where you are in it and compares it with the last block of its kind, or any other you pick. **Archive** in the time menu lists every block: open one to take the page back to it, or archive it with your own words and a saved summary. Ranks always count every session, whichever block it was in.
+**Training blocks.** Name a stretch of training in Settings, with a type (build, maintain, recovery, injury or illness, returning, unstructured) and what it was for. The line above the cards says where you are in it and compares it with the last block of its kind, or any other you pick. **Archive** in the time menu lists every block: each drawn as rings, one a week, thicker where you ran more. Open one to take the page back to it, or archive it with your own words and a saved summary. Ranks count every session from your start date on, whichever block it was in.
 
 ## Inputs
 
