@@ -8,7 +8,7 @@ and demoed without anyone's health data.
     python3 tools/make_sample_data.py            # writes ./sample-data/*.csv
     python3 tools/make_sample_data.py --seed 7   # a different but repeatable set
 """
-import argparse, csv, datetime as dt, math, os, random
+import argparse, csv, datetime as dt, json, math, os, random
 
 p = argparse.ArgumentParser()
 p.add_argument("--seed", type=int, default=2025)
@@ -144,4 +144,36 @@ for ds, kind, mins, typ in sorted(other):
 write("other.csv", "date,kind,minutes,type,start,distance_km,avg_hr_bpm".split(","), full)
 write("details.csv", "date,start,type,output,minutes,avg_out,avg_hr,best60,best300,low60,p10,p90,o1,o2,o3,h1,h2,h3".split(","), details)
 other = full
+# the ground under each run: nearly flat, with a weekly visit to one hill in the last two months. A fifth generator.
+trnd = random.Random(23)
+terrain, hilly = [], set()
+rows = [dict(zip(("date", "distance_km", "pace_s_per_km", "avg_hr_bpm", "avg_power_w"), r)) for r in runs]
+for r in rows[-34:]:
+    if r["distance_km"] < 8 and (not hilly or (dt.date.fromisoformat(r["date"]) - dt.date.fromisoformat(max(hilly))).days >= 6):
+        hilly.add(r["date"])
+for r in rows:
+    km, w, v = float(r["distance_km"]), int(r["avg_power_w"]), 3600 / float(r["pace_s_per_km"])
+    step = 5 * max(1, round(km * 1000 / 5 / 160))
+    n = int(km * 1000 / step) + 1
+    marks = [(1500, 220, -17.0), (1800, 230, 17.5), (2900, 220, -17.5), (3200, 230, 17.0)] if r["date"] in hilly and km > 3.8 else []
+    z, h = [], 24.0
+    ph = trnd.uniform(0, 6)
+    for i in range(n):
+        d = i * step
+        h0 = sum(m * min(1, max(0, (d - a) / l)) for a, l, m in marks)
+        z.append(h + h0 + 2.2 * math.sin(d / 420 + ph) + .8 * math.sin(d / 130 + 2 * ph))
+    low = min(z)
+    hs = []
+    for p0, l, m in marks:
+        up = m > 0
+        kmh = v * (trnd.uniform(.68, .8) if up else trnd.uniform(.82, .98))
+        sec = round(l / kmh * 3.6)
+        hs.append({"at": round(p0 / v * 3.6), "sec": sec, "from": p0, "len": l, "m": m, "grade": round(m / l * 100, 1), "kmh": round(kmh, 1),
+                   "w": round(w * (trnd.uniform(.97, 1.18) if up else trnd.uniform(.7, .8))), "w20": "", "hr": round(float(r["avg_hr_bpm"]) + (trnd.uniform(6, 12) if up else -7)),
+                   "hr0": round(float(r["avg_hr_bpm"]) - 5), "hrTop": round(float(r["avg_hr_bpm"]) + 14), "gct": round(trnd.gauss(276 if up else 262, 5)), "cad": round(trnd.gauss(164 if up else 172, 2))})
+    flat_up = round(km * trnd.uniform(3, 4.4))
+    rise, fall = (round(sum(m for _, _, m in marks if m > 0)) + flat_up, round(-sum(m for _, _, m in marks if m < 0)) + flat_up)
+    terrain.append([r["date"], "", "run", "", km, rise, fall, 0, 0, step, json.dumps([round(q - low, 1) for q in z], separators=(",", ":")),
+                    json.dumps(hs, separators=(",", ":")), json.dumps({"sec": 1200, "kmh": round(v, 1), "w": w, "gct": 255, "cad": 170}, separators=(",", ":")), "dry", 0])
+write("terrain.csv", "date,start,kind,type,km,up,down,steepUp,steepDown,step,prof,hills,flat,footing,fixed".split(","), terrain)
 print("wrote", a.out, {"runs": len(runs), "swims": len(swims), "nights": len(nights), "other": len(other)})

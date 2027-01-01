@@ -98,7 +98,22 @@ Retired shoes are skipped, and a noted shoe is never changed. Likely shoes are l
 
 *Judgement call.* Strict alternation is a simplification; real rotations skip turns. The "likely" label is there so it is never read as a record.
 
-### 1.12 Settings and notes across devices
+### 1.12 Climbs and descents
+For running, walking and cycling, from files that carry elevation (CSV, GPX, TCX, FIT). Height is read every 5 m along the ground, not every second, so a stop changes nothing. It is kept relative to the lowest point of the session; position is not read.
+
+- **Climbed and descended:** rises and falls, ignoring ripples under 3 m.
+- **Hill:** a stretch of 4% or steeper (over 30 m) that changes height by at least 5 m. A gentler piece of up to 60 m, with no more than 2 m the other way, does not split it.
+- **Steep:** 8% or more.
+- **Flat:** under 1.5%, in the same session. Each hill's speed, power, ground contact and cadence are held against it, which cancels shoes, fatigue and general conditions. It does not cancel ice that matters more on a slope.
+- **Heart rate on a hill** is read 40 s later than the hill, because that is about how late it answered in the run this was built on. One run is thin evidence for that figure.
+- **Pushed, held steady, eased off:** mean power on the climb at 110% or more of the flat, between, or 95% or less.
+- **Sensor jumps.** A change of 30% or steeper at close to the session's ordinary speed is the height sensor, not the ground. The jump and the drift that goes with it are levelled out, and the session says how many metres that was.
+
+**Hilly** means at least one hill and at least twice your usual climb (or descent, if more) per km. Usual is the middle of your last 15 sessions of that sport that were not hilly, and needs 5. Leaving hilly ones out keeps a month of hills from becoming the new ordinary. A hilly session is ranked only among hilly ones of similar length, from five, and is left out of trends, comparisons, heart rate at one pace and Surroundings.
+
+**Similar hills** share direction, gradient (4 to 8%, 8 to 12%, 12% or steeper), length (half to double) and footing. Climbs are ranked, from five, on metres climbed per 100 heartbeats. Descents are never ranked: faster is not always better. Descending is not in the load score either, since any number for it would be a guess; the metres are shown beside it.
+
+### 1.13 Settings and notes across devices
 Each imported file is stored with the version of the reader that read it. When a new version reads more from a kind of file, those files are read once more the next time you select them; files you leave out stay marked as due.
 
 Each browser keeps its own settings and notes. The copies in the exports folder are compared with the browser's on every import and merged **item by item**. An item is one shoe, one training block, one main activity, one single setting (maximum heart rate, say), or one field of one note.
@@ -406,6 +421,8 @@ Each day is a hexagonal tile. Week rows wrap like lines of text.
 - Interval-aware swim load (TRIMPc) for files that mark work and rest.
 - Separate baselines for each watch generation, since sensor changes shift HRV and heart rate (a change of sleep app is handled, a change of watch is not).
 - A weather-adjusted pace.
+- What each gradient costs you, and how you run in the two days after steep descents. Speed, output and heart rate by gradient are stored from 0.9.52 on, but not shown until there are enough hilly sessions.
+- Recognising the same hill again, and pairing the way in and out of a valley.
 
 ---
 

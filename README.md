@@ -26,6 +26,7 @@ Pre-1.0 and in daily use. It imports your own files, keeps them in the browser, 
 | `import.js`, `import-worker.js`, `store.js` | Reading export files, and keeping the result in the browser |
 | `settings.js` | The settings panel |
 | `sync.js` | Merging settings and notes between devices; `node tools/test_sync.js` checks it |
+| `tools/test_terrain.js` | Checks how climbs and descents are read |
 | `sw.js`, `manifest.webmanifest`, `icons/` | What makes it installable and able to open offline |
 | `runtime.js` | The small layer the views draw through |
 | `vendor/` | d3, bundled so the app works offline, with its licence |
@@ -44,6 +45,7 @@ Three panels, and three layers beneath the first.
 
 1. **Latest.** The six latest session cards. Open one and you go down a layer at a time:
    - **its gems:** the thirds, the middle 80%, and each main measure, coloured by rank, with how many of the others it beats and how many of your last four weeks were better;
+   - **its ground,** when it had a real hill: every climb and descent, held against the flat of the same session and, once you have recorded the footing, against similar hills;
    - **a gem over time:** every session by thirds, with its range and the night before, or the year week by week. Tap a session there and it opens over the page;
    - **its graph:** each session on a dated chart, with splits by distance, effort or stroke. Sliding across the year draws an arrow from that week to your current block. Range shows the best and weakest of every session together.
 2. **Mosaic.** Every day, every session, and the night before. A day opens, and a session in it opens the same way as a card.

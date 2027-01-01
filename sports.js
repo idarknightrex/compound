@@ -11,6 +11,7 @@
    steps     cadence is counted per foot
    lock      how a heart rate stuck on the step rate is recognised: 'near' any second close to it (running, where the two sit far apart),
              'break' only a stretch that ends in a sudden break away (walking, where the two are often close anyway), null never
+   hills     its elevation is read for climbs and descents
    similar   what makes two sessions comparable: 'distance', 'duration' or 'pool' (distance, stroke mix and lane)
    extras    things only this sport has */
 (function(root){
@@ -23,10 +24,10 @@
     heart: {name: 'Heart rate', unit: ' bpm', dp: 0, up: 0, per: null}
   };
   const SPORTS = [
-    {id: 'run', match: /run/i, noun: ['run', 'runs'], kind: 'run', table: 'runs', reader: 'grid', output: ['power', 'speed'], moving: 0.8, steady: [1.8, 1.0], steps: true, lock: 'near', similar: 'distance', extras: ['shoe', 'pace']},
+    {id: 'run', match: /run/i, noun: ['run', 'runs'], kind: 'run', table: 'runs', reader: 'grid', output: ['power', 'speed'], moving: 0.8, steady: [1.8, 1.0], steps: true, lock: 'near', hills: true, similar: 'distance', extras: ['shoe', 'pace']},
     {id: 'swim', match: /swim/i, noun: ['swim', 'swims'], kind: 'swim', table: 'swims', reader: 'lengths', output: ['swolf'], moving: null, steady: null, steps: false, lock: null, similar: 'pool', extras: ['lane', 'strokes']},
-    {id: 'walk', match: /walk|hik/i, noun: ['walk', 'walks'], kind: 'walk', table: 'other', reader: 'grid', output: ['speed'], moving: 0.5, steady: [0.8, 0.3], steps: true, lock: 'break', similar: 'distance', extras: []},
-    {id: 'ride', match: /cycl|\bbik|\bride/i, noun: ['ride', 'rides'], kind: 'mob', table: 'other', reader: 'grid', output: ['power', 'speed'], moving: 1.5, steady: [2.5, 1.0], steps: false, lock: null, similar: 'distance', extras: []},
+    {id: 'walk', match: /walk|hik/i, noun: ['walk', 'walks'], kind: 'walk', table: 'other', reader: 'grid', output: ['speed'], moving: 0.5, steady: [0.8, 0.3], steps: true, lock: 'break', hills: true, similar: 'distance', extras: []},
+    {id: 'ride', match: /cycl|\bbik|\bride/i, noun: ['ride', 'rides'], kind: 'mob', table: 'other', reader: 'grid', output: ['power', 'speed'], moving: 1.5, steady: [2.5, 1.0], steps: false, lock: null, hills: true, similar: 'distance', extras: []},
     {id: 'row', match: /\brow/i, noun: ['row', 'rows'], kind: 'mob', table: 'other', reader: 'grid', output: ['power', 'speed'], moving: 0.8, steady: [1.2, 0.5], steps: false, lock: null, similar: 'distance', extras: []},
     {id: 'glide', match: /\bski|skat|paddl|kayak|canoe|wheelchair/i, noun: ['session', 'sessions'], kind: 'mob', table: 'other', reader: 'grid', output: ['speed'], moving: 0.8, steady: [1.2, 0.5], steps: false, lock: null, similar: 'distance', extras: []}
   ];

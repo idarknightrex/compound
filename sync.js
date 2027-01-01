@@ -87,7 +87,7 @@
   }
 
   /* ---------- notes ---------- */
-  const FIELDS = ['type', 'shoe', 'lane', 'clear_pct', 'lane_seq', 'effort', 'temp_c', 'aqhi', 'uv', 'avg_hr_bpm', 'note'];
+  const FIELDS = ['type', 'shoe', 'lane', 'clear_pct', 'lane_seq', 'effort', 'temp_c', 'aqhi', 'uv', 'footing', 'avg_hr_bpm', 'note'];
   const str = v => v == null ? '' : String(v).trim();
   const times = n => { const o = {}; str(n && n.edited).split(/\s+/).forEach(p => { const i = p.lastIndexOf(':'), t = +p.slice(i + 1); if (i > 0 && t > 0) o[p.slice(0, i)] = t; }); return o; };
   const pack = o => FIELDS.filter(k => o[k] > 0).map(k => k + ':' + o[k]).join(' ');

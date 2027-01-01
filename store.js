@@ -119,9 +119,10 @@
   function tables(records, nights, notes, dayRows){
     const A = noteFinder(notes);
     const recs = dedupe(records);
-    const runs = [], peaks = [], swims = [], strokes = [], swimPeaks = [], other = [], details = [];
+    const runs = [], peaks = [], swims = [], strokes = [], swimPeaks = [], other = [], details = [], terrain = [];
     recs.forEach(r => {
       const a = A(r), start = String(r.start || '').slice(11, 16);
+      if (r.terrain) terrain.push(Object.assign({}, r.terrain, {date: r.date, start, kind: r.kind, type: CompoundSports.own(r.kind) ? '' : a.type || sameName(r.type), footing: a.footing || ''}));
       if (r.kind === 'run'){
         runs.push({date: r.date, distance_km: r.distance_km, pace_s_per_km: r.pace_s_per_km, avg_hr_bpm: pick(a.avg_hr_bpm, r.avg_hr_bpm),
           avg_power_w: r.avg_power_w, cadence_spm: r.cadence_spm, shoe: pick(a.shoe, r.shoe || ''), temp_c: pick(a.temp_c, r.temp_c), humidity: r.humidity != null ? r.humidity : '', aqhi: a.aqhi || '', uv: a.uv != null ? a.uv : '', effort: a.effort || '',
@@ -141,7 +142,7 @@
     });
     const N = pickNights(nights);
     return {
-      runs, peaks, swims, strokes, swimPeaks, other, details,
+      runs, peaks, swims, strokes, swimPeaks, other, details, terrain,
       nights: N.map(n => ({date: n.date, sleep_hr: n.sleep_hr, hrv: n.hrv, source: n.source || ''})),
       days: (() => { const m = {}; (dayRows || []).forEach(d => { if (!(m[d.date] >= d.steps)) m[d.date] = d.steps; }); return Object.keys(m).sort().map(d => ({date: d, steps: m[d]})); })(),
       sleep: N.map(n => ({date: n.date, sleep_hr_avg: n.sleep_hr, sleep_hr_floor: n.sleep_floor, hrv_ms: n.hrv}))
@@ -161,7 +162,7 @@
   function upsertNotes(updates){
     return writeNotes(CompoundSync.upsertNotes(readNotes(), updates, Date.now()));   // each changed field gets its own time
   }
-  const COLS = ['date', 'start', 'kind', 'type', 'shoe', 'lane', 'clear_pct', 'lane_seq', 'effort', 'temp_c', 'aqhi', 'uv', 'avg_hr_bpm', 'note', 'edited'];
+  const COLS = ['date', 'start', 'kind', 'type', 'shoe', 'lane', 'clear_pct', 'lane_seq', 'effort', 'temp_c', 'aqhi', 'uv', 'footing', 'avg_hr_bpm', 'note', 'edited'];
   function notesCSV(){
     const q = v => { v = v == null ? '' : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
     return [COLS.join(',')].concat(readNotes().map(n => COLS.map(c => q(n[c])).join(','))).join('\n') + '\n';

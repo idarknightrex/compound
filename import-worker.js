@@ -74,11 +74,12 @@ function perSecond(rows, sport){
   const perFoot = !sport || sport.steps ? 2 : 1;   // cadence is counted per foot on foot, as it is elsewhere
   const h = rows[0], idx = n => h.indexOf(n);
   const iT = idx('Since start (second)'), iHR = idx('Heart Rate (bpm)'), iP = idx('Power (watt)'),
+        iE = idx('Elevation (meter)'), iK = idx('GCT (ms)'),
         iC = idx('Cadence (count/min)'), iS = idx('Speed (m/s)'), iD = idx('Distance (meter)');
   let maxT = 0; for (let r = 1; r < rows.length; r++){ const t = num(rows[r][iT]); if (t > maxT) maxT = t; }
   const N = Math.floor(maxT) + 1;
   const mk = () => new Float64Array(N).fill(NaN);
-  const HR = mk(), P = mk(), C = mk(), S = mk();
+  const HR = mk(), P = mk(), C = mk(), S = mk(), E = mk(), K = mk();
   let dist = 0;
   for (let r = 1; r < rows.length; r++){
     const row = rows[r], t = Math.round(num(row[iT]));
@@ -87,11 +88,13 @@ function perSecond(rows, sport){
     if (iP >= 0){ const v = num(row[iP]); if (v >= 0) P[t] = v; }
     if (iC >= 0){ const v = num(row[iC]); if (v > 0) C[t] = v * perFoot; }
     if (iS >= 0){ const v = num(row[iS]); if (v >= 0) S[t] = v; }
+    if (iE >= 0){ const v = num(row[iE]); if (Number.isFinite(v)) E[t] = v; }
+    if (iK >= 0){ const v = num(row[iK]); if (v > 0) K[t] = v; }
     if (iD >= 0){ const v = num(row[iD]); if (v > dist) dist = v; }
   }
   // carry speed and cadence across short gaps (they are reported every few seconds)
   for (const A of [S, C]){ let last = NaN, age = 0; for (let t = 0; t < N; t++){ if (Number.isFinite(A[t])){ last = A[t]; age = 0; } else if (age++ < 5) A[t] = last; } }
-  return {N, HR, P, C, S, dist, dur: maxT};
+  return {N, HR, P, C, S, E, K, dist, dur: maxT};
 }
 
 function cadenceLocked(hr, spm){ return Number.isFinite(hr) && Number.isFinite(spm) && Math.abs(hr - spm) <= 4; }
@@ -167,13 +170,77 @@ function runFromCSV(rows, meta){ return runFromGrid(perSecond(rows, byKind('run'
 function gridFromSamples(samples, dist){
   let maxT = 0; samples.forEach(x => { if (x.t > maxT) maxT = x.t; });
   const N = Math.floor(maxT) + 1, mk = () => new Float64Array(N).fill(NaN);
-  const HR = mk(), P = mk(), C = mk(), S = mk();
+  const HR = mk(), P = mk(), C = mk(), S = mk(), E = mk(), K = mk();
   samples.forEach(x => {
     const t = Math.round(x.t); if (!(t >= 0 && t < N)) return;
-    if (x.hr > 30) HR[t] = x.hr; if (x.p >= 0) P[t] = x.p; if (x.c > 0) C[t] = x.c; if (x.s >= 0) S[t] = x.s;
+    if (x.hr > 30) HR[t] = x.hr; if (x.p >= 0) P[t] = x.p; if (x.c > 0) C[t] = x.c; if (x.s >= 0) S[t] = x.s; if (Number.isFinite(x.e)) E[t] = x.e; if (x.k > 0) K[t] = x.k;
   });
-  for (const A of [S, C, HR, P]){ let last = NaN, age = 0; for (let t = 0; t < N; t++){ if (Number.isFinite(A[t])){ last = A[t]; age = 0; } else if (age++ < 5) A[t] = last; } }
-  return {N, HR, P, C, S, dist, dur: maxT};
+  for (const A of [S, C, HR, P, E]){ let last = NaN, age = 0; for (let t = 0; t < N; t++){ if (Number.isFinite(A[t])){ last = A[t]; age = 0; } else if (age++ < 5) A[t] = last; } }
+  return {N, HR, P, C, S, E, K, dist, dur: maxT};
+}
+
+/* ---------- the ground: climbs and descents from elevation ----------
+   Everything here is counted along the ground (every 5 m), not by the second, so a stop does not look like a flat stretch.
+   A hill is a stretch of 4% or steeper that changes height by 5 m or more; a short easier piece (up to 60 m) inside a hill does not split it.
+   Position is never read: only height, and height is kept relative to the lowest point of the session. */
+const HILL = {cell: 5, grade: 0.04, steep: 0.08, rise: 5, bridge: 60, lag: 40};
+function terrainOf(g, sport, hrOK){
+  if (!sport.hills || !g.E) return null;
+  const N = g.N, D = new Float64Array(N), E = g.E; let has = 0, d = 0;
+  for (let t = 0; t < N; t++){ if (Number.isFinite(E[t])) has++; if (Number.isFinite(g.S[t])) d += g.S[t]; D[t] = d; }
+  if (has < N * 0.5 || d < 500) return null;
+  if (g.dist > 0 && g.dist / d > 0.8 && g.dist / d < 1.25){ const k = g.dist / d; for (let t = 0; t < N; t++) D[t] *= k; d *= k; }
+  const C = HILL.cell, n = Math.floor(d / C) + 1, sum = new Float64Array(n), cnt = new Float64Array(n), at = new Int32Array(n).fill(-1);
+  for (let t = 0; t < N; t++){ const i = Math.min(n - 1, Math.floor(D[t] / C)); if (at[i] < 0) at[i] = t; if (Number.isFinite(E[t])){ sum[i] += E[t]; cnt[i]++; } }
+  const raw = Array.from(sum, (v, i) => cnt[i] ? v / cnt[i] : NaN); let first = raw.findIndex(Number.isFinite);
+  for (let i = 0; i < n; i++){ if (at[i] < 0) at[i] = i ? at[i - 1] : 0; if (!Number.isFinite(raw[i])){ if (i < first) raw[i] = raw[first]; else { let j = i; while (j < n && !Number.isFinite(raw[j])) j++; raw[i] = j < n ? raw[i - 1] + (raw[j] - raw[i - 1]) / (j - i + 1) : raw[i - 1]; } } }
+  const z = raw.map((_, i) => mean(raw.slice(Math.max(0, i - 2), i + 3)));
+  /* a height sensor can drift and then snap back: 30% or steeper, taken at close to the session's ordinary speed, is the sensor and not the ground.
+     The snap and the drift that led to it (or followed it) are replaced by a straight line, and the session says so. */
+  let mv = 0; for (let t = 0; t < N; t++) if (g.S[t] > (sport.moving || 0)) mv++;
+  let fixed = 0; const usualSpeed = d / Math.max(1, mv), W = 4, far = 1000 / C;
+  for (let i = 0; i + W < n; i++){
+    if (Math.abs(z[i + W] - z[i]) < 0.3 * W * C || W * C / Math.max(1, at[i + W] - at[i]) < 0.8 * usualSpeed) continue;
+    const s = Math.sign(z[i + W] - z[i]); let a = i, b = i + W;
+    while (a > 0 && (z[a] - z[a - 1]) * s > 0.25) a--; while (b < n - 1 && (z[b + 1] - z[b]) * s > 0.25) b++;
+    const from = z[a], to = z[b]; let p = a, q = b;
+    while (p > 0 && a - p < far && (z[p] - to) * s < -1) p--; while (q < n - 1 && q - b < far && (z[q] - from) * s > 1) q++;
+    const before = (z[p] - to) * s >= -1, after = (z[q] - from) * s <= 1, useP = before && (!after || a - p <= q - b), x = useP ? p : a, y = useP ? b : after ? q : b;
+    if (!useP && !after) continue;
+    const z0 = z[x], z1 = z[y]; for (let j = x; j <= y; j++) z[j] = z0 + (z1 - z0) * (j - x) / Math.max(1, y - x);
+    fixed += (y - x) * C; i = y;
+  }
+  const G = z.map((_, i) => { const a = Math.max(0, i - 3), b = Math.min(n - 1, i + 3); return b > a ? (z[b] - z[a]) / ((b - a) * C) : 0; });
+  // height gained and lost, ignoring ripples under 3 m
+  const turns = [0]; let lo = 0, hi = 0, dir = 0;
+  for (let i = 1; i < n; i++){
+    if (dir >= 0 && z[i] > z[hi]) hi = i;
+    if (dir <= 0 && z[i] < z[lo]) lo = i;
+    if (dir >= 0 && z[hi] - z[i] > 3){ turns.push(hi); dir = -1; lo = i; } else if (dir <= 0 && z[i] - z[lo] > 3){ turns.push(lo); dir = 1; hi = i; }
+  }
+  if (dir) turns.push(dir > 0 ? hi : lo);
+  let up = 0, down = 0; for (let i = 1; i < turns.length; i++){ const v = z[turns[i]] - z[turns[i - 1]]; if (v > 0) up += v; else down -= v; }
+  let su = 0, sd = 0; for (let i = 1; i < n; i++){ const v = z[i] - z[i - 1]; if (G[i] >= HILL.steep && v > 0) su += v; if (G[i] <= -HILL.steep && v < 0) sd -= v; }
+  // stretches steep enough, then joined across short easier pieces
+  const P = [];
+  for (let i = 0; i < n; i++){ const s = G[i] >= HILL.grade ? 1 : G[i] <= -HILL.grade ? -1 : 0, l = P[P.length - 1]; if (!s) continue; if (l && l.s === s && l.b === i - 1) l.b = i; else P.push({s, a: i, b: i}); }
+  const J = []; P.forEach(q => { const l = J[J.length - 1];
+    if (l && l.s === q.s && (q.a - l.b) * C <= HILL.bridge){ let back = 0, best = z[l.b]; for (let i = l.b; i <= q.a; i++){ best = q.s > 0 ? Math.max(best, z[i]) : Math.min(best, z[i]); back = Math.max(back, (best - z[i]) * q.s); } if (back <= 2 && Math.abs(z[q.b] - z[l.a]) / ((q.b - l.a) * C) >= HILL.grade * 0.85){ l.b = q.b; return; } }
+    J.push(q); });
+  const moving = t => sport.moving == null || g.S[t] > sport.moving, pick = (A, a, b, ok) => { const v = []; for (let t = Math.max(0, a); t < Math.min(N, b); t++) if (Number.isFinite(A[t]) && (!ok || ok(t))) v.push(A[t]); return v; };
+  const top = (A, a, b, w) => { let m = NaN; for (let t = a; t + w <= b; t++){ const v = pick(A, t, t + w); if (v.length >= w * .7){ const q = mean(v); if (!(q <= m)) m = q; } } return m; };
+  const hr = t => !hrOK || hrOK(t), gr = t => G[Math.min(n - 1, Math.floor(D[t] / C))];
+  const hills = J.filter(q => q.b > q.a && Math.abs(z[q.b] - z[q.a]) >= HILL.rise).map(q => {
+    const a = at[q.a], b = Math.max(a + 1, at[q.b]), m = z[q.b] - z[q.a], len = (q.b - q.a) * C, H = pick(g.HR, a + HILL.lag, b + HILL.lag, hr);   // heart rate answers about 40 s late
+    return {at: a, sec: b - a, from: q.a * C, len, m: r1(m), grade: r1(m / len * 100), kmh: r1(len / (b - a) * 3.6), w: r0(mean(pick(g.P, a, b, moving))), w20: r0(top(g.P, a, b, 20)), hr: H.length ? r0(mean(H)) : '', hr0: r0(mean(pick(g.HR, a - 5, a + 6, hr))), hrTop: H.length ? r0(Math.max(...H)) : '', gct: r0(mean(pick(g.K, a, b, moving))), cad: r0(mean(pick(g.C, a, b, moving)))};
+  });
+  // the flat of this same session, to hold each hill against; and a first store of what each gradient costs
+  const F = t => moving(t) && t >= 60 && Math.abs(gr(t)) < 0.015, fs = pick(g.S, 0, N, F);
+  const flat = fs.length >= 60 ? {sec: fs.length, kmh: r1(mean(fs) * 3.6), w: r0(mean(pick(g.P, 0, N, F))), gct: r0(mean(pick(g.K, 0, N, F))), cad: r0(mean(pick(g.C, 0, N, F)))} : null;
+  const edge = [-Infinity, -.08, -.04, -.015, .015, .04, .08, Infinity], bands = [];
+  for (let k = 0; k < 7; k++){ const S = [], W = [], H = []; for (let t = 60; t < N; t++){ const q = gr(t); if (!(q >= edge[k] && q < edge[k + 1]) || !moving(t)) continue; if (Number.isFinite(g.S[t])) S.push(g.S[t]); if (Number.isFinite(g.P[t])) W.push(g.P[t]); const u = t + HILL.lag; if (u < N && Number.isFinite(g.HR[u]) && hr(u)) H.push(g.HR[u]); } bands.push([S.length, S.length ? r1(mean(S) * 3.6) : '', W.length ? r0(mean(W)) : '', H.length ? r0(mean(H)) : '']); }
+  const k = Math.max(1, Math.ceil(n / 160)), base = Math.min(...z), prof = []; for (let i = 0; i < n; i += k) prof.push(r1(z[i] - base));
+  return {km: Math.round(d / 10) / 100, up: r0(up), down: r0(down), steepUp: r0(su), steepDown: r0(sd), step: k * C, prof, hills, flat, bands, fixed};
 }
 
 /* Reads any second-by-second session. The sport says what its output is, when it counts as moving, what a steady
@@ -189,7 +256,7 @@ function readGrid(g, sport){
 
   const hrs = [], pw = [], cad = [], spd = [];
   for (let t = 0; t < g.N; t++){ if (hrOK(t)) hrs.push(g.HR[t]); if (moving(t)){ pw.push(Pc[t]); cad.push(g.C[t]); spd.push(g.S[t]); } }
-  const out = {hr: mean(hrs), power: mean(pw), speed: mean(spd), cadence: mean(cad), locks, inside: null};
+  const out = {hr: mean(hrs), power: mean(pw), speed: mean(spd), cadence: mean(cad), locks, inside: null, terrain: terrainOf(Object.assign({}, g, {P: Pc}), sport, hrOK)};
 
   // which output this session really has: a reading at least every other second
   const share = A => { let n = 0; for (let t = 0; t < g.N; t++) if (Number.isFinite(A[t])) n++; return n / Math.max(1, g.dur); };
@@ -263,6 +330,7 @@ function runFromGrid(g, meta){
     avg_hr_bpm: r0(R.hr), avg_power_w: r0(R.power), cadence_spm: r0(R.cadence),
     shoe: '', temp_c: '', minutes: r1(g.dur / 60)
   };
+  if (R.terrain) run.terrain = R.terrain;
   if (R.output !== 'power' || !I) return {run, peak: null, R};   // the run peaks are peaks of power
   const M = I.mid;
   const peak = {
@@ -290,7 +358,7 @@ function otherFromGrid(g, meta){
   const hrs = []; for (let t = 0; t < g.N; t++) if (Number.isFinite(g.HR[t])) hrs.push(g.HR[t]);
   const rec = {date: meta.date, start: meta.start, t: meta.t, kind: kindOf(meta.type), type: meta.type, src: meta.src || 'csv', minutes: r1(g.dur / 60), avg_hr_bpm: r0(mean(hrs)), max_hr_bpm: hrs.length ? hrs.reduce((m, v) => v > m ? v : m, 0) : '',
     distance_km: g.dist > 0 ? Math.round(g.dist / 10) / 100 : ''};
-  const d = detailOf(readGrid(g, sportOf(meta.type)), meta, rec.minutes); if (d) rec.detail = d;
+  const R = readGrid(g, sportOf(meta.type)), d = detailOf(R, meta, rec.minutes); if (d) rec.detail = d; if (R.terrain) rec.terrain = R.terrain;
   return rec;
 }
 
@@ -451,7 +519,7 @@ function fromPoints(points, kind, type, src, tz){
     x.s = dt > 0 ? Math.max(0, (b.dist - a.dist) / dt) : NaN;
   });
   const dist = Math.max(...points.map(x => x.dist).filter(Number.isFinite), 0);
-  const g = gridFromSamples(points.map(x => ({t: (x.ms - t0) / 1000, hr: x.hr, p: x.p, c: x.c, s: x.s})), dist);
+  const g = gridFromSamples(points.map(x => ({t: (x.ms - t0) / 1000, hr: x.hr, p: x.p, c: x.c, s: x.s, e: x.e, k: x.k})), dist);
   const start = utcToWall(t0, tz), meta = {date: start.slice(0, 10), start, t: t0, type, src};
   if (kind === 'run'){ const {run, peak} = runFromGrid(g, meta); if (peak) run.peak = peak; return run; }
   return otherFromGrid(g, meta);
@@ -463,7 +531,7 @@ function fromGPX(text, tz){
   text.replace(/<trkpt\b([^>]*)>([\s\S]*?)<\/trkpt>/g, (_, attrs, body) => {
     pts.push({ms: Date.parse(tag(body, /<time>([^<]+)<\/time>/)), lat: +tag(attrs, /lat="([^"]+)"/), lon: +tag(attrs, /lon="([^"]+)"/),
       hr: num(tag(body, /<(?:\w+:)?hr>([\d.]+)</)), p: num(tag(body, /<(?:\w+:)?power>([\d.]+)</)),
-      c: num(tag(body, /<(?:\w+:)?cad>([\d.]+)</)), dist: NaN, s: NaN});
+      c: num(tag(body, /<(?:\w+:)?cad>([\d.]+)</)), e: num(tag(body, /<ele>([^<]+)</)), dist: NaN, s: NaN});
     return '';
   });
   const kind = kindOf(kindWord), type = prettyType(kindWord || 'Session');
@@ -476,6 +544,7 @@ function fromTCX(text, tz){
   text.replace(/<Trackpoint>([\s\S]*?)<\/Trackpoint>/g, (_, b) => {
     pts.push({ms: Date.parse(tag(b, /<Time>([^<]+)<\/Time>/)), lat: num(tag(b, /<LatitudeDegrees>([^<]+)</)), lon: num(tag(b, /<LongitudeDegrees>([^<]+)</)),
       dist: num(tag(b, /<DistanceMeters>([^<]+)<\/DistanceMeters>/)), hr: num(tag(b, /<HeartRateBpm>\s*<Value>([^<]+)</)),
+      e: num(tag(b, /<AltitudeMeters>([^<]+)</)),
       s: num(tag(b, /<(?:\w+:)?Speed>([^<]+)</)), p: num(tag(b, /<(?:\w+:)?Watts>([^<]+)</)),
       c: num(tag(b, /<(?:\w+:)?RunCadence>([^<]+)</) || tag(b, /<Cadence>([^<]+)</))});
     return '';
@@ -509,6 +578,7 @@ function fromFIT(buf, tz){
   const pts = o.record.filter(r => r[253] != null).map(r => ({ms: T(r[253]),
     lat: r[0] != null ? r[0] * 180 / 2147483648 : NaN, lon: r[1] != null ? r[1] * 180 / 2147483648 : NaN,
     dist: r[5] != null ? r[5] / 100 : NaN, s: r[73] != null ? r[73] / 1000 : r[6] != null ? r[6] / 1000 : NaN,
+    e: r[78] != null ? r[78] / 5 - 500 : r[2] != null ? r[2] / 5 - 500 : NaN, k: r[41] != null ? r[41] / 10 : NaN,
     hr: r[3], p: r[7], c: r[4] != null ? (kind === 'run' ? r[4] * 2 : r[4]) : NaN}));
   return fromPoints(pts, kind, type, 'fit', tz);
 }

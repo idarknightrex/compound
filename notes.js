@@ -10,6 +10,10 @@
   const md = d => new Date(d + 'T12:00:00Z').toLocaleDateString(undefined, {month: 'short', day: 'numeric', timeZone: 'UTC'});
   const hhmm = r => String(r.start || '').slice(11, 16);
   const LANES = [['clear', 'Clear'], ['shared', 'Shared (2)'], ['busy', 'Busy (3+)'], ['', 'Not sure']];
+  /* what was underfoot, for any activity whose hills are read. No export records it, and the temperature cannot tell bare pavement from ice */
+  const FOOTING = [['dry', 'Dry'], ['wet', 'Wet'], ['snow', 'Snow'], ['ice', 'Ice, or snow over ice']];
+  const groundPicker = r => !(CompoundSports.own(r.kind) ? CompoundSports.byKind(r.kind) : CompoundSports.of(r.note.type || r.type)).hills ? null : el('select', {'aria-label': 'Footing for ' + md(r.date)},
+    el('option', {value: ''}, 'Footing not recorded'), ...FOOTING.map(([v, t]) => el('option', {value: v, selected: (r.note.footing || '') === v}, t)));
   /* effort, rated the way the Apple Watch asks: 1-3 easy, 4-6 moderate, 7-8 hard, 9-10 all out */
   const BAND = n => n <= 3 ? 'easy' : n <= 6 ? 'moderate' : n <= 8 ? 'hard' : 'all out';
   const effortPicker = (r) => el('select', {'aria-label': 'Effort for ' + md(r.date)},
@@ -47,7 +51,7 @@
       const keys = new Set(opts.onlyNew), newest = all.length ? all[0].date : '';
       const cutoff = newest ? new Date(Date.parse(newest + 'T00:00:00Z') - 13 * 864e5).toISOString().slice(0, 10) : '';
       list = all.filter(r => keys.has(r.start + '|' + r.kind) && r.date >= cutoff &&
-        (r.kind === 'run' ? !r.note.shoe || ((r.temp_c === '' || r.temp_c == null) && r.note.temp_c == null) : r.kind === 'swim' ? !r.note.lane : (r.type === 'Session' && !r.note.type)));
+        (r.terrain && r.terrain.hills.length && !r.note.footing ? true : r.kind === 'run' ? !r.note.shoe || ((r.temp_c === '' || r.temp_c == null) && r.note.temp_c == null) : r.kind === 'swim' ? !r.note.lane : (r.type === 'Session' && !r.note.type)));
     } else if (opts.date) list = all.filter(r => r.date === opts.date && (!opts.kind || r.kind === opts.kind) && (!opts.start || hhmm(r) === opts.start));
     else list = all.filter(r => r.kind === 'run' || r.kind === 'swim' || (r.type === 'Session' && !r.note.type)).slice(0, 20);
     if ((opts.onlyNew || opts.date) && !list.length) return false;
@@ -65,7 +69,7 @@
         el('strong', {}, md(r.date) + ' · ' + (r.kind === 'run' ? 'Run' : r.kind === 'swim' ? 'Swim' : (r.note.type || (r.type === 'Session' ? 'Workout (unnamed)' : r.type)))),
         el('span', {}, r.kind === 'swim' ? (r.distance_m ? r.distance_m + ' m' : '') : r.kind === 'run' ? (r.distance_km ? r.distance_km + ' km' : '') : (r.minutes ? Math.round(r.minutes) + ' min' : '') + (r.avg_hr_bpm ? ', HR ' + r.avg_hr_bpm + (r.max_hr_bpm ? ' (max ' + r.max_hr_bpm + ')' : '') : '')),
         el('span', {class: 'nt-t'}, hhmm(r)));
-      let get, check = () => '';
+      let get, check = () => ''; const gp = groundPicker(r), ground = out => { if (gp && gp.value !== (r.note.footing || '')) out.footing = gp.value; };
       if (r.kind === 'run'){
         const sel = el('select', {'aria-label': 'Shoe for ' + md(r.date)});
         const fill = () => {
@@ -91,11 +95,11 @@
           const v = sel.value === '__add' ? add.value.trim() : sel.value, out = {};
           if (v !== (r.note.shoe || '')) out.shoe = v;
           if (eff.value !== String(r.note.effort || '')) out.effort = eff.value;
-          if (temp && temp.value !== was) out.temp_c = temp.value;
+          if (temp && temp.value !== was) out.temp_c = temp.value; ground(out);
           [['aqhi', aqhi], ['uv', uv]].forEach(([k, i]) => { if (i.value !== (r.note[k] == null ? '' : String(r.note[k]))) out[k] = i.value; });
           return Object.keys(out).length ? out : null;
         };
-        rows.append(el('div', {class: 'nt-row'}, head, el('div', {class: 'nt-in'}, sel, add, eff, ...(temp ? [el('label', {class: 'nt-t'}, had ? 'No temperature in files. Add: ' : 'Temperature ', temp, ' °C')] : []), el('label', {class: 'nt-t'}, 'AQHI ', aqhi), el('label', {class: 'nt-t'}, 'UV ', uv))));
+        rows.append(el('div', {class: 'nt-row'}, head, el('div', {class: 'nt-in'}, sel, add, eff, ...(gp ? [gp] : []), ...(temp ? [el('label', {class: 'nt-t'}, had ? 'No temperature in files. Add: ' : 'Temperature ', temp, ' °C')] : []), el('label', {class: 'nt-t'}, 'AQHI ', aqhi), el('label', {class: 'nt-t'}, 'UV ', uv))));
       } else if (r.kind !== 'swim'){
         // any other session: what it was (the export may only say "Workout") and its effort
         const known = Array.from(new Set(['Hockey', 'Skating', 'Yoga', 'Rolling', 'Strength', 'Cycling', 'Hiking', 'Walking'].concat(all.map(x => x.note.type || (x.kind !== 'run' && x.kind !== 'swim' && x.type !== 'Session' ? x.type : '')).filter(Boolean)))).sort();
@@ -105,11 +109,11 @@
         const eff = effortPicker(r);
         get = () => {
           const v = name.value.trim(), out = {}, was = r.note.type || (r.type === 'Session' ? '' : r.type);
-          if (v !== was) out.type = v;
+          if (v !== was) out.type = v; ground(out);
           if (eff.value !== String(r.note.effort || '')) out.effort = eff.value;
           return Object.keys(out).length ? out : null;
         };
-        rows.append(el('div', {class: 'nt-row'}, head, el('div', {class: 'nt-in'}, name, dl, eff)));
+        rows.append(el('div', {class: 'nt-row'}, head, el('div', {class: 'nt-in'}, name, dl, eff, ...(gp ? [gp] : []))));
       } else {
         const total = lengthsOf(r), name = 'lane-' + r.start, was = parseSeq(r.note.lane_seq), first = was.start || r.note.lane || '';
         const radios = LANES.map(([v, t]) => el('label', {class: 'nt-pill'}, el('input', {type: 'radio', name, value: v, checked: first === v}), t));

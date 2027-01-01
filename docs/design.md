@@ -60,6 +60,8 @@ Compound is for whatever someone trains, not for running and swimming. The code 
 - Every main activity gets the same page. A part is left out only when the sport cannot answer it: no finish without an output, no rank without five sessions of similar length.
 - Runs and swims can be unticked like anything else. What is unticked still counts in load and stays on the mosaic, because the body did it.
 - What sports share is time, so views that hold several at once (the rings) measure time.
+- Ground is compared with like ground. A hilly session is not a bad flat one, so it is ranked only among hilly ones.
+- Going down counts as much as going up, and is described, not scored.
 - Heart rate alone is never better or worse. A hard hockey game is not an improvement on an easy one.
 - `node tools/test_sports.js` counts where the page still names runs or swims. That number may only go down.
 

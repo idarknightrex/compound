@@ -53,6 +53,11 @@ From second-by-second files of six minutes or more. `output` is `power` (W), `sp
 
 `type` is whatever the export calls the activity (Hockey, Yoga, Cycling, Underwater Diving…), or the name you gave it in Notes. Nothing is hard-coded: Settings, the day panel and "what came before" list the types found in your data. A watch session saved without a type arrives as `Session` and shows as "Workout (unnamed)" until you name it. `kind` is `walk` for walking and hiking, `mob` for everything else.
 
+### terrain (inside every run, walk and ride with elevation)
+`date, start, kind, type, km, up, down, steepUp, steepDown, step, prof, hills, flat, bands, footing, fixed`
+
+`prof` is height above the lowest point every `step` metres. `hills` lists each climb and descent: `at, sec, from, len, m, grade, kmh, w, w20, hr, hr0, hrTop, gct, cad`. `flat` holds the same session's flat. `bands` holds seconds, km/h, watts and heart rate for seven gradients, split at −8, −4, −1.5, 1.5, 4 and 8%. `fixed` is how many metres of a jumping height sensor were levelled out. In the sample `terrain.csv` the lists are JSON text. No positions are kept.
+
 ## settings.json — personal constants
 Kept beside the data, never in code. Every field is optional.
 
@@ -81,7 +86,9 @@ Kept beside the data, never in code. Every field is optional.
 ## compound-notes.csv — your notes per session
 What no export records: the shoe, the lane, a corrected heart rate or temperature, a short note. Keep it beside your exports; it is read on import, and an edited copy is read again.
 
-`date, start, kind, type, shoe, lane, clear_pct, lane_seq, effort, temp_c, aqhi, uv, avg_hr_bpm, note, edited`
+`date, start, kind, type, shoe, lane, clear_pct, lane_seq, effort, temp_c, aqhi, uv, footing, avg_hr_bpm, note, edited`
+
+`footing` is `dry`, `wet`, `snow` or `ice`, for running, walking and cycling.
 
 - `edited` holds the time each field was last changed (`effort:1798294265193 note:1798294266858`). The app writes it; leave it alone when you edit the file by hand.
 - `kind` is `run`, `swim`, `walk` or `mob`. `type` names any other session (Hockey, say), which matters most for sessions your watch saved as a plain "Workout".

@@ -459,3 +459,12 @@ dialog.settings .set-row.block{grid-template-columns:1.2fr 1fr auto;padding:12px
 
 /* ---------- 0.9.51: any main activity ---------- */
 .rg-key{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px;color:var(--color-fg-muted)}.rg-key:empty{display:none}.rg-key i{display:inline-block;width:11px;height:11px;border-radius:50%;border:2px solid;box-sizing:border-box;margin-right:7px}
+
+/* ---------- 0.9.52: the ground ---------- */
+.gd-a{fill:var(--ground-on)}.gd-g{fill:#64748b}.gd-h{fill:none;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}.gd-up{stroke:var(--dot1)}.gd-dn{stroke:#c8973a}.gd-su{fill:var(--dot1)}.gd-sd{fill:#c8973a}
+.gd-k i{display:inline-block;width:20px;height:0;border-top:4px solid var(--dot1);vertical-align:4px;margin:0 7px 0 0}.gd-k i.d{border-color:#c8973a;margin-left:12px}.gd-f{margin:6px 0 10px}
+.gd-l{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));grid-auto-flow:dense;gap:6px 22px}
+.rt .gd-r{display:grid;grid-template-columns:110px minmax(0,1fr);gap:14px;align-items:end;text-align:left;font:inherit;color:inherit;background:none;border:0;border-radius:12px;padding:12px 8px;cursor:pointer}.gd-r svg{width:110px;height:auto;display:block}.rt .gd-r[aria-expanded=true]{background:var(--ground)}.rt .gd-r:hover b{text-decoration:underline;text-underline-offset:3px}.rt .gd-r:focus-visible{outline:2px solid var(--gapc);outline-offset:1px}
+.gd-t{display:flex;flex-direction:column;font-size:15px;line-height:1.5;color:var(--color-fg-muted)}.gd-t b{color:var(--color-fg);font-weight:600}.gd-t .gd-c{color:var(--color-fg)}.gd-o{grid-column:1/-1;min-width:0;padding:0 8px 12px}
+.mo-ct{fill:none;stroke:#fff;stroke-opacity:.6}
+@media (max-width:620px){.rt .gd-r{grid-template-columns:84px minmax(0,1fr)}.gd-r svg{width:84px}}
