@@ -468,3 +468,11 @@ dialog.settings .set-row.block{grid-template-columns:1.2fr 1fr auto;padding:12px
 .gd-t{display:flex;flex-direction:column;font-size:15px;line-height:1.5;color:var(--color-fg-muted)}.gd-t b{color:var(--color-fg);font-weight:600}.gd-t .gd-c{color:var(--color-fg)}.gd-o{grid-column:1/-1;min-width:0;padding:0 8px 12px}
 .mo-ct{fill:none;stroke:#fff;stroke-opacity:.6}
 @media (max-width:620px){.rt .gd-r{grid-template-columns:84px minmax(0,1fr)}.gd-r svg{width:84px}}
+
+/* ---------- 0.9.53: the latest card in words ---------- */
+.se-row.lead{grid-template-columns:minmax(0,1fr)}.se-row.lead>.se-det{grid-column:1/-1}
+.rt .lead>.sess{grid-template-columns:minmax(230px,300px) minmax(0,1fr) 126px}.rt .lead>.sess .chips{grid-column:3}.rt .lead>.sess .story{grid-column:2;grid-row:1;padding:16px 26px 16px 18px;align-self:center}
+.rt .lead>.sess .det{grid-row:2}.rt .lead>.sess.day{grid-template-columns:170px minmax(0,1fr)!important;min-height:0;cursor:default}
+.story p{margin:0 0 8px;font-size:16px;line-height:1.55;color:var(--color-fg);max-width:64ch}.story p:last-child,.story dl:last-child{margin-bottom:0}.story .lnk{margin-right:14px}
+.st-op{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:2px 14px;margin:0;font-size:15px;line-height:1.5}.st-op dt{color:var(--color-fg-muted)}.st-op dd{margin:0}
+@media (max-width:860px){.rt .lead>.sess{grid-template-columns:minmax(0,1fr) 126px}.rt .lead>.sess .chips{grid-column:2}.rt .lead>.sess .story{grid-column:1/-1;grid-row:2;padding:4px 22px 18px 28px;position:relative}.rt .lead>.sess::before{right:0}.rt .lead>.sess .wx{right:0}.rt .lead>.sess .det{grid-row:3}.rt .lead>.sess.day{grid-template-columns:minmax(0,1fr)!important}}

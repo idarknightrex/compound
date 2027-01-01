@@ -29,6 +29,6 @@ ok(g('Yoga').out === null && g('Yoga').outName === 'heart' && g('Yoga').like ===
 ok(g('Walking').out === 5 && g('Walking').a === null, 'a walk without a detailed file still has its speed');
 
 /* literal mentions of run and swim in each file. These numbers may only go down: new code asks sports.js. */
-const LIMIT = {'app.js': 150, 'import-worker.js': 16, 'import.js': 4, 'notes.js': 13, 'data.js': 5, 'store.js': 2, 'settings.js': 0, 'runtime.js': 0, 'sync.js': 0};
+const LIMIT = {'app.js': 150, 'import-worker.js': 16, 'import.js': 4, 'notes.js': 13, 'data.js': 5, 'store.js': 2, 'settings.js': 0, 'runtime.js': 0, 'sync.js': 0, 'prose.js': 0};
 Object.keys(LIMIT).forEach(f => { const c = (fs.readFileSync(path.join(root, f), 'utf8').match(/'(runs?|swims?)'/g) || []).length; ok(c <= LIMIT[f], f + ' names run or swim ' + c + ' times; the limit is ' + LIMIT[f] + '. Ask sports.js instead.'); if (c < LIMIT[f]) console.log(f + ': down to ' + c + ' from ' + LIMIT[f] + ', lower its limit'); });
 if (!process.exitCode) console.log(n + ' sport checks passed');

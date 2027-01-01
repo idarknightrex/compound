@@ -305,7 +305,27 @@ The current block is compared with an earlier one.
 
 **From a chosen week to now.** Sliding across the year compares that week's middle value with the middle of the current block, or of the time window when the block holds fewer than three readings of that measure (for distance, a block shorter than a week). The arrow's rise is the gap divided by twice the usual spread (interquartile range / 1.35 of the last 60 readings, or 26 weeks for distance). Under a quarter of full height it is drawn flat and called about the same.
 
-### 5.7 The archive
+### 5.7 In words
+`prose.js` reads only which main activities were done on which days, and their size. It uses no model and no randomness.
+
+**A pattern** is the same outcome several times running, counted back from the newest and ending at the first exception. It looks back at most 120 days, and never behind the end of the last injury block (or the start of the current one).
+
+| Pattern | Needs |
+|---|---|
+| The same weekday held the activity, or was a day off | 4 in a row |
+| The day after the same kind of day held the activity | 5 in a row, 2 of them in the last 28 days |
+| Stretches of the activity that reached this length ended at it | 4 in a row, the last within 42 days |
+
+On the log this was built on, each day from March to December was predicted from the days before it only. Patterns spoke on 119 of 307 days and came true 97 times in 121. That is one person's log, so the sentences say what happened and how often, never what will.
+
+- **Wildcard:** a session on a weekday whose pattern says another activity or a day off, or the first of its kind in 60 days. The same change a second week running is named as the second.
+- **Stretch:** told from three days in a row; called the longest since a date when nothing matched it for 28 days.
+- **Maintain:** the 20th to 80th percentile of up to 8 sessions on that weekday, or of the last 42 days when there are fewer than 4. **Improve:** the 85th percentile of the last 42 days, when it is clearly above that and was not done in the last two days; left out in an injury block or when load is 1.3 times the usual or more. **Protect:** what usually follows, or your other activity, or a day off. These describe your own range. They are not a training plan.
+- **Different weeks:** the last 4 weeks against the 6 before, by weekday and activity. All 210 ways of splitting the ten weeks are tried, and the real split has to be among the most different 2%. It then offers a new block. It never makes one.
+- **Days off** are described like any other day, with the sleep heart rate of the night after. After a week without a main activity it says nothing.
+- A day counts as over once it holds a session, or once something later is on record. When the newest data is older than yesterday, nothing is said about what comes next.
+
+### 5.8 The archive
 Archiving saves the block's totals, the middle value of each measure over its first and last stretch (14 days each for blocks of six weeks or more, otherwise a third of the block, at least 4 days; blocks under 12 days get totals only), its longest run, its best watts per beat rank and its best SWOLF over at least 900 m. The app version is saved with it. The archive works the same figures out again each time it is opened and says where they differ, which happens when the rules change or older files are added.
 
 ## 6. Load

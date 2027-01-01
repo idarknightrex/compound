@@ -802,6 +802,26 @@ rt.archive=key=>{const old=document.querySelector('dialog.ar');if(old)old.remove
    ar.onclick=()=>{form.hidden=!form.hidden;if(!form.hidden)ta.focus()};form.append(ta,ok,st);c.append(act,form);if(key===b.key&&!b.arch){form.hidden=false;target=c}else if(key===b.key)target=c}
   else c.append(act);list.append(c)});
  if(!CFG.blocks.length)list.prepend(mk('p','note','No blocks yet. Add one in Settings, under Training blocks.'));d.showModal();d.scrollTop=0;if(target){target.scrollIntoView({block:'nearest'});const t=target.querySelector('textarea');if(t&&!t.closest('[hidden]'))t.focus({preventScroll:true})}};
+/* ---------- the recap and what usually comes next, in the latest card ----------
+   prose.js counts and writes; this hands it the log and the facts the page already worked out. */
+rt.story=()=>{const A=dash.data('allSessions').data||[],OT=dash.data('other').data||[],main=new Set(CFG.main||[]),num=v=>v===''||v==null||!Number.isFinite(+v)?null:+v,X=CompoundSports.SPORTS,ks=rt.kinds();if(!A.length||!ks.length)return null;
+ const unit={},pool=ks.includes.bind(ks);ks.forEach(k=>{const S=rt.def(k).S,L=A.filter(r=>r.kind===k),km=L.filter(r=>r.km>0).length>=L.length/2,m=rt.med(L.map(r=>r.km))||0;unit[k]=S.similar==='pool'?{name:'m',step:100,f:r=>r.km*1000}:km?{name:'km',step:m>20?5:1,f:r=>r.km}:{name:'minutes',step:5,f:r=>r.min}});
+ const S=A.filter(r=>pool(r.kind)).map(r=>({date:r.date,kind:r.kind,type:r.type||rt.def(r.kind).one,size:+unit[r.kind].f(r)||0,main:true})).concat(OT.filter(r=>!main.has(r.type)).map(r=>({date:r.date,kind:'~'+r.type,type:r.type,size:0,main:false}))).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);if(!S.length)return null;
+ /* the last day that is known to be over, or has a session in it: a night or a step count alone means that day is still going */
+ const last=S[S.length-1].date,NI=dash.data('nights').data||[],L=[last].concat(NI.map(n=>n.date),(dash.data('days').data||[]).map(d=>d.date)).sort().pop(),E=L===last?L:rt.day(L,-1);
+ const now=window.COMPOUND_MINE?new Intl.DateTimeFormat('en-CA',{timeZone:CFG.timeZone||undefined}).format(new Date()):E,N=rt.day(E,1),when=N===now?'Today':N===rt.day(now,1)?'Tomorrow':'';
+ const inj=CFG.blocks.filter(b=>b.type==='injury'&&b.from<=E),cur=CFG.blocks.filter(b=>b.from<=E&&(!b.to||b.to>=E)).pop(),hurt=inj.find(b=>!b.to||b.to>=E),old=inj.filter(b=>b.to&&b.to<E).pop(),T=A.filter(r=>r.date===E&&pool(r.kind)),G=T.map(r=>rt.ground(r.kind,r)).filter(Boolean),hg=G.find(g=>g.hilly),steep=d3.sum(G,g=>g.steepDown),F={};
+ if(hg)F.hilly='Hilly: '+hg.up+' m up and '+hg.down+' m down, '+Math.round(hg.times*10)/10+' times your usual climbing per km.';
+ if(steep>=20)F.steep=(when==='Today'?'yesterday':'today')+' had '+steep+' m of steep descent, which your load does not count';
+ for(const r of T){const own=CompoundSports.own(r.kind),t=!own?rt.xRow(r):(dash.data(CompoundSports.byKind(r.kind).similar==='pool'?'swimRank':'tapestry').data||[]).find(q=>rt.same(q,r)),lk=own&&rt.lockPct(r);if(!t||lk&&lk.pct>=10)continue;const p=t.pEff!=null?t.pEff:t.pSwolf,n=t.pEff!=null?t.clsN||t.nEff:t.n,D=rt.def(r.kind),k=Math.round(p*(n-1));
+  if(p>=.9&&n>=8&&!(rt.hilly(r.kind,r))){F.best=(D.up<0?'A lower '+D.out+' than ':'More '+(D.effS||D.third).toLowerCase()+' than ')+(k===n-1?'any':k)+' of your '+(n-1)+' other '+(D.x?rt.likeName(r.kind,t.like):D.up<0?D.many+' like it':rt.clsName(t.cls))+'.';break}}
+ if(!T.length){const nx=readNight(NI,N),n=nx||readNight(NI,E),c=n&&n.ch;if(c&&c.n>=10)F.sleep='Sleep heart rate '+(nx?'the night after':'the night before')+' was '+Math.round(n.hr)+', '+(c.hi>=c.lo?'higher than '+c.hi:'lower than '+c.lo)+' of the '+c.n+' nights before.'}
+ let no='';try{no=localStorage.getItem('compound-change-no')||''}catch(e){}
+ F.next=when?N:'';F.when=when;F.unit=k=>unit[k];F.injury=!!hurt;F.load=((dash.data('loads').data||[])[0]||{}).ratio;F.newBlock=!CFG.blocks.length||!cur&&false||!!(cur&&rt.span(cur.from,E)<=28)||!!hurt||!!(no&&rt.span(no,E)<=28);
+ const o=CompoundProse.write(S,{end:E,reset:hurt?hurt.from:old?rt.day(old.to,1):'',md:rt.md,words:k=>{const D=rt.def(k);return {one:D.one,many:D.many,ger:D.S.ger||(D.type||'').toLowerCase()}},facts:F});if(!o)return null;o.end=E;o.silent=!o.recap.length&&!o.next&&!o.block;return o};
+rt.storyBox=o=>{const d=mk('div','story');if(o.recap.length)d.append(mk('p','',o.recap.join(' ')));if(o.next)d.append(mk('p','',o.next));
+ if(o.options.length){const l=mk('dl','st-op');o.options.forEach(([a,b])=>l.append(mk('dt','',a),mk('dd','',b)));d.append(l)}
+ if(o.block){const p=mk('p','',o.block.say+' ');if(window.COMPOUND_MINE){const y=mk('button','lnk','Mark a new block'),n=mk('button','lnk','Not now');y.type=n.type='button';y.onclick=ev=>{ev.stopPropagation();Compound.openSettings({add:{from:o.block.from,type:'unstructured'}})};n.onclick=ev=>{ev.stopPropagation();try{localStorage.setItem('compound-change-no',o.end)}catch(x){}rt.again('sessions')};[y,n].forEach(b=>b.onkeydown=ev=>ev.stopPropagation());p.append(y,' ',n)}d.append(p)}return d};
 dash.draw('sessions',el=>{const g0=dash.data('allSessions'),inB=CFG.blocks.some(b=>b.id===rt.win),g={status:g0.status,data:g0.data},all=g0.data;if(g.status!=='ok'||!g.data||!g.data.length){el.textContent='';return}if(inB)g.data=rt.W(g.data);if(!g.data.length){el.replaceChildren(mk('p','note','No sessions of your main activities in this block.'));return}
  if(rt._ses==null&&!rt.phone()){const L=g.data.filter(r=>rt.shows(r.kind)).slice(0,6),I=dash.data('inner').data||[],f=L.find(r=>I.some(q=>q.kind===r.kind&&q.a&&rt.same(q,r)))||L[0];rt._ses=f?rt.sid(f):''}
  const six=g.data.filter(r=>rt.shows(r.kind)).slice(0,rt.phone()?3:6),n=Math.max(1,Math.min(3,Math.floor((el.clientWidth+20)/310))),id=r=>rt.sid(r);
@@ -810,7 +830,11 @@ dash.draw('sessions',el=>{const g0=dash.data('allSessions'),inB=CFG.blocks.some(
  el.replaceChildren();const picked=!rt.phone()&&rt._ses?all.find(r=>rt.sid(r)===rt._ses):null;
  const row=(list,one)=>{const w=mk('div','se-row'+(one?' one':''));w.style.setProperty('--n',n);let op=null;list.forEach(r=>{const c=build(r);if(c.classList.contains('open'))op=rt.sessionDetail(r,c);w.append(c)});if(op){w.append(op);later.push(op)}return w},later=[];
  if(picked&&!six.some(r=>id(r)===rt._ses))el.append(mk('h3','se-t2','Picked'),row([picked],n>1),mk('h3','se-t2',inB?'Last six of the block':'Latest six'));
- for(let i=0;i<six.length;i+=n)el.append(row(six.slice(i,i+n)));later.forEach(d=>d._show())});
+ /* the newest day in words, inside its own card; on a day off the card is the day itself. An ordinary day says nothing and keeps the plain row */
+ const st=!inB&&(!rt.sport||rt.sport==='both')?rt.story():null;let list=six;
+ if(st&&!st.silent){if(st.rest){const c=mk('div','sess day'),t=mk('div','top');t.append(mk('div','k',rt.md(st.end)+' · '+(st.others.length?st.others.map(t=>t==='Session'?'Workout':t).join(', '):'Day off')));c.append(t,rt.storyBox(st));const w=mk('div','se-row lead');w.append(c);el.append(w)}
+  else{const at=six.findIndex(r=>r.date===st.end);if(at>=0){const w=row([six[at]],true);w.classList.add('lead');w.firstChild.append(rt.storyBox(st));el.append(w);list=g.data.filter(r=>rt.shows(r.kind)).slice(0,rt.phone()?3:7).filter((r,i)=>i!==at)}}}
+ for(let i=0;i<list.length;i+=n)el.append(row(list.slice(i,i+n)));later.forEach(d=>d._show())});
 
 /* ---------- what might affect it: one sentence per influence, one measure (the finish), and nothing said below a clear gap ---------- */
 rt.effects=()=>{const G=dash.data('inner').data||[],F=rt.kinds().filter(k=>rt.shows(k)&&rt.def(k).score),out=[];

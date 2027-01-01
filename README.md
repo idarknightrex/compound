@@ -26,6 +26,7 @@ Pre-1.0 and in daily use. It imports your own files, keeps them in the browser, 
 | `import.js`, `import-worker.js`, `store.js` | Reading export files, and keeping the result in the browser |
 | `settings.js` | The settings panel |
 | `sync.js` | Merging settings and notes between devices; `node tools/test_sync.js` checks it |
+| `prose.js` | Finds your patterns and writes the sentences; `node tools/test_prose.js` checks it |
 | `tools/test_terrain.js` | Checks how climbs and descents are read |
 | `sw.js`, `manifest.webmanifest`, `icons/` | What makes it installable and able to open offline |
 | `runtime.js` | The small layer the views draw through |
@@ -43,7 +44,7 @@ Pre-1.0 and in daily use. It imports your own files, keeps them in the browser, 
 
 Three panels, and three layers beneath the first.
 
-1. **Latest.** The six latest session cards. Open one and you go down a layer at a time:
+1. **Latest.** The newest day in words when there is something to say: what was unusual, and what usually comes next for you. It is written by counting, with no AI model, and nothing leaves the device. Then the latest session cards. Open one and you go down a layer at a time:
    - **its gems:** the thirds, the middle 80%, and each main measure, coloured by rank, with how many of the others it beats and how many of your last four weeks were better;
    - **its ground,** when it had a real hill: every climb and descent, held against the flat of the same session and, once you have recorded the footing, against similar hills;
    - **a gem over time:** every session by thirds, with its range and the night before, or the year week by week. Tap a session there and it opens over the page;

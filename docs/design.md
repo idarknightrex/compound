@@ -70,6 +70,8 @@ Every claim names how many, of which group, and over what stretch of time. The s
 
 What a tap opens has to be on the screen when the tap ends.
 
+Sentences describe and never praise or scold. A change of pattern, a long stretch and a day off get the same voice. Facts that matter to the body are still said, plainly. On an ordinary day the page says nothing. One event is a wildcard, twice is worth naming, and only a month of it is a new routine.
+
 ## Settings
 Maximum and resting heart rate, shoes, blocks, distance classes, time zone, units. Defaults are sensible; nothing personal is baked in.
 
